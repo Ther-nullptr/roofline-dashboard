@@ -28,6 +28,22 @@
   font-display: swap;
 }
 
+/* Keep digits in imported titles in the same sans face as the report data. */
+@font-face {
+  font-family: "Roofline Title Digits";
+  src: url("fonts/barlow-regular.woff2") format("woff2");
+  font-weight: 400 500;
+  unicode-range: U+0030-0039;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roofline Title Digits";
+  src: url("fonts/barlow-semibold.woff2") format("woff2");
+  font-weight: 600 700;
+  unicode-range: U+0030-0039;
+  font-display: swap;
+}
+
 /* A report set as a broadsheet: a masthead, a clear title, an index and a figure. */
 :root {
   color-scheme: light;
@@ -40,8 +56,7 @@
   --accent: #ad371f;
   --wash: #e9e3d9;
   --sans: Barlow, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
-  --serif: Fraunces, "Songti SC", "Noto Serif CJK SC", SimSun, serif;
-  --mono: ui-monospace, "Noto Sans Mono CJK SC", monospace;
+  --serif: "Roofline Title Digits", Fraunces, "Songti SC", "Noto Serif CJK SC", SimSun, serif;
   --control-size: .9rem;
   --caption-size: .8125rem;
   font: 400 100%/1.53 var(--sans);
@@ -143,16 +158,21 @@ summary::marker { color: var(--muted); }
 .legend-item.hovered, .legend-item.selected { background: var(--wash); }
 .legend-item small, .legend-item.pending { color: var(--muted); }
 .legend-item small { font-size: var(--caption-size); line-height: 1.45; }
-.legend-item > span { font-family: var(--mono); font-size: var(--caption-size); font-weight: 600; }
+.legend-item > span { font-family: var(--sans); font-size: var(--caption-size); font-weight: 600; }
 .plot-footer { align-items: baseline; min-height: 40px; padding: 8px 0; border-top: 1px solid var(--soft-line); }
 #reading-bar { flex: 1 1 34rem; min-width: 0; color: var(--muted); font-size: var(--control-size); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 #reading-name:not(:empty) { display: block; color: var(--ink); font-weight: 600; margin-bottom: 3px; }
 #reading-detail { display: grid; gap: 4px; }
 .reading-primary { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .reading-primary > div { white-space: nowrap; }
-.reading-reference { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 4px; border-top: 1px solid var(--soft-line); }
+.reading-reference { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; padding-top: 4px; border-top: 1px solid var(--soft-line); }
 #reading-detail dt { display: inline; font-weight: 400; }
 #reading-detail dd { display: inline-block; white-space: nowrap; margin-left: 2px; color: var(--ink); font-size: 1rem; font-weight: 700; }
+#report-subtitle, #precision-switch button, #summary-precision, .baseline dd,
+.grid text, .knee-label, .legend-item > span, .legend-item small, #reading-name, #reading-detail dd {
+  font-family: var(--sans);
+  font-variant-numeric: lining-nums tabular-nums;
+}
 @media (max-width: 640px) {
   #reading-detail .reading-reference dt, #reading-detail .reading-reference dd { display: block; margin: 0; }
 }
