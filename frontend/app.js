@@ -177,7 +177,7 @@ function mountApp(devices) {
     const height = svg.clientHeight || 400;
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
 
-    const pad = {left: width < 440 ? 45 : 58, right: 16, top: 26, bottom: 44};
+    const pad = {left: width < 440 ? 54 : 58, right: 16, top: 26, bottom: 44};
     const bounds = {left: pad.left, right: width - pad.right, top: pad.top, bottom: height - pad.bottom};
     plotBounds = bounds;
 
