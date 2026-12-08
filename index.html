@@ -1,0 +1,5 @@
+---
+layout: null
+---
+{%- capture dashboard -%}{% include_relative frontend/index.html %}{%- endcapture -%}
+{{ dashboard | replace: '<head>', '<head><meta name="roofline-data-url" content="./backend/roofline.json">' | replace: 'href="styles.css"', 'href="./frontend/styles.css"' | replace: '<script src="', '<script src="./frontend/' }}

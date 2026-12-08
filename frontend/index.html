@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f5">
+  <title data-en="Roofline · Hardware performance">Roofline · 硬件性能分析</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#report" data-en="Skip to report">跳至报告</a>
+  <div class="workspace">
+    <aside class="sidebar" aria-label="报告导航与文件" data-en-label="Report navigation and files">
+      <header class="identity">
+        <span class="wordmark" lang="en">Roofline</span>
+        <span data-en="Operator throughput report">算子吞吐报告</span>
+      </header>
+      <nav class="contents" aria-label="报告目录" data-en-label="Report sections">
+        <a href="#overview" aria-current="location" data-en="Overview">报告概览</a>
+        <a href="#roofline" data-en="Roofline chart">Roofline 图</a>
+      </nav>
+      <div class="file-actions">
+        <div class="language-picker" role="group" aria-label="界面语言" data-en-label="Interface language">
+          <button type="button" data-language="zh" lang="zh-CN" aria-pressed="true">中文</button>
+          <button type="button" data-language="en" lang="en" aria-pressed="false" aria-label="English">EN</button>
+        </div>
+        <div class="import-controls">
+          <button type="button" id="upload-json" data-en="Import JSON">导入 JSON</button>
+          <input type="file" id="json-file-input" accept=".json,application/json" hidden>
+          <button type="button" id="reset-default" data-en="Load default" hidden>恢复默认</button>
+        </div>
+        <p id="io-status" role="status" aria-live="polite"></p>
+        <noscript>请启用 JavaScript。 Enable JavaScript to view the report.</noscript>
+      </div>
+    </aside>
+    <main id="report" tabindex="-1">
+      <header id="overview">
+        <h1 id="report-title" data-en="Hardware performance">硬件性能分析</h1>
+        <div class="report-meta">
+          <label class="hardware-picker"><span data-en="Hardware">硬件</span>
+            <select id="hardware-select" disabled></select>
+          </label>
+          <span id="report-subtitle"></span>
+        </div>
+        <details class="baseline">
+          <summary><span data-en="Reference ceilings">基准上限</span> <strong id="summary-precision"></strong></summary>
+          <dl id="summary-strip"></dl>
+        </details>
+      </header>
+      <section id="roofline" aria-labelledby="chart-title">
+        <header class="section-heading">
+          <h2 id="chart-title" data-en="Throughput by operator">算子吞吐</h2>
+          <div class="choices" id="precision-switch" role="group" aria-label="精度" data-en-label="Precision"></div>
+        </header>
+        <div class="chart-tools">
+          <div class="axis-controls">
+            <span data-en="X-axis">横轴</span>
+            <div class="choices" id="axis-switch" role="group" aria-label="横轴视角" data-en-label="X-axis view">
+              <button type="button" data-value="ai" aria-pressed="true" data-en="Arithmetic intensity">算术强度</button>
+              <button type="button" data-value="m" aria-pressed="false">GEMM M</button>
+            </div>
+          </div>
+          <div class="line-key">
+            <span class="measured-key" data-en="Measured ceiling">实测上限</span>
+            <span class="official-key" data-en="Theoretical ceiling">理论上限</span>
+          </div>
+        </div>
+        <div class="plot-layout">
+          <div class="plot-wrap">
+            <svg id="roofline-plot" class="scatter" role="img" aria-label="Roofline 交互图" data-en-label="Interactive roofline chart"></svg>
+            <div class="plot-footer">
+              <div id="reading-bar">
+                <strong id="reading-name"></strong>
+                <span id="reading-hint" data-en="Select an operator for readings. Drag to zoom.">点选算子查看读数，拖框放大。</span>
+                <div id="reading-detail" hidden>
+                  <dl class="reading-primary">
+                    <div><dt data-en="Throughput">实测吞吐</dt> <dd id="reading-measured"></dd></div>
+                    <div><dt id="reading-axis"></dt> <dd id="reading-coordinate"></dd></div>
+                  </dl>
+                  <dl class="reading-reference" id="measured-reference">
+                    <div><dt data-en="Measured ceiling">实测上限</dt> <dd class="ceiling-value"></dd></div>
+                    <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
+                    <div><dt class="gap-label"></dt> <dd class="gap-value"></dd></div>
+                  </dl>
+                  <dl class="reading-reference" id="theoretical-reference">
+                    <div><dt data-en="Theoretical ceiling">理论上限</dt> <dd class="ceiling-value"></dd></div>
+                    <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
+                    <div><dt class="gap-label"></dt> <dd class="gap-value"></dd></div>
+                  </dl>
+                </div>
+              </div>
+              <button type="button" id="reset-zoom" aria-disabled="true" aria-controls="roofline-plot" data-en="Reset zoom">恢复全图</button>
+            </div>
+          </div>
+          <aside class="legend-panel" id="plot-legend" aria-label="图例" data-en-label="Plot legends">
+            <details class="legend-group" id="operator-key" open>
+              <summary data-en="Single operators (M, N, K)">单一算子 (M, N, K)</summary>
+              <div class="legend-items"></div>
+            </details>
+            <details class="legend-group" id="aggregate-key" open>
+              <summary data-en="Model aggregates">整模汇总</summary>
+              <div class="legend-items"></div>
+            </details>
+          </aside>
+        </div>
+      </section>
+      <footer class="report-footer">
+        <button type="button" id="download-template" data-en="Export JSON" disabled>导出 JSON</button>
+      </footer>
+    </main>
+  </div>
+  <script src="language.js"></script>
+  <script src="data-client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
