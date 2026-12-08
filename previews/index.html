@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f3">
+  <title>Roofline · 主题预览</title>
+  <style>
+    @font-face {font-family: Barlow; src: url("../frontend/fonts/barlow-regular.woff2") format("woff2"); font-weight: 400; font-display: swap}
+    @font-face {font-family: Barlow; src: url("../frontend/fonts/barlow-semibold.woff2") format("woff2"); font-weight: 600; font-display: swap}
+    :root {color-scheme: light; font: 400 16px/1.5 Barlow, "PingFang SC", "Noto Sans CJK SC", sans-serif; background: #f8f7f3; color:#20221e}
+    * {box-sizing:border-box}
+    body {max-width:1440px; margin:auto; padding:clamp(16px,3.3vw,48px)}
+    a {color:inherit; text-underline-offset:.2em}
+    header {display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; padding-bottom:18px; border-bottom:1px solid #cacbc3}
+    h1,h2,p {margin:0}
+    h1 {font-size:clamp(26px,3.1vw,40px); line-height:1.15; font-weight:600; letter-spacing:-.025em}
+    header>a, .code, h2 span, .caption p {color:#555a50}
+    .tools {display:flex; align-items:center; justify-content:space-between; gap:14px; margin:14px 0 22px}
+    .tools p {font-size:14px}
+    .switch {display:flex; border:1px solid #c3c7bf; border-radius:5px; padding:2px; flex:none}
+    button {border:0; cursor:pointer; padding:5px 12px; background:transparent; color:#43483e; font:inherit; font-size:14px; border-radius:3px}
+    button[aria-pressed="true"] {background:#2e4239;color:white}
+    :where(a,button):focus-visible {outline:2px solid #356d57; outline-offset:4px}
+    .grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px 26px}
+    article {min-width:0}
+    .preview {display:block;text-decoration:none}
+    .frame {background:#eeeae3;border:1px solid #cbcfc6; overflow:hidden; aspect-ratio:1440/920; display:grid; place-items:center}
+    .preview:hover .frame {border-color:#2e4239}
+    img {display:block; width:100%; height:100%; object-fit:contain; min-height:0}
+    body[data-view="mobile"] .frame {height: min(400px,65vh); aspect-ratio:auto}
+    h2 {font-size:clamp(18px,1.6vw,23px); margin-top:8px; font-weight:600}
+    h2 span {font-size:.78em; margin-left:.25em; font-weight:400}
+    .caption {display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 10px; margin-top:2px; font-size:14px}
+    .code {white-space:nowrap}
+    @media(max-width:720px){.grid{grid-template-columns:1fr;gap:22px}.tools{align-items:flex-start}.switch button{padding-inline:8px}}
+  </style>
+</head>
+<body data-view="desktop">
+  <header><h1>Roofline 主题预览</h1><a href="../">打开正式版</a></header>
+  <main>
+    <div class="tools">
+      <p>各版本使用同一份 NVIDIA Thor 数据。点击截图打开交互看板。</p>
+      <div class="switch" role="group" aria-label="截图尺寸">
+        <button type="button" data-view="desktop" aria-pressed="true">桌面</button>
+        <button type="button" data-view="mobile" aria-pressed="false">手机</button>
+      </div>
+    </div>
+    <section class="grid" aria-label="主题对照">
+      <article data-revision="4400dd839347a59d6fc189ebdf5ea54f545be672">
+        <a class="preview" href="../">
+          <div class="frame"><img src="images/original-desktop.jpg" data-desktop="images/original-desktop.jpg" data-mobile="images/original-mobile.jpg" width="1440" height="920" alt="当前版本界面截图"></div>
+          <h2>当前版本 <span lang="en">Original</span></h2>
+        </a>
+        <div class="caption"><p>暖白底，左侧目录与算子图例。</p><a class="code" href="https://github.com/Ther-nullptr/roofline-dashboard/tree/main" aria-label="当前版本的分支源码">分支源码</a></div>
+      </article>
+      <article data-revision="054e2a120f3a38970a4710237e8a0a1dcd425ad5">
+        <a class="preview" href="./dark-tech/">
+          <div class="frame"><img src="dark-tech/desktop.jpg" data-desktop="dark-tech/desktop.jpg" data-mobile="dark-tech/mobile.jpg" width="1440" height="920" alt="深色实验台界面截图"></div>
+          <h2>深色实验台 <span lang="en">Dark Tech</span></h2>
+        </a>
+        <div class="caption"><p>石墨色面板，薄荷绿实测曲线。</p><a class="code" href="https://github.com/Ther-nullptr/roofline-dashboard/tree/theme/dark-tech" aria-label="深色实验台的分支源码">分支源码</a></div>
+      </article>
+      <article data-revision="01f1b1f0e250c415b4dcd29e28b21583800b8320">
+        <a class="preview" href="./editorial-minimal/">
+          <div class="frame"><img src="editorial-minimal/desktop.jpg" data-desktop="editorial-minimal/desktop.jpg" data-mobile="editorial-minimal/mobile.jpg" width="1440" height="920" alt="编辑排版界面截图"></div>
+          <h2>编辑排版 <span lang="en">Editorial Minimal</span></h2>
+        </a>
+        <div class="caption"><p>大字号衬线标题，左侧索引，朱红细线。</p><a class="code" href="https://github.com/Ther-nullptr/roofline-dashboard/tree/theme/editorial-minimal" aria-label="编辑排版的分支源码">分支源码</a></div>
+      </article>
+      <article data-revision="5f4e6862f49a69b46a5b3b7fee9f968841456f08">
+        <a class="preview" href="./carbon/">
+          <div class="frame"><img src="carbon/desktop.jpg" data-desktop="carbon/desktop.jpg" data-mobile="carbon/mobile.jpg" width="1440" height="920" alt="工程工作台界面截图"></div>
+          <h2>工程工作台 <span lang="en">Carbon</span></h2>
+        </a>
+        <div class="caption"><p>紧凑的产品导航、直角分区和蓝色控件。</p><a class="code" href="https://github.com/Ther-nullptr/roofline-dashboard/tree/theme/carbon" aria-label="工程工作台的分支源码">分支源码</a></div>
+      </article>
+      <article data-revision="4bec3173cceb1380dc75aabed8d92d7d479feb35">
+        <a class="preview" href="./material-3/">
+          <div class="frame"><img src="material-3/desktop.jpg" data-desktop="material-3/desktop.jpg" data-mobile="material-3/mobile.jpg" width="1440" height="920" alt="触控面板界面截图"></div>
+          <h2>触控面板 <span lang="en">Material 3</span></h2>
+        </a>
+        <div class="caption"><p>淡紫色分区、分段控件和移动端底部导航。</p><a class="code" href="https://github.com/Ther-nullptr/roofline-dashboard/tree/theme/material-3" aria-label="触控面板的分支源码">分支源码</a></div>
+      </article>
+      <article data-revision="27ee70094a79533110176252bceda0daab835f3a">
+        <a class="preview" href="./retro-print/">
+          <div class="frame"><img src="retro-print/desktop.jpg" data-desktop="retro-print/desktop.jpg" data-mobile="retro-print/mobile.jpg" width="1440" height="920" alt="双色印刷界面截图"></div>
+          <h2>双色印刷 <span lang="en">Retro Print</span></h2>
+        </a>
+        <div class="caption"><p>深蓝与朱红双墨色、印刷标题和纸色背景。</p><a class="code" href="https://github.com/Ther-nullptr/roofline-dashboard/tree/theme/retro-print" aria-label="双色印刷的分支源码">分支源码</a></div>
+      </article>
+    </section>
+  </main>
+  <script>
+    const switcher = document.querySelector(".switch");
+    switcher.addEventListener("click", event => {
+      const choice = event.target.closest("button[data-view]");
+      if (!choice) return;
+      const view = choice.dataset.view;
+      document.body.dataset.view = view;
+      for (const button of switcher.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button === choice));
+      for (const shot of document.querySelectorAll(".frame img")) {
+        shot.src = shot.dataset[view];
+        shot.width = view === "mobile" ? 390 : 1440;
+        shot.height = view === "mobile" ? 844 : 920;
+      }
+    });
+  </script>
+</body>
+</html>
