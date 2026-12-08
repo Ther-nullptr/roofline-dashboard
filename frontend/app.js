@@ -137,19 +137,16 @@ function mountApp(devices) {
     const config = precisionRoof(ceiling, precision);
     const value = row.querySelector(".ceiling-value");
     const attainment = row.querySelector(".attainment-value");
-    const gap = row.querySelector(".gap-value");
-    attainment.parentElement.hidden = gap.parentElement.hidden = !config;
+    attainment.parentElement.hidden = !config;
     if (!config) {
       value.textContent = tr("未提供", "Unavailable");
-      attainment.textContent = gap.textContent = row.querySelector(".gap-label").textContent = "";
+      attainment.textContent = "";
       return;
     }
     const limit = roofAt(ceiling, config, axisMode === "ai" ? pt.ai : pt.m);
     const percent = pt.tflops / limit * 100;
     value.textContent = limit.toFixed(limit < 5 ? 3 : 1) + " TFLOP/s";
     attainment.textContent = percent.toFixed(1) + "%";
-    row.querySelector(".gap-label").textContent = percent > 100 ? tr("超出上限", "Above ceiling") : tr("距上限", "Gap to ceiling");
-    gap.textContent = Math.abs(100 - percent).toFixed(1) + "%";
   }
 
   function setReading(pt) {
