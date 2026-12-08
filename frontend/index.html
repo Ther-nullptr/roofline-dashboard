@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#faf9f5">
+  <meta name="theme-color" content="#161616">
   <title data-en="Roofline · Hardware performance">Roofline · 硬件性能分析</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <a class="skip-link" href="#report" data-en="Skip to report">跳至报告</a>
   <div class="workspace">
-    <aside class="sidebar" aria-label="报告导航与文件" data-en-label="Report navigation and files">
-      <header class="identity">
+    <header class="sidebar" aria-label="报告导航与文件" data-en-label="Report navigation and files">
+      <div class="identity">
         <span class="wordmark" lang="en">Roofline</span>
         <span data-en="Operator throughput report">算子吞吐报告</span>
-      </header>
+      </div>
       <nav class="contents" aria-label="报告目录" data-en-label="Report sections">
         <a href="#overview" aria-current="location" data-en="Overview">报告概览</a>
         <a href="#roofline" data-en="Roofline chart">Roofline 图</a>
@@ -27,20 +27,22 @@
         <div class="import-controls">
           <button type="button" id="upload-json" data-en="Import JSON">导入 JSON</button>
           <input type="file" id="json-file-input" accept=".json,application/json" hidden>
+          <button type="button" id="download-template" data-en="Export JSON" disabled>导出 JSON</button>
           <button type="button" id="reset-default" data-en="Load default" hidden>恢复默认</button>
         </div>
-        <p id="io-status" role="status" aria-live="polite"></p>
         <noscript>请启用 JavaScript。 Enable JavaScript to view the report.</noscript>
       </div>
-    </aside>
+    </header>
     <main id="report" tabindex="-1">
       <header id="overview">
-        <h1 id="report-title" data-en="Hardware performance">硬件性能分析</h1>
+        <div class="intro">
+          <h1 id="report-title" data-en="Hardware performance">硬件性能分析</h1>
+          <div class="report-status"><span id="report-subtitle"></span><span id="io-status" role="status" aria-live="polite"></span></div>
+        </div>
         <div class="report-meta">
           <label class="hardware-picker"><span data-en="Hardware">硬件</span>
             <select id="hardware-select" disabled></select>
           </label>
-          <span id="report-subtitle"></span>
         </div>
         <details class="baseline">
           <summary><span data-en="Reference ceilings">基准上限</span> <strong id="summary-precision"></strong></summary>
@@ -104,9 +106,6 @@
           </aside>
         </div>
       </section>
-      <footer class="report-footer">
-        <button type="button" id="download-template" data-en="Export JSON" disabled>导出 JSON</button>
-      </footer>
     </main>
   </div>
   <script src="language.js"></script>
