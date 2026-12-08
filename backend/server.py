@@ -11,6 +11,8 @@ from build_roofline_data import add_source_arguments, build_report
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = {
+    "/fonts/fraunces.woff2": "font/woff2",
+    "/fonts/fraunces-OFL.txt": "text/plain; charset=utf-8",
     "/fonts/barlow-OFL.txt": "text/plain; charset=utf-8",
     "/fonts/barlow-bold.woff2": "font/woff2",
     "/fonts/barlow-regular.woff2": "font/woff2",
