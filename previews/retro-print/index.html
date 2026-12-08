@@ -428,7 +428,7 @@ button:hover, select:hover { border-color: var(--blue); }
 .hardware-picker > span { font-size: var(--caption-size); color: var(--muted); }
 #hardware-select { min-width: 0; max-width: 100%; border-color: var(--blue); }
 #hardware-select:disabled { cursor: default; opacity: 1; color: var(--blue); }
-#report-subtitle { font: italic 1rem/1.45 var(--prose); }
+#report-subtitle { font: 400 1rem/1.45 var(--sans); }
 .baseline { grid-area: baseline; align-self: start; }
 .baseline summary { width: fit-content; max-width: 100%; padding-block: 3px; color: var(--blue); }
 .baseline summary:hover { color: var(--accent); }
@@ -499,13 +499,18 @@ summary::marker { color: #828477; }
 #reading-detail { display: grid; gap: 4px; }
 .reading-primary { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .reading-primary > div { white-space: nowrap; }
-.reading-reference { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 4px; border-top: 1px solid var(--soft-line); }
+.reading-reference { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; padding-top: 4px; border-top: 1px solid var(--soft-line); }
 #reading-detail dt { display: inline; font-weight: 400; }
 #reading-detail dd { display: inline-block; white-space: nowrap; margin-left: 2px; color: var(--ink); font-size: 1rem; font-weight: 700; }
 @media (max-width: 640px) {
   #reading-detail .reading-reference dt, #reading-detail .reading-reference dd { display: block; margin: 0; }
 }
 #reset-zoom { padding: 3px 7px; background: transparent; }
+#report-subtitle, #precision-switch button, #summary-precision, .baseline dd,
+.grid text, .knee-label, .legend-item > span, .legend-item small, #reading-name, #reading-detail dd {
+  font-family: var(--sans);
+  font-variant-numeric: lining-nums tabular-nums;
+}
 #reset-zoom[aria-disabled="true"] { display: none; }
 .report-footer { margin-top: 22px; padding-top: 12px; border-top: 3px double var(--blue); text-align: right; }
 .report-footer button { background: transparent; }
@@ -538,7 +543,7 @@ summary::marker { color: #828477; }
   .scatter { height: 315px; }
   .choices button { padding: 5px 8px; }
   .line-key { gap: 10px; }
-  #reading-detail .reading-reference { grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)); gap: 4px; }
+  #reading-detail .reading-reference { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 4px; }
 }
 </style>
 </head>
@@ -615,12 +620,10 @@ summary::marker { color: #828477; }
                   <dl class="reading-reference" id="measured-reference">
                     <div><dt data-en="Measured ceiling">实测上限</dt> <dd class="ceiling-value"></dd></div>
                     <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
-                    <div><dt class="gap-label"></dt> <dd class="gap-value"></dd></div>
                   </dl>
                   <dl class="reading-reference" id="theoretical-reference">
                     <div><dt data-en="Theoretical ceiling">理论上限</dt> <dd class="ceiling-value"></dd></div>
                     <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
-                    <div><dt class="gap-label"></dt> <dd class="gap-value"></dd></div>
                   </dl>
                 </div>
               </div>
@@ -928,19 +931,16 @@ function mountApp(devices) {
     const config = precisionRoof(ceiling, precision);
     const value = row.querySelector(".ceiling-value");
     const attainment = row.querySelector(".attainment-value");
-    const gap = row.querySelector(".gap-value");
-    attainment.parentElement.hidden = gap.parentElement.hidden = !config;
+    attainment.parentElement.hidden = !config;
     if (!config) {
       value.textContent = tr("未提供", "Unavailable");
-      attainment.textContent = gap.textContent = row.querySelector(".gap-label").textContent = "";
+      attainment.textContent = "";
       return;
     }
     const limit = roofAt(ceiling, config, axisMode === "ai" ? pt.ai : pt.m);
     const percent = pt.tflops / limit * 100;
     value.textContent = limit.toFixed(limit < 5 ? 3 : 1) + " TFLOP/s";
     attainment.textContent = percent.toFixed(1) + "%";
-    row.querySelector(".gap-label").textContent = percent > 100 ? tr("超出上限", "Above ceiling") : tr("距上限", "Gap to ceiling");
-    gap.textContent = Math.abs(100 - percent).toFixed(1) + "%";
   }
 
   function setReading(pt) {

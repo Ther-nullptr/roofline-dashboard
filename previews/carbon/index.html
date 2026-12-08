@@ -231,7 +231,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   --grid: #e0e0e0;
   --interactive: #0f62fe;
   --sans: "IBM Plex Sans", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --mono: "IBM Plex Mono", "Noto Sans CJK SC", "PingFang SC", monospace;
   font: 400 100%/1.5 var(--sans);
   color: var(--ink);
   background: var(--layer);
@@ -304,11 +303,11 @@ button:disabled, select:disabled { cursor: default; }
 .baseline { grid-column: 1/-1; border-block: 1px solid var(--rule); }
 .baseline summary { display: list-item; padding: 8px 0; width: fit-content; font-size: .875rem; }
 .baseline summary:hover, .legend-group summary:hover { color: #0043ce; }
-.baseline summary strong { margin-left: 8px; color: var(--secondary); font: 400 .8125rem var(--mono); }
+.baseline summary strong { margin-left: 8px; color: var(--secondary); font: 400 .8125rem var(--sans); }
 .baseline dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(155px,1fr)); gap: 1px; padding: 0 0 8px; }
 .baseline dl > div { border-left: 2px solid var(--rule); padding: 4px 12px; }
 .baseline dt { font-size: .8125rem; color: var(--secondary); }
-.baseline dd { font: 600 1rem/1.5 var(--mono); padding: 4px 0; }
+.baseline dd { font: 600 1rem/1.5 var(--sans); padding: 4px 0; }
 
 #roofline { --series: #0043ce; background: var(--surface); border-top: 2px solid var(--ink); }
 .section-heading, .chart-tools, .plot-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
@@ -357,7 +356,7 @@ button:disabled, select:disabled { cursor: default; }
   display: grid; gap: 2px; width: 100%; min-width: 0; padding: 5px 16px;
   border-inline-start: 3px solid transparent; color: var(--ink); text-align: left; background: var(--surface); overflow-wrap: anywhere;
 }
-.legend-item > span { font: 400 .875rem/1.35 var(--mono); }
+.legend-item > span { font: 400 .875rem/1.35 var(--sans); }
 .legend-item small { font-size: .8125rem; line-height: 1.3; color: var(--secondary); }
 .legend-item.pending { color: var(--secondary); }
 .legend-item.hovered, .legend-item:hover:enabled { background: var(--layer); }
@@ -368,9 +367,14 @@ button:disabled, select:disabled { cursor: default; }
 #reading-detail { display: grid; gap: 6px; }
 .reading-primary { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .reading-primary > div { white-space: nowrap; }
-.reading-reference { display: grid; grid-template-columns: minmax(0,1.5fr) repeat(2,minmax(0,1fr)); gap: 8px; padding-top: 6px; border-top: 1px solid var(--grid); }
+.reading-reference { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap: 8px; padding-top: 6px; border-top: 1px solid var(--grid); }
 #reading-detail dt { display: inline; font-weight: 400; }
-#reading-detail dd { display: inline-block; margin-left: 4px; color: var(--ink); font: 700 .9375rem/1.5 var(--mono); white-space: nowrap; }
+#reading-detail dd { display: inline-block; margin-left: 4px; color: var(--ink); font: 700 .9375rem/1.5 var(--sans); white-space: nowrap; }
+#report-subtitle, #precision-switch button, #summary-precision, .baseline dd,
+.grid text, .knee-label, .legend-item > span, .legend-item small, #reading-name, #reading-detail dd {
+  font-family: var(--sans);
+  font-variant-numeric: lining-nums tabular-nums;
+}
 #reset-zoom { background: var(--layer); color: #0043ce; padding: 6px 12px; font-size: .875rem; }
 #reset-zoom[aria-disabled="true"] { display: none; }
 
@@ -405,7 +409,7 @@ button:disabled, select:disabled { cursor: default; }
   .scatter { height: 310px; }
   .legend-panel { padding-block: 12px; }
   .plot-footer { padding: 8px 8px 12px; }
-  .reading-reference { grid-template-columns: minmax(0,1.4fr) repeat(2,minmax(0,1fr)); gap: 4px; }
+  .reading-reference { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 4px; }
   #reading-detail .reading-reference dt, #reading-detail .reading-reference dd { display: block; margin: 0; }
   #reading-detail dd { font-size: .8125rem; }
 }
@@ -491,12 +495,10 @@ button:disabled, select:disabled { cursor: default; }
                   <dl class="reading-reference" id="measured-reference">
                     <div><dt data-en="Measured ceiling">实测上限</dt> <dd class="ceiling-value"></dd></div>
                     <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
-                    <div><dt class="gap-label"></dt> <dd class="gap-value"></dd></div>
                   </dl>
                   <dl class="reading-reference" id="theoretical-reference">
                     <div><dt data-en="Theoretical ceiling">理论上限</dt> <dd class="ceiling-value"></dd></div>
                     <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
-                    <div><dt class="gap-label"></dt> <dd class="gap-value"></dd></div>
                   </dl>
                 </div>
               </div>
@@ -801,19 +803,16 @@ function mountApp(devices) {
     const config = precisionRoof(ceiling, precision);
     const value = row.querySelector(".ceiling-value");
     const attainment = row.querySelector(".attainment-value");
-    const gap = row.querySelector(".gap-value");
-    attainment.parentElement.hidden = gap.parentElement.hidden = !config;
+    attainment.parentElement.hidden = !config;
     if (!config) {
       value.textContent = tr("未提供", "Unavailable");
-      attainment.textContent = gap.textContent = row.querySelector(".gap-label").textContent = "";
+      attainment.textContent = "";
       return;
     }
     const limit = roofAt(ceiling, config, axisMode === "ai" ? pt.ai : pt.m);
     const percent = pt.tflops / limit * 100;
     value.textContent = limit.toFixed(limit < 5 ? 3 : 1) + " TFLOP/s";
     attainment.textContent = percent.toFixed(1) + "%";
-    row.querySelector(".gap-label").textContent = percent > 100 ? tr("超出上限", "Above ceiling") : tr("距上限", "Gap to ceiling");
-    gap.textContent = Math.abs(100 - percent).toFixed(1) + "%";
   }
 
   function setReading(pt) {
