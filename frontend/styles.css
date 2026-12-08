@@ -196,9 +196,14 @@ summary::marker { color: #828477; }
 #reading-detail { display: grid; gap: 4px; }
 .reading-primary { display: flex; flex-wrap: wrap; gap: 2px 18px; }
 .reading-primary > div { white-space: nowrap; }
-.reading-reference { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 4px; border-top: 1px solid var(--soft-line); }
+.reading-reference { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; padding-top: 4px; border-top: 1px solid var(--soft-line); }
 #reading-detail dt { display: inline; font-weight: 400; }
 #reading-detail dd { display: inline-block; white-space: nowrap; margin-left: 2px; color: var(--ink); font-size: 1rem; font-weight: 700; }
+#report-subtitle, #precision-switch button, #summary-precision, .baseline dd,
+.grid text, .knee-label, .legend-item > span, .legend-item small, #reading-name, #reading-detail dd {
+  font-family: var(--sans);
+  font-variant-numeric: lining-nums tabular-nums;
+}
 @media (max-width: 640px) {
   #reading-detail .reading-reference dt, #reading-detail .reading-reference dd { display: block; margin: 0; }
 }
