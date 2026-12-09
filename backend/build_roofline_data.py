@@ -14,6 +14,8 @@ DEFAULT_ALIGNED_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261206T084617Z_
 DEFAULT_DISPATCH_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261207T162924Z_nvfp4_dispatch")
 
 WEIGHT_BYTES = {"BF16": 2.0, "FP8": 1.0, "NVFP4": 0.5}
+# 20261203T173221Z_hardware_peak/results.jsonl, BF16 L305, FP8 L241, NVFP4 L407.
+INSTANTANEOUS_MMA_TFLOPS = {"BF16": 256.09, "FP8": 513.10, "NVFP4": 1026.89}
 OFFICIAL_CEILINGS = {
     "bandwidth_gbs": 273.0,
     "BF16": None,  # Manufacturer datasheet leaves BF16 dense MAXN peak unspecified
@@ -64,12 +66,12 @@ def _gemm_tflops(shape, ms):
     return _gemm_flops(shape) / (ms * 1e9)
 
 
-def _gemm_point(precision, key, name, shape, measurement, *, zone="compute", logical_bytes=None):
+def _gemm_point(precision, key, name, shape, measurement, *, zone="compute", logical_bytes=None, note=None):
     m, n, k = shape
     source, tflops = measurement
     if logical_bytes is None:
         logical_bytes = _gemm_bytes(precision, shape)
-    return {
+    point = {
         "id": f"{precision.lower()}_{key}",
         "name": name,
         "zone": zone,
@@ -81,6 +83,9 @@ def _gemm_point(precision, key, name, shape, measurement, *, zone="compute", log
         "tflops": round(tflops, 3 if m == 1 else 2),
         "source": source,
     }
+    if note is not None:
+        point["note"] = note
+    return point
 
 
 def _selected_gemm(records, precision, role, shape, scope, finalist, *, paired_baseline=False):
@@ -102,6 +107,11 @@ def _square_points(audit_run, square_run, dispatch_run):
         "BF16": ("none", "none"),
         "FP8": ("scalar", "SCALAR_32F"),
         "NVFP4": ("block16_ue4m3", "VEC16_UE4M3"),
+    }
+    scaling_note = {
+        "BF16": "BF16 输入，无缩放。",
+        "FP8": "E4M3 输入，scalar scale。",
+        "NVFP4": "E2M1 输入，K16 UE4M3 块缩放。",
     }
     path = audit_run / "comparison.csv"
     rows = [(f"{audit_run.name}/{path.name}:{i}", row) for i, row in enumerate(_load_csv(path), 2)]
@@ -132,7 +142,8 @@ def _square_points(audit_run, square_run, dispatch_run):
 
             cutlass = throughput(hot, "cutlass")
             lt = throughput(hot, lt_column)
-            backend = f"cuBLASLt {hot[f'{lt_column}_kernel']}" if lt > cutlass else "CUTLASS"
+            backend = (f"cuBLASLt {hot[f'{lt_column}_kernel']}" if lt > cutlass
+                       else f"官方 CUTLASS {hot['cutlass_kernel']}")
             source, tflops = hot_source, max(cutlass, lt)
             native_note = ""
             if precision == "BF16":
@@ -140,20 +151,21 @@ def _square_points(audit_run, square_run, dispatch_run):
                                f"冷态 {throughput(cold, 'native'):.2f} TFLOP/s。")
             if precision == "NVFP4" and size == 4096:
                 native = _gemm_tflops(shape, statistics.median(dispatch["samples"]["sw8"]))
-                native_note = f" 原看板自有核热态 {native:.2f} TFLOP/s。"
+                native_note = (" 原看板自有 CUTLASS 256×256×256 2SM 4-stage DynamicPersistent sw8 沿 M，"
+                               f"热态 {native:.2f} TFLOP/s。")
                 source = f"{source} · {dispatch_source}"
             elif precision == "NVFP4":
-                backend = "自有 CUTLASS sw8"
+                backend = "自有 CUTLASS 256×256×256 2SM 4-stage DynamicPersistent sw8 沿 M（12/07）"
                 tflops = _gemm_tflops(shape, square["metrics"]["final_default"]["median_ms"])
                 source = f"{square_source} · {source}"
-                native_note = " 12/07 自有核为 256×256×256 2SM 4-stage DynamicPersistent sw8 沿 M。"
 
             scalar_fp8 = precision == "FP8"
-            name = f"Square GEMM · {'scalar · ' if scalar_fp8 else ''}{backend}"
+            name = f"Square {size}³ ({size}×{size}×{size})"
             point = _gemm_point(precision, f"square_{size}", name, shape, (f"{source} · {cold_source}", tflops),
                                 logical_bytes=_gemm_bytes(precision, shape, scalar_fp8=scalar_fp8))
             point["note"] = (
-                f"预打包，FP32 累加，BF16 行主序输出，β=0。热态：官方 CUTLASS {cutlass:.2f}，"
+                f"主值为热态 {backend}。{scaling_note[precision]}预打包，FP32 累加，BF16 行主序输出，β=0。"
+                f"审计热态：官方 CUTLASS {cutlass:.2f}，"
                 f"cuBLASLt {hot[f'{lt_column}_kernel']} {lt:.2f}。冷态：官方 CUTLASS {throughput(cold, 'cutlass'):.2f}，"
                 f"cuBLASLt {cold[f'{lt_column}_kernel']} {throughput(cold, lt_column):.2f}。单位 TFLOP/s。"
                 f"{native_note}"
@@ -267,7 +279,7 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
         digits = (3 if precision == "NVFP4" else 4) if is_decode else 2
         return {
             "id": f"{precision.lower()}_{'decode_m1' if is_decode else 'prefill_core'}",
-            "name": "Decode M=1 (整模 Linear Core)" if is_decode else "Prefill 整模 Linear Core · 12/02",
+            "name": "Decode M=1 (整模 Linear Core)" if is_decode else "Prefill 整模 Linear Core",
             "zone": "bandwidth" if is_decode else "compute",
             "zone_label": "带宽受限区" if is_decode else "算力受限区",
             "phase": phase,
@@ -286,13 +298,15 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
     # Fused FC1 reads one packed A and the combined Gate/Up weights, then writes packed SwiGLU for Down.
     fc1 = (2048, 28672, 4096)
     fc1_bytes = _nvfp4_bytes(fc1[0], fc1[2]) + _nvfp4_bytes(fc1[1], fc1[2]) + _nvfp4_bytes(fc1[0], fc1[1] // 2)
-    nvfp4_fc1 = nvfp4_profile_point("fc1", "Prefill-Fused FC1 · fast-silu-n2", fc1,
-                                   zone="transition", logical_bytes=fc1_bytes)
+    nvfp4_fc1 = nvfp4_profile_point("fc1", "Prefill-Fused FC1 (Gate/Up+SiLU)", fc1,
+                                   zone="compute", logical_bytes=fc1_bytes)
     nvfp4_fc1["shape"] = "2048×14336×4096 (×2)"
-    nvfp4_fc1["note"] = "12/06 整模画像。AI 按打包输入、Gate/Up 权重和写给 Down 的 NVFP4 SwiGLU 张量估算。"
+    nvfp4_fc1["note"] = (
+        "12/06 整模画像，fast-silu-n2 融合 FC1、SwiGLU 与下游 pack。"
+        "AI 按打包输入、Gate/Up 权重和写给 Down 的 NVFP4 SwiGLU 张量估算。"
+    )
     nvfp4_core = historical_core("NVFP4", 2048)
     nvfp4_core.update(
-        name="Prefill 整模 Linear Core · 12/06",
         zone="transition",
         zone_label="Prefill 过渡区",
         tflops=round(sum(op["flops"] for op in aligned["operator"].values()) / (aligned["linear_core_ms"] * 1e9), 2),
@@ -301,14 +315,18 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
     )
     nvfp4_points = [
         historical_core("NVFP4", 1),
-        _gemm_point("NVFP4", "decode_q", "Decode-Q · 冷态 · CUTLASS c0", decode,
+        _gemm_point("NVFP4", "decode_q", "Decode-Q (1×4096×4096)", decode,
                     _selected_gemm(selection, "NVFP4", "q", decode, bare, "NVFP4 c0/scheduler0/sw0/r0/d0"),
-                    zone="bandwidth"),
-        nvfp4_profile_point("qkv", "Prefill-QKV · 整模融合 · CUTLASS 2SM", (2048, 6144, 4096), zone="transition"),
-        nvfp4_profile_point("o", "Prefill-O · 整模 · cuBLASLt 66", q_o, zone="transition"),
+                    zone="bandwidth",
+                    note="扫过 256 MiB 驱逐 L2 后的预打包裸核 P50。沿用 CUTLASS c0 128×128×256 1SM 5-stage sw1。"),
+        nvfp4_profile_point("qkv", "Prefill-QKV (2048×6144×4096)", (2048, 6144, 4096), zone="transition",
+                            note="12/06 整模画像。合并 QKV 采用 CUTLASS 256×256×256 2SM 3-stage sw1。"),
+        nvfp4_profile_point("o", "Prefill-O (2048×4096×4096)", q_o, zone="transition",
+                            note="12/06 整模画像，cuBLASLt 66，tile=23 stages=37 splitK=1。"),
         nvfp4_fc1,
         nvfp4_core,
-        nvfp4_profile_point("down", "Prefill-Down · 整模 · cuBLASLt 66", down),
+        nvfp4_profile_point("down", "Prefill-Down (2048×4096×14336)", down,
+                            note="12/06 整模画像，cuBLASLt 66，tile=23 stages=37 splitK=1。"),
         squares["NVFP4", 4096],
         squares["NVFP4", 8192],
     ]
@@ -318,7 +336,7 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
     fp8_bytes = sum(_gemm_bytes("FP8", op["shape"]) * op["physical_calls"] for op in fp8["dispatch"].values())
     fp8_core = {
         "id": "fp8_prefill_core",
-        "name": "Prefill 整模 Linear Core · FP8-RTN A (B1)",
+        "name": "Prefill 整模 Linear Core",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -327,25 +345,31 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
         "ai": round(fp8_flops / fp8_bytes, 1),
         "tflops": round(fp8_flops / (fp8_core_ms * 1e9), 2),
         "source": fp8_source,
-        "note": "B1 真实前向，QKV 和 FC1 各合并为一次调用。AI 按实际物理投影的预打包输入、缩放及 BF16 写回估算。",
+        "note": "FP8-RTN A 版 B1 真实前向，QKV 和 FC1 各合并为一次调用。AI 按实际物理投影的预打包输入、缩放及 BF16 写回估算。",
     }
-    fp8_o = _gemm_point("FP8", "prefill_o", "Prefill-O · F14 裸核 (B64) / F6 (B1)", q_o,
-                       _selected_gemm(selection, "FP8", "o", q_o, bare, "FP8 14 "))
-    fp8_o["note"] = "F14 在 B64 采用，B1 沿用 F6。点位采用预打包裸核 P50，F14 的稳定收益来自含 pack 配对。"
+    fp8_q = _gemm_point("FP8", "prefill_q", "Prefill-Q (2048×4096×4096)", q_o,
+                       _selected_gemm(selection, "FP8", "q", q_o, bare, "FP8 7 "),
+                       note="热态预打包裸核 P50。拆分参考采用 F7 256×256×128 2SM sw1，最终模型合并 QKV。")
+    fp8_o = _gemm_point(
+        "FP8", "prefill_o", "Prefill-O (2048×4096×4096)", q_o,
+        _selected_gemm(selection, "FP8", "o", q_o, bare, "FP8 14 "),
+        note="热态预打包裸核 P50。B64 采用 F14 256×256×128 2SM sw8，B1 沿用 F6。F14 在含 pack 配对中稳定胜出。",
+    )
     fp8_points = [
         historical_core("FP8", 1),
-        _gemm_point("FP8", "decode_q", "Decode-Q · 冷态 · GEMV 4w/32l/16B", decode,
+        _gemm_point("FP8", "decode_q", "Decode-Q (1×4096×4096)", decode,
                     _selected_gemm(selection, "FP8", "q", decode, bare, "FP8 GEMV 8w/32l/4B", paired_baseline=True),
-                    zone="bandwidth"),
+                    zone="bandwidth", note="扫过 256 MiB 驱逐 L2 后的预打包裸核 P50。沿用 CUDA GEMV 4w/32l/16B。"),
         squares["FP8", 4096],
-        _gemm_point("FP8", "prefill_q", "Prefill-Q · 拆分参考 · F7", q_o,
-                    _selected_gemm(selection, "FP8", "q", q_o, bare, "FP8 7 ")),
+        fp8_q,
         fp8_o,
         fp8_core,
-        _gemm_point("FP8", "prefill_gate", "Prefill-Gate/Up · 拆分参考 · F7", gate,
-                    _selected_gemm(selection, "FP8", "gate", gate, bare, "FP8 7 ")),
-        _gemm_point("FP8", "prefill_down", "Prefill-Down · F8", down,
-                    _selected_gemm(selection, "FP8", "down", down, bare, "FP8 6 ", paired_baseline=True)),
+        _gemm_point("FP8", "prefill_gate", "Prefill-Gate/Up (2048×14336×4096)", gate,
+                    _selected_gemm(selection, "FP8", "gate", gate, bare, "FP8 7 "),
+                    note="热态预打包裸核 P50。拆分参考采用 F7 256×256×128 2SM sw1，最终模型合并 FC1。"),
+        _gemm_point("FP8", "prefill_down", "Prefill-Down (2048×4096×14336)", down,
+                    _selected_gemm(selection, "FP8", "down", down, bare, "FP8 6 ", paired_baseline=True),
+                    note="热态预打包裸核 P50。复测后沿用 F8 256×256×128 2SM sw4。"),
         squares["FP8", 8192],
     ]
 
@@ -354,20 +378,41 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
                               role=f"{role}_proj", shape=list(q_o), cache="warm")
         return source, _gemm_tflops(q_o, row["medians_ms"]["torch"])
 
+    bf16_core = historical_core("BF16", 2048)
+    bf16_core["note"] = "12/02 PyTorch 整模 Linear Core 画像。12/09 收口记录的是完整 Prefill 墙钟。"
     bf16_points = [
         historical_core("BF16", 1),
-        _gemm_point("BF16", "decode_q", "Decode-Q · 冷态 · 自有 c2", decode,
-                    _selected_gemm(selection, "BF16", "q", decode, bf16_scope, "old native 2 "), zone="bandwidth"),
+        _gemm_point("BF16", "decode_q", "Decode-Q (1×4096×4096)", decode,
+                    _selected_gemm(selection, "BF16", "q", decode, bf16_scope, "old native 2 "),
+                    zone="bandwidth", note="扫过 256 MiB 驱逐 L2 后的裸核 P50。自有 c2 128×128×128 sw4。"),
         squares["BF16", 4096],
-        _gemm_point("BF16", "prefill_q", "Prefill-Q · PyTorch (B1)", q_o, bf16_closeout("q")),
-        _gemm_point("BF16", "prefill_o", "Prefill-O · PyTorch (B1)", q_o, bf16_closeout("o")),
-        historical_core("BF16", 2048),
-        _gemm_point("BF16", "prefill_gate", "Prefill-Gate/Up · PyTorch", gate,
-                    _selected_gemm(selection, "BF16", "gate", gate, bf16_scope, "Lt id=66 tile=23 ", paired_baseline=True)),
-        _gemm_point("BF16", "prefill_down", "Prefill-Down · cuBLASLt 66", down,
-                    _selected_gemm(selection, "BF16", "down", down, bf16_scope, "Lt id=66 tile=513 ")),
+        _gemm_point("BF16", "prefill_q", "Prefill-Q (2048×4096×4096)", q_o, bf16_closeout("q"),
+                    note="12/09 B1 真实输入，热态单投影 P50。沿用 PyTorch Linear。"),
+        _gemm_point("BF16", "prefill_o", "Prefill-O (2048×4096×4096)", q_o, bf16_closeout("o"),
+                    note="12/09 B1 真实输入，热态单投影 P50。沿用 PyTorch Linear。"),
+        bf16_core,
+        _gemm_point("BF16", "prefill_gate", "Prefill-Gate/Up (2048×14336×4096)", gate,
+                    _selected_gemm(selection, "BF16", "gate", gate, bf16_scope, "Lt id=66 tile=23 ", paired_baseline=True),
+                    note="热态单投影 P50。PyTorch 与 cuBLASLt 66（tile=23 stages=35 splitK=1）持平，保留 PyTorch。"),
+        _gemm_point("BF16", "prefill_down", "Prefill-Down (2048×4096×14336)", down,
+                    _selected_gemm(selection, "BF16", "down", down, bf16_scope, "Lt id=66 tile=513 "),
+                    note="热态单投影 P50。采用 cuBLASLt 66，tile=513 stages=35 splitK=1。"),
         squares["BF16", 8192],
     ]
+
+    short_windows = [("FP8", fp8_q), ("FP8", fp8_o)]
+    short_windows.extend((precision, point) for (precision, _), point in squares.items())
+    for precision, point in short_windows:
+        sustained = measured_peaks[precision]
+        if point["tflops"] > sustained:
+            peak = f"历史瞬时纯 MMA {INSTANTANEOUS_MMA_TFLOPS[precision]:.2f} TFLOP/s"
+            official = OFFICIAL_CEILINGS[precision]
+            if official is not None:
+                peak += f"、官方稠密峰值 {official:g} TFLOP/s"
+            point["note"] += (
+                f" 单算子短窗 P50 可高于持续纯 MMA 屋顶（{sustained:.2f} TFLOP/s），短窗算力参照为{peak}。"
+                "持续屋顶用于整模连续运行和长时稳态压测。本点缺少逐样本 OC3 计数。"
+            )
 
     return {
         "schema": "thor-roofline-web-v2",

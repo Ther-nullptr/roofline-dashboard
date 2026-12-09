@@ -66,7 +66,7 @@
       },
       {
         "id": "nvfp4_decode_q",
-        "name": "Decode-Q · 冷态 · CUTLASS c0",
+        "name": "Decode-Q (1×4096×4096)",
         "zone": "bandwidth",
         "zone_label": "带宽受限区",
         "phase": "decode",
@@ -74,11 +74,12 @@
         "m": 1,
         "ai": 3.55,
         "tflops": 0.644,
-        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:109"
+        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:109",
+        "note": "扫过 256 MiB 驱逐 L2 后的预打包裸核 P50。沿用 CUTLASS c0 128×128×256 1SM 5-stage sw1。"
       },
       {
         "id": "nvfp4_prefill_qkv",
-        "name": "Prefill-QKV · 整模融合 · CUTLASS 2SM",
+        "name": "Prefill-QKV (2048×6144×4096)",
         "zone": "transition",
         "zone_label": "Prefill 过渡区",
         "phase": "prefill",
@@ -86,11 +87,12 @@
         "m": 2048,
         "ai": 2340.6,
         "tflops": 406.96,
-        "source": "20261206T084617Z_thor_pinned_alignment/results.jsonl:125"
+        "source": "20261206T084617Z_thor_pinned_alignment/results.jsonl:125",
+        "note": "12/06 整模画像。合并 QKV 采用 CUTLASS 256×256×256 2SM 3-stage sw1。"
       },
       {
         "id": "nvfp4_prefill_o",
-        "name": "Prefill-O · 整模 · cuBLASLt 66",
+        "name": "Prefill-O (2048×4096×4096)",
         "zone": "transition",
         "zone_label": "Prefill 过渡区",
         "phase": "prefill",
@@ -98,24 +100,25 @@
         "m": 2048,
         "ai": 2221.6,
         "tflops": 499.88,
-        "source": "20261206T084617Z_thor_pinned_alignment/results.jsonl:125"
+        "source": "20261206T084617Z_thor_pinned_alignment/results.jsonl:125",
+        "note": "12/06 整模画像，cuBLASLt 66，tile=23 stages=37 splitK=1。"
       },
       {
         "id": "nvfp4_prefill_fc1",
-        "name": "Prefill-Fused FC1 · fast-silu-n2",
-        "zone": "transition",
-        "zone_label": "Prefill 过渡区",
+        "name": "Prefill-Fused FC1 (Gate/Up+SiLU)",
+        "zone": "compute",
+        "zone_label": "算力受限区",
         "phase": "prefill",
         "shape": "2048×14336×4096 (×2)",
         "m": 2048,
         "ai": 5510.5,
         "tflops": 478.44,
         "source": "20261206T084617Z_thor_pinned_alignment/results.jsonl:125",
-        "note": "12/06 整模画像。AI 按打包输入、Gate/Up 权重和写给 Down 的 NVFP4 SwiGLU 张量估算。"
+        "note": "12/06 整模画像，fast-silu-n2 融合 FC1、SwiGLU 与下游 pack。AI 按打包输入、Gate/Up 权重和写给 Down 的 NVFP4 SwiGLU 张量估算。"
       },
       {
         "id": "nvfp4_prefill_core",
-        "name": "Prefill 整模 Linear Core · 12/06",
+        "name": "Prefill 整模 Linear Core",
         "zone": "transition",
         "zone_label": "Prefill 过渡区",
         "phase": "prefill",
@@ -128,7 +131,7 @@
       },
       {
         "id": "nvfp4_prefill_down",
-        "name": "Prefill-Down · 整模 · cuBLASLt 66",
+        "name": "Prefill-Down (2048×4096×14336)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -136,11 +139,12 @@
         "m": 2048,
         "ai": 3626.5,
         "tflops": 442.39,
-        "source": "20261206T084617Z_thor_pinned_alignment/results.jsonl:125"
+        "source": "20261206T084617Z_thor_pinned_alignment/results.jsonl:125",
+        "note": "12/06 整模画像，cuBLASLt 66，tile=23 stages=37 splitK=1。"
       },
       {
         "id": "nvfp4_square_4096",
-        "name": "Square GEMM · cuBLASLt 71",
+        "name": "Square 4096³ (4096×4096×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -149,11 +153,11 @@
         "ai": 2621.4,
         "tflops": 654.02,
         "source": "20261203T164327Z_87107_gemm_audit/comparison.csv:6 · 20261207T162924Z_nvfp4_dispatch/results.jsonl:5 · 20261203T164327Z_87107_gemm_audit/comparison.csv:7",
-        "note": "预打包，FP32 累加，BF16 行主序输出，β=0。热态：官方 CUTLASS 540.59，cuBLASLt 71 654.02。冷态：官方 CUTLASS 480.53，cuBLASLt 71 536.87。单位 TFLOP/s。 原看板自有核热态 528.42 TFLOP/s。"
+        "note": "主值为热态 cuBLASLt 71。E2M1 输入，K16 UE4M3 块缩放。预打包，FP32 累加，BF16 行主序输出，β=0。审计热态：官方 CUTLASS 540.59，cuBLASLt 71 654.02。冷态：官方 CUTLASS 480.53，cuBLASLt 71 536.87。单位 TFLOP/s。 原看板自有 CUTLASS 256×256×256 2SM 4-stage DynamicPersistent sw8 沿 M，热态 528.42 TFLOP/s。"
       },
       {
         "id": "nvfp4_square_8192",
-        "name": "Square GEMM · 自有 CUTLASS sw8",
+        "name": "Square 8192³ (8192×8192×8192)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -162,7 +166,7 @@
         "ai": 5242.9,
         "tflops": 560.7,
         "source": "20261207T143001Z_nvfp4_square_swizzle/results.jsonl:69 · 20261203T164327Z_87107_gemm_audit/comparison.csv:12 · 20261203T164327Z_87107_gemm_audit/comparison.csv:13",
-        "note": "预打包，FP32 累加，BF16 行主序输出，β=0。热态：官方 CUTLASS 548.83，cuBLASLt 71 528.89。冷态：官方 CUTLASS 542.75，cuBLASLt 71 544.52。单位 TFLOP/s。 12/07 自有核为 256×256×256 2SM 4-stage DynamicPersistent sw8 沿 M。"
+        "note": "主值为热态 自有 CUTLASS 256×256×256 2SM 4-stage DynamicPersistent sw8 沿 M（12/07）。E2M1 输入，K16 UE4M3 块缩放。预打包，FP32 累加，BF16 行主序输出，β=0。审计热态：官方 CUTLASS 548.83，cuBLASLt 71 528.89。冷态：官方 CUTLASS 542.75，cuBLASLt 71 544.52。单位 TFLOP/s。"
       }
     ],
     "FP8": [
@@ -180,7 +184,7 @@
       },
       {
         "id": "fp8_decode_q",
-        "name": "Decode-Q · 冷态 · GEMV 4w/32l/16B",
+        "name": "Decode-Q (1×4096×4096)",
         "zone": "bandwidth",
         "zone_label": "带宽受限区",
         "phase": "decode",
@@ -188,11 +192,12 @@
         "m": 1,
         "ai": 2.0,
         "tflops": 0.361,
-        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:88"
+        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:88",
+        "note": "扫过 256 MiB 驱逐 L2 后的预打包裸核 P50。沿用 CUDA GEMV 4w/32l/16B。"
       },
       {
         "id": "fp8_square_4096",
-        "name": "Square GEMM · scalar · CUTLASS",
+        "name": "Square 4096³ (4096×4096×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -201,11 +206,11 @@
         "ai": 2048.0,
         "tflops": 421.7,
         "source": "20261203T164327Z_87107_gemm_audit/comparison.csv:4 · 20261203T164327Z_87107_gemm_audit/comparison.csv:5",
-        "note": "预打包，FP32 累加，BF16 行主序输出，β=0。热态：官方 CUTLASS 421.70，cuBLASLt 66 335.65。冷态：官方 CUTLASS 321.65，cuBLASLt 66 332.25。单位 TFLOP/s。"
+        "note": "主值为热态 官方 CUTLASS cutlass3x_sm100_tensorop_gemm_e4m3_e4m3_f32_void_bf16_128x256x128_0x0x1_0_tnt_align16_1sm。E4M3 输入，scalar scale。预打包，FP32 累加，BF16 行主序输出，β=0。审计热态：官方 CUTLASS 421.70，cuBLASLt 66 335.65。冷态：官方 CUTLASS 321.65，cuBLASLt 66 332.25。单位 TFLOP/s。 单算子短窗 P50 可高于持续纯 MMA 屋顶（308.15 TFLOP/s），短窗算力参照为历史瞬时纯 MMA 513.10 TFLOP/s、官方稠密峰值 517 TFLOP/s。持续屋顶用于整模连续运行和长时稳态压测。本点缺少逐样本 OC3 计数。"
       },
       {
         "id": "fp8_prefill_q",
-        "name": "Prefill-Q · 拆分参考 · F7",
+        "name": "Prefill-Q (2048×4096×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -213,11 +218,12 @@
         "m": 2048,
         "ai": 1637.4,
         "tflops": 364.91,
-        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:60"
+        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:60",
+        "note": "热态预打包裸核 P50。拆分参考采用 F7 256×256×128 2SM sw1，最终模型合并 QKV。 单算子短窗 P50 可高于持续纯 MMA 屋顶（308.15 TFLOP/s），短窗算力参照为历史瞬时纯 MMA 513.10 TFLOP/s、官方稠密峰值 517 TFLOP/s。持续屋顶用于整模连续运行和长时稳态压测。本点缺少逐样本 OC3 计数。"
       },
       {
         "id": "fp8_prefill_o",
-        "name": "Prefill-O · F14 裸核 (B64) / F6 (B1)",
+        "name": "Prefill-O (2048×4096×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -226,11 +232,11 @@
         "ai": 1637.4,
         "tflops": 358.39,
         "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:52",
-        "note": "F14 在 B64 采用，B1 沿用 F6。点位采用预打包裸核 P50，F14 的稳定收益来自含 pack 配对。"
+        "note": "热态预打包裸核 P50。B64 采用 F14 256×256×128 2SM sw8，B1 沿用 F6。F14 在含 pack 配对中稳定胜出。 单算子短窗 P50 可高于持续纯 MMA 屋顶（308.15 TFLOP/s），短窗算力参照为历史瞬时纯 MMA 513.10 TFLOP/s、官方稠密峰值 517 TFLOP/s。持续屋顶用于整模连续运行和长时稳态压测。本点缺少逐样本 OC3 计数。"
       },
       {
         "id": "fp8_prefill_core",
-        "name": "Prefill 整模 Linear Core · FP8-RTN A (B1)",
+        "name": "Prefill 整模 Linear Core",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -239,11 +245,11 @@
         "ai": 1919.5,
         "tflops": 285.82,
         "source": "20261208T142750Z_fp8_frontier/results.jsonl:271",
-        "note": "B1 真实前向，QKV 和 FC1 各合并为一次调用。AI 按实际物理投影的预打包输入、缩放及 BF16 写回估算。"
+        "note": "FP8-RTN A 版 B1 真实前向，QKV 和 FC1 各合并为一次调用。AI 按实际物理投影的预打包输入、缩放及 BF16 写回估算。"
       },
       {
         "id": "fp8_prefill_gate",
-        "name": "Prefill-Gate/Up · 拆分参考 · F7",
+        "name": "Prefill-Gate/Up (2048×14336×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -251,11 +257,12 @@
         "m": 2048,
         "ai": 1910.5,
         "tflops": 254.11,
-        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:64"
+        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:64",
+        "note": "热态预打包裸核 P50。拆分参考采用 F7 256×256×128 2SM sw1，最终模型合并 FC1。"
       },
       {
         "id": "fp8_prefill_down",
-        "name": "Prefill-Down · F8",
+        "name": "Prefill-Down (2048×4096×14336)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -263,11 +270,12 @@
         "m": 2048,
         "ai": 2293.2,
         "tflops": 238.98,
-        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:58"
+        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:58",
+        "note": "热态预打包裸核 P50。复测后沿用 F8 256×256×128 2SM sw4。"
       },
       {
         "id": "fp8_square_8192",
-        "name": "Square GEMM · scalar · CUTLASS",
+        "name": "Square 8192³ (8192×8192×8192)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -276,7 +284,7 @@
         "ai": 4096.0,
         "tflops": 344.81,
         "source": "20261203T164327Z_87107_gemm_audit/comparison.csv:10 · 20261203T164327Z_87107_gemm_audit/comparison.csv:11",
-        "note": "预打包，FP32 累加，BF16 行主序输出，β=0。热态：官方 CUTLASS 344.81，cuBLASLt 66 312.07。冷态：官方 CUTLASS 345.13，cuBLASLt 66 291.18。单位 TFLOP/s。"
+        "note": "主值为热态 官方 CUTLASS cutlass3x_sm100_tensorop_gemm_e4m3_e4m3_f32_void_bf16_256x256x128_0x0x1_0_tnt_align16_2sm。E4M3 输入，scalar scale。预打包，FP32 累加，BF16 行主序输出，β=0。审计热态：官方 CUTLASS 344.81，cuBLASLt 66 312.07。冷态：官方 CUTLASS 345.13，cuBLASLt 66 291.18。单位 TFLOP/s。 单算子短窗 P50 可高于持续纯 MMA 屋顶（308.15 TFLOP/s），短窗算力参照为历史瞬时纯 MMA 513.10 TFLOP/s、官方稠密峰值 517 TFLOP/s。持续屋顶用于整模连续运行和长时稳态压测。本点缺少逐样本 OC3 计数。"
       }
     ],
     "BF16": [
@@ -294,7 +302,7 @@
       },
       {
         "id": "bf16_decode_q",
-        "name": "Decode-Q · 冷态 · 自有 c2",
+        "name": "Decode-Q (1×4096×4096)",
         "zone": "bandwidth",
         "zone_label": "带宽受限区",
         "phase": "decode",
@@ -302,11 +310,12 @@
         "m": 1,
         "ai": 1.0,
         "tflops": 0.185,
-        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:29"
+        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:29",
+        "note": "扫过 256 MiB 驱逐 L2 后的裸核 P50。自有 c2 128×128×128 sw4。"
       },
       {
         "id": "bf16_square_4096",
-        "name": "Square GEMM · CUTLASS",
+        "name": "Square 4096³ (4096×4096×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -315,11 +324,11 @@
         "ai": 1365.3,
         "tflops": 192.49,
         "source": "20261203T164327Z_87107_gemm_audit/comparison.csv:2 · 20261203T164327Z_87107_gemm_audit/comparison.csv:3",
-        "note": "预打包，FP32 累加，BF16 行主序输出，β=0。热态：官方 CUTLASS 192.49，cuBLASLt 66 186.82。冷态：官方 CUTLASS 178.64，cuBLASLt 66 168.19。单位 TFLOP/s。 审计自有核热态 101.37，冷态 102.46 TFLOP/s。"
+        "note": "主值为热态 官方 CUTLASS cutlass3x_sm100_tensorop_gemm_bf16_bf16_f32_void_bf16_256x256x64_0x0x1_0_tnt_align8_2sm。BF16 输入，无缩放。预打包，FP32 累加，BF16 行主序输出，β=0。审计热态：官方 CUTLASS 192.49，cuBLASLt 66 186.82。冷态：官方 CUTLASS 178.64，cuBLASLt 66 168.19。单位 TFLOP/s。 审计自有核热态 101.37，冷态 102.46 TFLOP/s。 单算子短窗 P50 可高于持续纯 MMA 屋顶（163.46 TFLOP/s），短窗算力参照为历史瞬时纯 MMA 256.09 TFLOP/s。持续屋顶用于整模连续运行和长时稳态压测。本点缺少逐样本 OC3 计数。"
       },
       {
         "id": "bf16_prefill_q",
-        "name": "Prefill-Q · PyTorch (B1)",
+        "name": "Prefill-Q (2048×4096×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -327,11 +336,12 @@
         "m": 2048,
         "ai": 1024.0,
         "tflops": 149.2,
-        "source": "20261209T011906Z_bf16_model_closeout/results.jsonl:40"
+        "source": "20261209T011906Z_bf16_model_closeout/results.jsonl:40",
+        "note": "12/09 B1 真实输入，热态单投影 P50。沿用 PyTorch Linear。"
       },
       {
         "id": "bf16_prefill_o",
-        "name": "Prefill-O · PyTorch (B1)",
+        "name": "Prefill-O (2048×4096×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -339,11 +349,12 @@
         "m": 2048,
         "ai": 1024.0,
         "tflops": 147.81,
-        "source": "20261209T011906Z_bf16_model_closeout/results.jsonl:41"
+        "source": "20261209T011906Z_bf16_model_closeout/results.jsonl:41",
+        "note": "12/09 B1 真实输入，热态单投影 P50。沿用 PyTorch Linear。"
       },
       {
         "id": "bf16_prefill_core",
-        "name": "Prefill 整模 Linear Core · 12/02",
+        "name": "Prefill 整模 Linear Core",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -351,11 +362,12 @@
         "m": 2048,
         "ai": 1110.4,
         "tflops": 96.83,
-        "source": "20261202T152618Z_mixed_full"
+        "source": "20261202T152618Z_mixed_full",
+        "note": "12/02 PyTorch 整模 Linear Core 画像。12/09 收口记录的是完整 Prefill 墙钟。"
       },
       {
         "id": "bf16_prefill_gate",
-        "name": "Prefill-Gate/Up · PyTorch",
+        "name": "Prefill-Gate/Up (2048×14336×4096)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -363,11 +375,12 @@
         "m": 2048,
         "ai": 1246.6,
         "tflops": 125.68,
-        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:43"
+        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:43",
+        "note": "热态单投影 P50。PyTorch 与 cuBLASLt 66（tile=23 stages=35 splitK=1）持平，保留 PyTorch。"
       },
       {
         "id": "bf16_prefill_down",
-        "name": "Prefill-Down · cuBLASLt 66",
+        "name": "Prefill-Down (2048×4096×14336)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -375,11 +388,12 @@
         "m": 2048,
         "ai": 1246.6,
         "tflops": 100.5,
-        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:44"
+        "source": "20261208T173812Z_uniform_shape_selection/results.jsonl:44",
+        "note": "热态单投影 P50。采用 cuBLASLt 66，tile=513 stages=35 splitK=1。"
       },
       {
         "id": "bf16_square_8192",
-        "name": "Square GEMM · CUTLASS",
+        "name": "Square 8192³ (8192×8192×8192)",
         "zone": "compute",
         "zone_label": "算力受限区",
         "phase": "prefill",
@@ -388,7 +402,7 @@
         "ai": 2730.7,
         "tflops": 162.39,
         "source": "20261203T164327Z_87107_gemm_audit/comparison.csv:8 · 20261203T164327Z_87107_gemm_audit/comparison.csv:9",
-        "note": "预打包，FP32 累加，BF16 行主序输出，β=0。热态：官方 CUTLASS 162.39，cuBLASLt 66 141.41。冷态：官方 CUTLASS 151.14，cuBLASLt 66 143.15。单位 TFLOP/s。 审计自有核热态 94.00，冷态 97.58 TFLOP/s。"
+        "note": "主值为热态 官方 CUTLASS cutlass3x_sm100_tensorop_gemm_bf16_bf16_f32_void_bf16_256x256x64_0x0x1_0_tnt_align8_2sm。BF16 输入，无缩放。预打包，FP32 累加，BF16 行主序输出，β=0。审计热态：官方 CUTLASS 162.39，cuBLASLt 66 141.41。冷态：官方 CUTLASS 151.14，cuBLASLt 66 143.15。单位 TFLOP/s。 审计自有核热态 94.00，冷态 97.58 TFLOP/s。"
       }
     ]
   }
