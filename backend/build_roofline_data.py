@@ -3,18 +3,21 @@
 import argparse
 import csv
 import json
+import os
 from pathlib import Path
+import re
 import statistics
 import sys
 
 
-DEFAULT_MMA_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261208T164133Z_mma_20sm_fixed")
-DEFAULT_ROOFLINE_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261203T065610Z_roofline")
-DEFAULT_ALIGNED_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261206T084617Z_thor_pinned_alignment")
-DEFAULT_DISPATCH_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261207T162924Z_nvfp4_dispatch")
+DEFAULT_RUNS_DIR = Path(os.environ.get("THOR_ROOFLINE_RUNS_DIR", "runs")).expanduser()
+DEFAULT_MMA_RUN = DEFAULT_RUNS_DIR / "20261208T164133Z_mma_20sm_fixed"
+DEFAULT_ROOFLINE_RUN = DEFAULT_RUNS_DIR / "20261203T065610Z_roofline"
+DEFAULT_ALIGNED_RUN = DEFAULT_RUNS_DIR / "20261206T084617Z_thor_pinned_alignment"
+DEFAULT_DISPATCH_RUN = DEFAULT_RUNS_DIR / "20261207T162924Z_nvfp4_dispatch"
 
 WEIGHT_BYTES = {"BF16": 2.0, "FP8": 1.0, "NVFP4": 0.5}
-# 20261203T173221Z_hardware_peak/results.jsonl, BF16 L305, FP8 L241, NVFP4 L407.
+# Historical 20-SM pure MMA CUDA Event pulses with unchanged OC3 counters.
 INSTANTANEOUS_MMA_TFLOPS = {"BF16": 256.09, "FP8": 513.10, "NVFP4": 1026.89}
 OFFICIAL_CEILINGS = {
     "bandwidth_gbs": 273.0,
@@ -89,15 +92,17 @@ def _gemm_point(precision, key, name, shape, measurement, *, zone="compute", log
 
 
 def _selected_gemm(records, precision, role, shape, scope, finalist, *, paired_baseline=False):
+    cold = shape[0] == 1
     source, row = _record(
         records, experiment="phase1_shape", status="complete", precision=precision,
-        role=role, shape=list(shape), scope=scope, cache="cold" if shape[0] == 1 else "warm",
+        role=role, shape=list(shape), scope=scope, cache="cold" if cold else "warm",
     )
     for candidate in row["finalists"]:
         if candidate["name"].startswith(finalist) and candidate["numeric"]["passed"]:
             # Use the interleaved anchor samples when quoting a retained kernel from a pair.
             samples = candidate["baseline_ms" if paired_baseline else "samples_ms"]
-            return source, _gemm_tflops(shape, statistics.median(samples))
+            protocol = "冷态单投影短窗配对测试" if cold else "热态单投影短窗配对测试"
+            return f"2026-12-08 UTC · Thor T5000 {protocol}", _gemm_tflops(shape, statistics.median(samples))
     raise ValueError(f"No validated finalist {finalist!r} in {source}")
 
 
@@ -115,11 +120,11 @@ def _square_points(audit_run, square_run, dispatch_run):
     }
     path = audit_run / "comparison.csv"
     rows = [(f"{audit_run.name}/{path.name}:{i}", row) for i, row in enumerate(_load_csv(path), 2)]
-    square_source, square = _record(
+    _, square = _record(
         _read_jsonl(square_run / "results.jsonl"), experiment="square_confirmation", stage="deployed_default",
         winner="dynamic8_along_m", qualified=True,
     )
-    dispatch_source, dispatch = _record(
+    _, dispatch = _record(
         _read_jsonl(dispatch_run / "results.jsonl"), experiment="nvfp4_dispatch_shape", shape=[4096] * 3,
     )
     points = {}
@@ -142,31 +147,41 @@ def _square_points(audit_run, square_run, dispatch_run):
 
             cutlass = throughput(hot, "cutlass")
             lt = throughput(hot, lt_column)
-            backend = (f"cuBLASLt {hot[f'{lt_column}_kernel']}" if lt > cutlass
-                       else f"官方 CUTLASS {hot['cutlass_kernel']}")
-            source, tflops = hot_source, max(cutlass, lt)
+            if lt > cutlass:
+                backend = f"cuBLASLt {hot[f'{lt_column}_kernel']}"
+            else:
+                signature = hot["cutlass_kernel"]
+                dimensions = re.search(r"_(\d+)x(\d+)x(\d+)_.*_(\d+sm)$", signature)
+                if dimensions is None:
+                    raise ValueError(f"Missing CUTLASS tile or SM count in {hot_source}")
+                tile = "×".join(dimensions.group(1, 2, 3))
+                backend = f"CUTLASS Profiler {tile} {dimensions.group(4).upper()}"
+                if "_void_" in signature:
+                    backend += "（void C）"
+            source = "2026-12-03 UTC · Thor T5000 热态及冷态方阵 GEMM 后端对比"
+            tflops = max(cutlass, lt)
             native_note = ""
             if precision == "BF16":
-                native_note = (f" 审计自有核热态 {throughput(hot, 'native'):.2f}，"
+                native_note = (f"自编译 CUTLASS 热态 {throughput(hot, 'native'):.2f}，"
                                f"冷态 {throughput(cold, 'native'):.2f} TFLOP/s。")
             if precision == "NVFP4" and size == 4096:
                 native = _gemm_tflops(shape, statistics.median(dispatch["samples"]["sw8"]))
-                native_note = (" 原看板自有 CUTLASS 256×256×256 2SM 4-stage DynamicPersistent sw8 沿 M，"
+                native_note = ("原看板自编译 CUTLASS 256×256×256 2SM 4-stage DynamicPersistent（swizzle=8，沿 M），"
                                f"热态 {native:.2f} TFLOP/s。")
-                source = f"{source} · {dispatch_source}"
+                source += "。旧值来自 2026-12-07 UTC 的热态 CUTLASS 调度测试。"
             elif precision == "NVFP4":
-                backend = "自有 CUTLASS 256×256×256 2SM 4-stage DynamicPersistent sw8 沿 M（12/07）"
+                backend = "自编译 CUTLASS 256×256×256 2SM 4-stage DynamicPersistent（swizzle=8，沿 M）"
                 tflops = _gemm_tflops(shape, square["metrics"]["final_default"]["median_ms"])
-                source = f"{square_source} · {source}"
+                source = f"2026-12-07 UTC · Thor T5000 热态 CUTLASS 调度复测。其他后端来自 {source}。"
 
             scalar_fp8 = precision == "FP8"
             name = f"Square {size}³ ({size}×{size}×{size})"
-            point = _gemm_point(precision, f"square_{size}", name, shape, (f"{source} · {cold_source}", tflops),
+            point = _gemm_point(precision, f"square_{size}", name, shape, (source, tflops),
                                 logical_bytes=_gemm_bytes(precision, shape, scalar_fp8=scalar_fp8))
             point["note"] = (
                 f"主值为热态 {backend}。{scaling_note[precision]}预打包，FP32 累加，BF16 行主序输出，β=0。"
-                f"审计热态：官方 CUTLASS {cutlass:.2f}，"
-                f"cuBLASLt {hot[f'{lt_column}_kernel']} {lt:.2f}。冷态：官方 CUTLASS {throughput(cold, 'cutlass'):.2f}，"
+                f"热态对照为 CUTLASS Profiler {cutlass:.2f}，"
+                f"cuBLASLt {hot[f'{lt_column}_kernel']} {lt:.2f}。冷态对照为 CUTLASS Profiler {throughput(cold, 'cutlass'):.2f}，"
                 f"cuBLASLt {cold[f'{lt_column}_kernel']} {throughput(cold, lt_column):.2f}。单位 TFLOP/s。"
                 f"{native_note}"
             )
@@ -226,9 +241,9 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
     frontier = _read_jsonl(runs / "20261208T142750Z_fp8_frontier" / "results.jsonl")
     squares = _square_points(runs / "20261203T164327Z_87107_gemm_audit",
                              runs / "20261207T143001Z_nvfp4_square_swizzle", dispatch_run)
-    aligned_source, aligned = _record(_read_jsonl(aligned_run / "results.jsonl"),
+    _, aligned = _record(_read_jsonl(aligned_run / "results.jsonl"),
                                       experiment="aligned_production_profile", status="complete", batch=1, position=2048)
-    fp8_source, fp8 = _record(
+    _, fp8 = _record(
         [(source, row) for source, row in frontier if row.get("identity", {}).get("recipe") == "FP8-RTN-optimized"],
         experiment="fp8_prefill_profile", status="complete", body_rows=2048,
     )
@@ -287,8 +302,10 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
             "m": m,
             "ai": round(float(row["dram_intensity"] or row["intensity"]), 2 if is_decode else 1),
             "tflops": round(float(row["flops"]) / (float(row["core_ms"]) * 1e9), digits),
-            "source": row["source"],
+            "source": "2026-12-02 UTC · Thor T5000 Llama 3 8B 整模 Linear Core 计时",
         }
+
+    aligned_source = "2026-12-06 UTC · Thor T5000 Llama 3 8B NVFP4 单请求 Prefill 性能分析"
 
     def nvfp4_profile_point(role, name, shape, **kwargs):
         row = aligned["operator"][role]
@@ -302,7 +319,7 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
                                    zone="compute", logical_bytes=fc1_bytes)
     nvfp4_fc1["shape"] = "2048×14336×4096 (×2)"
     nvfp4_fc1["note"] = (
-        "12/06 整模画像，fast-silu-n2 融合 FC1、SwiGLU 与下游 pack。"
+        "整模前向中，FC1、SwiGLU 与输出打包融合为一次调用。"
         "AI 按打包输入、Gate/Up 权重和写给 Down 的 NVFP4 SwiGLU 张量估算。"
     )
     nvfp4_core = historical_core("NVFP4", 2048)
@@ -311,22 +328,22 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
         zone_label="Prefill 过渡区",
         tflops=round(sum(op["flops"] for op in aligned["operator"].values()) / (aligned["linear_core_ms"] * 1e9), 2),
         source=aligned_source,
-        note="12/06 整模画像。AI 沿用按逻辑 Linear 统计的历史张量流量估算。",
+        note="整模 Prefill 核心计时。AI 沿用按逻辑 Linear 统计的历史张量流量估算。",
     )
     nvfp4_points = [
         historical_core("NVFP4", 1),
         _gemm_point("NVFP4", "decode_q", "Decode-Q (1×4096×4096)", decode,
                     _selected_gemm(selection, "NVFP4", "q", decode, bare, "NVFP4 c0/scheduler0/sw0/r0/d0"),
                     zone="bandwidth",
-                    note="扫过 256 MiB 驱逐 L2 后的预打包裸核 P50。沿用 CUTLASS c0 128×128×256 1SM 5-stage sw1。"),
+                    note="扫过 256 MiB 驱逐 L2 后的预打包裸核 P50。CUTLASS 128×128×256 1SM，5 级流水线，swizzle=1。"),
         nvfp4_profile_point("qkv", "Prefill-QKV (2048×6144×4096)", (2048, 6144, 4096), zone="transition",
-                            note="12/06 整模画像。合并 QKV 采用 CUTLASS 256×256×256 2SM 3-stage sw1。"),
+                            note="整模前向中，合并 QKV 采用 CUTLASS 256×256×256 2SM，3 级流水线，swizzle=1。"),
         nvfp4_profile_point("o", "Prefill-O (2048×4096×4096)", q_o, zone="transition",
-                            note="12/06 整模画像，cuBLASLt 66，tile=23 stages=37 splitK=1。"),
+                            note="整模前向采用 cuBLASLt 66，tile=23 stages=37 splitK=1。"),
         nvfp4_fc1,
         nvfp4_core,
         nvfp4_profile_point("down", "Prefill-Down (2048×4096×14336)", down,
-                            note="12/06 整模画像，cuBLASLt 66，tile=23 stages=37 splitK=1。"),
+                            note="整模前向采用 cuBLASLt 66，tile=23 stages=37 splitK=1。"),
         squares["NVFP4", 4096],
         squares["NVFP4", 8192],
     ]
@@ -344,16 +361,17 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
         "m": fp8["body_rows"],
         "ai": round(fp8_flops / fp8_bytes, 1),
         "tflops": round(fp8_flops / (fp8_core_ms * 1e9), 2),
-        "source": fp8_source,
-        "note": "FP8-RTN A 版 B1 真实前向，QKV 和 FC1 各合并为一次调用。AI 按实际物理投影的预打包输入、缩放及 BF16 写回估算。",
+        "source": "2026-12-08 UTC · Thor T5000 Llama 3 8B FP8 RTN 单请求 Prefill Linear Core 计时",
+        "note": "批大小 1，QKV 与 Gate/Up 分别合并。AI 按实际投影的预打包输入、缩放和 BF16 写回估算。",
     }
     fp8_q = _gemm_point("FP8", "prefill_q", "Prefill-Q (2048×4096×4096)", q_o,
                        _selected_gemm(selection, "FP8", "q", q_o, bare, "FP8 7 "),
-                       note="热态预打包裸核 P50。拆分参考采用 F7 256×256×128 2SM sw1，最终模型合并 QKV。")
+                       note="热态预打包裸核 P50。拆分参考采用 CUTLASS 256×256×128 2SM（swizzle=1，void C）。整模采用合并 QKV。")
     fp8_o = _gemm_point(
         "FP8", "prefill_o", "Prefill-O (2048×4096×4096)", q_o,
         _selected_gemm(selection, "FP8", "o", q_o, bare, "FP8 14 "),
-        note="热态预打包裸核 P50。B64 采用 F14 256×256×128 2SM sw8，B1 沿用 F6。F14 在含 pack 配对中稳定胜出。",
+        note=("热态预打包裸核 P50。批大小 64 采用 CUTLASS 256×256×128 2SM（swizzle=8，void C），"
+              "批大小 1 保留 CUTLASS 128×256×128 1SM（swizzle=4，void C）。稳定收益来自含输入打包的配对。"),
     )
     fp8_points = [
         historical_core("FP8", 1),
@@ -366,30 +384,31 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
         fp8_core,
         _gemm_point("FP8", "prefill_gate", "Prefill-Gate/Up (2048×14336×4096)", gate,
                     _selected_gemm(selection, "FP8", "gate", gate, bare, "FP8 7 "),
-                    note="热态预打包裸核 P50。拆分参考采用 F7 256×256×128 2SM sw1，最终模型合并 FC1。"),
+                    note="热态预打包裸核 P50。拆分参考采用 CUTLASS 256×256×128 2SM（swizzle=1，void C）。整模合并 Gate/Up。"),
         _gemm_point("FP8", "prefill_down", "Prefill-Down (2048×4096×14336)", down,
                     _selected_gemm(selection, "FP8", "down", down, bare, "FP8 6 ", paired_baseline=True),
-                    note="热态预打包裸核 P50。复测后沿用 F8 256×256×128 2SM sw4。"),
+                    note="热态预打包裸核 P50。沿用 CUTLASS 256×256×128 2SM（swizzle=4，void C）。"),
         squares["FP8", 8192],
     ]
 
     def bf16_closeout(role):
-        source, row = _record(reversed(closeout), experiment="micro", status="complete", load="B1", phase="prefill",
+        _, row = _record(reversed(closeout), experiment="micro", status="complete", load="B1", phase="prefill",
                               role=f"{role}_proj", shape=list(q_o), cache="warm")
+        source = "2026-12-09 UTC · Thor T5000 Llama 3 8B 单请求 Prefill 真实输入复测"
         return source, _gemm_tflops(q_o, row["medians_ms"]["torch"])
 
     bf16_core = historical_core("BF16", 2048)
-    bf16_core["note"] = "12/02 PyTorch 整模 Linear Core 画像。12/09 收口记录的是完整 Prefill 墙钟。"
+    bf16_core["note"] = "PyTorch 整模 Linear Core 计时。后续整模对照测量的是完整 Prefill 墙钟。"
     bf16_points = [
         historical_core("BF16", 1),
         _gemm_point("BF16", "decode_q", "Decode-Q (1×4096×4096)", decode,
                     _selected_gemm(selection, "BF16", "q", decode, bf16_scope, "old native 2 "),
-                    zone="bandwidth", note="扫过 256 MiB 驱逐 L2 后的裸核 P50。自有 c2 128×128×128 sw4。"),
+                    zone="bandwidth", note="扫过 256 MiB 驱逐 L2 后的裸核 P50。自编译 CUTLASS 128×128×128（swizzle=4，void C）。"),
         squares["BF16", 4096],
         _gemm_point("BF16", "prefill_q", "Prefill-Q (2048×4096×4096)", q_o, bf16_closeout("q"),
-                    note="12/09 B1 真实输入，热态单投影 P50。沿用 PyTorch Linear。"),
+                    note="批大小 1，真实模型输入，热态单投影 P50。沿用 PyTorch Linear。"),
         _gemm_point("BF16", "prefill_o", "Prefill-O (2048×4096×4096)", q_o, bf16_closeout("o"),
-                    note="12/09 B1 真实输入，热态单投影 P50。沿用 PyTorch Linear。"),
+                    note="批大小 1，真实模型输入，热态单投影 P50。沿用 PyTorch Linear。"),
         bf16_core,
         _gemm_point("BF16", "prefill_gate", "Prefill-Gate/Up (2048×14336×4096)", gate,
                     _selected_gemm(selection, "BF16", "gate", gate, bf16_scope, "Lt id=66 tile=23 ", paired_baseline=True),
@@ -410,7 +429,7 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
             if official is not None:
                 peak += f"、官方稠密峰值 {official:g} TFLOP/s"
             point["note"] += (
-                f" 单算子短窗 P50 可高于持续纯 MMA 屋顶（{sustained:.2f} TFLOP/s），短窗算力参照为{peak}。"
+                f"单算子短窗 P50 可高于持续纯 MMA 屋顶（{sustained:.2f} TFLOP/s），短窗算力参照为{peak}。"
                 "持续屋顶用于整模连续运行和长时稳态压测。本点缺少逐样本 OC3 计数。"
             )
 
@@ -428,7 +447,7 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
 
 
 def add_source_arguments(parser):
-    parser.add_argument("--mma-run", type=Path, default=DEFAULT_MMA_RUN, help="20-SM steady MMA run directory")
+    parser.add_argument("--mma-run", type=Path, default=DEFAULT_MMA_RUN, help="20-SM steady MMA run directory (defaults under THOR_ROOFLINE_RUNS_DIR or ./runs)")
     parser.add_argument("--roofline-run", type=Path, default=DEFAULT_ROOFLINE_RUN, help="Calibrated roofline run directory (other timing runs live alongside it)")
     parser.add_argument("--aligned-run", type=Path, default=DEFAULT_ALIGNED_RUN, help="Pinned alignment run directory")
 
