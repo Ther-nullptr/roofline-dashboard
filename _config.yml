@@ -1,0 +1,4 @@
+# Keep plain Markdown files (such as blogs/*.md) as raw static files so
+# blog.html can discover and fetch newly added posts automatically on GitHub Pages.
+optional_front_matter:
+  enabled: false

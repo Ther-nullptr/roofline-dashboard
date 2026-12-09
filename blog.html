@@ -1,0 +1,18 @@
+---
+layout: null
+---
+{%- capture blog_page -%}{% include_relative frontend/blog.html %}{%- endcapture -%}
+{%- capture blog_manifest -%}[
+  {%- assign first = true -%}
+  {%- for f in site.static_files -%}
+    {%- assign prefix = f.path | slice: 0, 7 -%}
+    {%- if prefix == '/blogs/' and f.extname == '.md' -%}
+      {%- unless first -%},{%- endunless -%}
+      {%- assign first = false -%}
+      {"file":{{ f.path | remove_first: '/blogs/' | jsonify }},"url":{{ f.path | prepend: '.' | jsonify }}}
+    {%- endif -%}
+  {%- endfor -%}
+]{%- endcapture -%}
+{%- capture data_tag -%}</main>
+  <script type="application/json" id="blog-manifest-data">{{ blog_manifest }}</script>{%- endcapture -%}
+{{ blog_page | replace: '<head>', '<head><meta name="blog-base-url" content="./blogs/">' | replace: 'href="styles.css"', 'href="./frontend/styles.css"' | replace: 'href="blog.css"', 'href="./frontend/blog.css"' | replace: '<script src="', '<script src="./frontend/' | replace: '</main>', data_tag }}

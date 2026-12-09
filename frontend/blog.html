@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f5">
+  <title data-en="Roofline · Optimization blog">Roofline · 推理优化专栏</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="blog.css">
+</head>
+<body class="blog-page">
+  <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
+  <a class="skip-link" href="#blog-main" data-en="Skip to articles">跳至正文</a>
+  <div class="workspace">
+    <aside class="sidebar" aria-label="专栏导航" data-en-label="Blog navigation">
+      <header class="identity">
+        <a class="identity-link" href="index.html">
+          <span class="wordmark" lang="en">Roofline</span>
+          <span data-en="Inference optimization notes">推理优化实战专栏</span>
+        </a>
+      </header>
+      <nav class="contents" aria-label="站点导航" data-en-label="Site navigation">
+        <a href="index.html" data-en="Roofline report">Roofline 报告</a>
+        <a href="blog.html" id="nav-blog-home" aria-current="page" data-en="Optimization blog">优化专栏</a>
+      </nav>
+      <nav class="blog-sidebar-nav" id="sidebar-posts" aria-label="文章列表" data-en-label="Article list"></nav>
+      <div class="file-actions">
+        <div class="language-picker" role="group" aria-label="界面语言" data-en-label="Interface language">
+          <button type="button" data-language="zh" lang="zh-CN" aria-pressed="true">中文</button>
+          <button type="button" data-language="en" lang="en" aria-pressed="false" aria-label="English">EN</button>
+        </div>
+        <p id="blog-status" role="status" aria-live="polite"></p>
+        <noscript>请启用 JavaScript。 Enable JavaScript to view the blog.</noscript>
+      </div>
+    </aside>
+
+    <main id="blog-main" tabindex="-1">
+      <section id="index-view">
+        <header class="blog-header">
+          <h1 data-en="Inference Optimization Field Notes">推理系统优化实战专栏</h1>
+          <p class="blog-lead" data-en="End-to-end optimization notes for LLM, Diffusion/Flow DiT, VLM, VLA, and 3D VAE pipelines — from lossless BF16 saturation to cross-architecture low-precision quantization on RTX 6000 Ada and Jetson AGX Thor.">
+            面向 LLM、Diffusion/Flow DiT、VLM、VLA 与 3D VAE 推理流水线的端到端优化方法论与真实代码拆解——从无损 BF16 压榨到 RTX 6000 Ada 与 Jetson AGX Thor 跨架构低精度量化。
+          </p>
+        </header>
+
+        <div class="blog-controls">
+          <div class="choices" id="track-filter" role="group" aria-label="文章分类" data-en-label="Article category">
+            <button type="button" data-track="all" aria-pressed="true" data-en="All">全部</button>
+            <button type="button" data-track="principles" aria-pressed="false" data-en="Principles">原则篇</button>
+            <button type="button" data-track="lossless" aria-pressed="false" data-en="Lossless">无损优化</button>
+            <button type="button" data-track="lossy" aria-pressed="false" data-en="Quantization & Roofline">有损与 Roofline</button>
+          </div>
+          <div class="search-box">
+            <input type="search" id="blog-search" placeholder="搜索标题、算子、硬件或正文…" aria-label="搜索文章" data-en-label="Search articles">
+            <button type="button" class="search-clear" id="search-clear" hidden aria-label="清除搜索" data-en-label="Clear search">×</button>
+          </div>
+        </div>
+
+        <details class="blog-note" id="measurement-note" hidden>
+          <summary data-en="Measurement protocol note">测量口径说明</summary>
+          <div class="blog-note-body" id="measurement-note-body"></div>
+        </details>
+
+        <div id="post-list"></div>
+      </section>
+
+      <section id="article-view" hidden>
+        <div class="article-topbar">
+          <a href="blog.html" class="back-link" id="back-to-index" data-en="← All articles">← 返回专栏目录</a>
+          <div class="article-meta-bar" id="article-meta"></div>
+          <div class="mobile-post-picker">
+            <select id="mobile-post-select" aria-label="切换文章" data-en-label="Switch article"></select>
+          </div>
+        </div>
+
+        <div class="article-layout">
+          <div class="article-column">
+            <article class="prose" id="article-content"></article>
+            <nav class="article-pager" id="article-pager" aria-label="上下篇导航" data-en-label="Article pagination"></nav>
+          </div>
+          <details class="article-toc" id="article-toc" open>
+            <summary data-en="On this page">本文目录</summary>
+            <ul class="toc-list" id="toc-list"></ul>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="language.js"></script>
+  <script src="markdown.js"></script>
+  <script src="blog.js"></script>
+</body>
+</html>

@@ -4,7 +4,9 @@ import argparse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import mimetypes
 from pathlib import Path
+from urllib.parse import unquote
 
 from build_roofline_data import add_source_arguments, build_report
 
@@ -18,10 +20,14 @@ ASSETS = {
     "/fonts/bricolage-grotesque-OFL.txt": "text/plain; charset=utf-8",
     "/fonts/bricolage-grotesque.woff2": "font/woff2",
     "/index.html": "text/html; charset=utf-8",
+    "/blog.html": "text/html; charset=utf-8",
     "/styles.css": "text/css; charset=utf-8",
+    "/blog.css": "text/css; charset=utf-8",
     "/language.js": "text/javascript; charset=utf-8",
     "/app.js": "text/javascript; charset=utf-8",
     "/data-client.js": "text/javascript; charset=utf-8",
+    "/markdown.js": "text/javascript; charset=utf-8",
+    "/blog.js": "text/javascript; charset=utf-8",
 }
 JSON_TYPE = "application/json; charset=utf-8"
 
@@ -35,7 +41,41 @@ def load_report(args):
     return json.loads(source.read_text(encoding="utf-8"))
 
 
-def make_server(host, port, report, frontend):
+def load_blogs(blogs_dir):
+    if not blogs_dir.is_dir():
+        return {"posts": []}
+    posts = [
+        {"file": path.relative_to(blogs_dir).as_posix(), "markdown": path.read_text(encoding="utf-8")}
+        for path in sorted(blogs_dir.rglob("*.md"))
+        if path.is_file()
+    ]
+    return {"posts": posts}
+
+
+def resolve_blog_asset(blogs_root, route):
+    rel = unquote(route[len("/blogs/"):]).lstrip("/")
+    if not rel:
+        return None
+    root = blogs_root.resolve()
+    target = (root / rel).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return None
+    if not target.is_file():
+        return None
+    mime, _ = mimetypes.guess_type(target.name)
+    if target.suffix.lower() == ".md":
+        content_type = "text/markdown; charset=utf-8"
+    elif mime and mime.startswith("text/"):
+        content_type = f"{mime}; charset=utf-8"
+    else:
+        content_type = mime or "application/octet-stream"
+    return (content_type, target.read_bytes())
+
+
+def make_server(host, port, report, frontend, blogs_dir=None):
+    blogs_root = blogs_dir if blogs_dir is not None else ROOT / "blogs"
     reports = report.get("devices", [report]) if isinstance(report, dict) else []
     if not isinstance(reports, list) or not reports or not all(
         isinstance(item, dict) and "ceilings" in item and "operators" in item for item in reports
@@ -58,6 +98,8 @@ def make_server(host, port, report, frontend):
         for route, content_type in ASSETS.items()
     }
     assets["/"] = assets["/index.html"]
+    assets["/blog"] = assets["/blog.html"]
+    assets["/blog/"] = assets["/blog.html"]
     payload = json.dumps(report, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
     assets["/api/roofline"] = (JSON_TYPE, payload)
     missing = b'{"error":"Not found"}'
@@ -75,7 +117,15 @@ def make_server(host, port, report, frontend):
                 self.send_response(HTTPStatus.NO_CONTENT)
                 self.end_headers()
                 return
-            asset = assets.get(route)
+            if route == "/api/blogs":
+                blog_payload = json.dumps(
+                    load_blogs(blogs_root), ensure_ascii=False, allow_nan=False, separators=(",", ":")
+                ).encode("utf-8")
+                asset = (JSON_TYPE, blog_payload)
+            elif route.startswith("/blogs/"):
+                asset = resolve_blog_asset(blogs_root, route)
+            else:
+                asset = assets.get(route)
             status = HTTPStatus.OK if asset else HTTPStatus.NOT_FOUND
             content_type, body = asset or (JSON_TYPE, missing)
             self.send_response(status)
@@ -104,6 +154,7 @@ def main(argv=None):
         report = load_report(args)
         with make_server(args.host, args.port, report, ROOT / "frontend") as service:
             print(f"Roofline Report: http://{args.host}:{service.server_port}/", flush=True)
+            print(f"Optimization Blog: http://{args.host}:{service.server_port}/blog.html", flush=True)
             print(f"JSON API: http://{args.host}:{service.server_port}/api/roofline", flush=True)
             try:
                 service.serve_forever()

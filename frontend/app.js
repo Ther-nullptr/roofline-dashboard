@@ -535,7 +535,7 @@ function updateLegendLayout() {
 wide.addEventListener("change", updateLegendLayout);
 updateLegendLayout();
 
-const sectionLinks = [...document.querySelectorAll(".contents a")];
+const sectionLinks = [...document.querySelectorAll('.contents a[href^="#"]')];
 function updateNavigation() {
   const atEnd = window.scrollY > 0 && Math.ceil(window.scrollY + innerHeight) >= document.documentElement.scrollHeight;
   const fits = document.documentElement.scrollHeight <= innerHeight;
