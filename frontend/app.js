@@ -49,7 +49,6 @@ function linearTicks(min, max, count = 6) {
 function mountApp(devices) {
   let data = devices[0].report;
   let precision = reportPrecisions(data)[0];
-  let axisMode = "ai";
   let selectedId = null;
   let zoom = null;
   let drag = null;
@@ -83,12 +82,12 @@ function mountApp(devices) {
     return data.ceilings.official;
   }
 
-  function roofSlope(ceiling, config) {
-    return ceiling.bandwidth_gbs / 1000 * (axisMode === "ai" ? 1 : 2 / config.weight_bytes);
+  function roofSlope(ceiling) {
+    return ceiling.bandwidth_gbs / 1000;
   }
 
   function roofAt(ceiling, config, x) {
-    return Math.min(config.roof_tflops, roofSlope(ceiling, config) * x);
+    return Math.min(config.roof_tflops, roofSlope(ceiling) * x);
   }
 
   function setSwitch(containerId, value) {
@@ -117,7 +116,7 @@ function mountApp(devices) {
       [tr("实测带宽", "Sustained bandwidth"), mc.bandwidth_gbs.toFixed(2) + " GB/s"],
       [tr("理论算力", "Theoretical compute"), op ? op.roof_tflops + " TFLOP/s" : tr("未提供", "Unavailable")],
       [tr("理论带宽", "Theoretical bandwidth"), oc?.bandwidth_gbs ? oc.bandwidth_gbs + " GB/s" : tr("未提供", "Unavailable")],
-      [tr("实测拐点", "Measured ridge"), axisMode === "ai" ? mp.ridge_ai + " FLOP/Byte" : "M = " + mp.ridge_m]
+      [tr("实测拐点", "Measured ridge"), mp.ridge_ai + " FLOP/Byte"]
     ];
     const strip = document.querySelector("#summary-strip");
     strip.replaceChildren(...items.map(([key, value]) => {
@@ -130,7 +129,6 @@ function mountApp(devices) {
       return group;
     }));
     setSwitch("precision-switch", precision);
-    setSwitch("axis-switch", axisMode);
   }
 
   function showReference(row, ceiling, pt) {
@@ -143,7 +141,7 @@ function mountApp(devices) {
       attainment.textContent = "";
       return;
     }
-    const limit = roofAt(ceiling, config, axisMode === "ai" ? pt.ai : pt.m);
+    const limit = roofAt(ceiling, config, pt.ai);
     const percent = pt.tflops / limit * 100;
     value.textContent = limit.toFixed(limit < 5 ? 3 : 1) + " TFLOP/s";
     attainment.textContent = percent.toFixed(1) + "%";
@@ -155,8 +153,8 @@ function mountApp(devices) {
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
     reading.measured.textContent = pt.tflops.toFixed(pt.tflops < 5 ? 3 : 1) + " TFLOP/s";
-    reading.axis.textContent = axisMode === "ai" ? "AI" : "M";
-    reading.coordinate.textContent = axisMode === "ai" ? pt.ai + " FLOP/Byte" : String(pt.m);
+    reading.axis.textContent = "AI";
+    reading.coordinate.textContent = pt.ai + " FLOP/Byte";
     showReference(reading.sustained, measuredCeiling(), pt);
     showReference(reading.theoretical, officialCeiling(), pt);
   }
@@ -166,7 +164,6 @@ function mountApp(devices) {
     const oc = officialCeiling();
     const mp = mc.precisions[precision];
     const op = precisionRoof(oc, precision);
-    const byIntensity = axisMode === "ai";
     const allPts = data.operators[precision] || [];
     const activePts = allPts.filter(p => Number.isFinite(p.tflops) && p.tflops > 0);
 
@@ -178,10 +175,8 @@ function mountApp(devices) {
     const bounds = {left: pad.left, right: width - pad.right, top: pad.top, bottom: height - pad.bottom};
     plotBounds = bounds;
 
-    const ridgeX = byIntensity ? mp.ridge_ai : mp.ridge_m;
-    const fullX = byIntensity
-      ? 1.1 * Math.max(ridgeX, op?.ridge_ai ?? 0, ...activePts.map(pt => pt.ai))
-      : 2500;
+    const ridgeX = mp.ridge_ai;
+    const fullX = 1.1 * Math.max(ridgeX, op?.ridge_ai ?? 0, ...activePts.map(pt => pt.ai));
     const fullY = 1.1 * Math.max(mp.roof_tflops, op?.roof_tflops ?? 0, ...activePts.map(pt => pt.tflops));
     const [[xMin, xMax], [yMin, yMax]] = zoom ?? [[0, fullX], [0, fullY]];
     resetBtn.setAttribute("aria-disabled", String(!zoom));
@@ -226,7 +221,7 @@ function mountApp(devices) {
 
     svg.append(svgEl("text", {
       class: "axis-name", x: (bounds.left + bounds.right) / 2, y: height - 8, "text-anchor": "middle"
-    }, byIntensity ? tr("算术强度（FLOP/Byte）", "Arithmetic intensity (FLOP/Byte)") : "GEMM M"));
+    }, tr("算术强度（FLOP/Byte）", "Arithmetic intensity (FLOP/Byte)")));
 
     svg.append(svgEl("text", {
       class: "axis-name", x: 16, y: (bounds.top + bounds.bottom) / 2,
@@ -236,7 +231,7 @@ function mountApp(devices) {
     const area = svgEl("g", {"clip-path": "url(#plot-clip)"});
 
     const buildCurve = (ceiling, config) => {
-      const ridge = config.roof_tflops / roofSlope(ceiling, config);
+      const ridge = config.roof_tflops / roofSlope(ceiling);
       const xs = ridge > xMin && ridge < xMax ? [xMin, ridge, xMax] : [xMin, xMax];
       return xs.map((x, i) => {
         const y = roofAt(ceiling, config, x);
@@ -273,7 +268,7 @@ function mountApp(devices) {
     const marks = svgEl("g", {class: "marks"});
     positions = [];
     for (const pt of orderedPts) {
-      const x = byIntensity ? pt.ai : pt.m;
+      const x = pt.ai;
       if (x < xMin || x > xMax || pt.tflops < yMin || pt.tflops > yMax) continue;
       const px = mapX(x), py = mapY(pt.tflops);
       const mark = svgEl("g", {class: "mark", "data-id": pt.id, transform: "translate(" + px + "," + py + ")"});
@@ -388,15 +383,6 @@ function mountApp(devices) {
     precision = btn.dataset.value;
     setSwitch("precision-switch", precision);
     selectedId = null;
-    zoom = null;
-    refreshAll();
-  }, sig);
-
-  document.querySelector("#axis-switch").addEventListener("click", ev => {
-    const btn = ev.target.closest("button[data-value]");
-    if (!btn || btn.dataset.value === axisMode) return;
-    axisMode = btn.dataset.value;
-    setSwitch("axis-switch", axisMode);
     zoom = null;
     refreshAll();
   }, sig);

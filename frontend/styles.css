@@ -149,7 +149,7 @@ h2 { font-size: clamp(1.25rem, 1.7vw, 1.5rem); letter-spacing: -.01em; }
 .choices button[aria-pressed="true"] { color: var(--ink); background: var(--white); border-color: var(--line); }
 .choices button:disabled { opacity: .5; cursor: default; }
 .chart-tools { padding: 13px 0 12px; margin: 8px 0 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--control-size); }
-.axis-controls, .line-key, .line-key span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.line-key, .line-key span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .line-key { gap: 14px; font-size: var(--caption-size); }
 .line-key span::before { content: ""; width: 20px; border-top: 2px solid var(--series); }
 .line-key .official-key::before { border-top: 2px dashed var(--muted); }
