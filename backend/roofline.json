@@ -43,7 +43,12 @@
           "ridge_ai": 1893.8,
           "ridge_m": 946.9
         },
-        "BF16": null
+        "BF16": {
+          "roof_tflops": 258.75,
+          "weight_bytes": 2.0,
+          "ridge_ai": 947.8,
+          "ridge_m": 947.8
+        }
       }
     }
   },

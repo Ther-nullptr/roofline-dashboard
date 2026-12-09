@@ -23,11 +23,12 @@ DEFAULT_ALIGNED_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261206T084617Z_
 DEFAULT_DISPATCH_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261207T162924Z_nvfp4_dispatch")
 
 WEIGHT_BYTES = {"BF16": 2.0, "FP8": 1.0, "NVFP4": 0.5}
+NVFP4_THEORETICAL_TFLOPS = 1035.0
 OFFICIAL_CEILINGS = {
     "bandwidth_gbs": 273.0,
-    "BF16": None,  # Manufacturer datasheet leaves BF16 dense MAXN peak unspecified
+    "BF16": NVFP4_THEORETICAL_TFLOPS / 4,  # Derived Thor 16-bit theoretical peak
     "FP8": 517.0,
-    "NVFP4": 1035.0,
+    "NVFP4": NVFP4_THEORETICAL_TFLOPS,
 }
 
 
