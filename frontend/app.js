@@ -68,10 +68,19 @@ function mountApp(devices) {
     hint: document.querySelector("#reading-hint"),
     detail: document.querySelector("#reading-detail"),
     measured: document.querySelector("#reading-measured"),
+    sustained: document.querySelector("#measured-reference"),
     theoretical: document.querySelector("#theoretical-reference"),
     axis: document.querySelector("#reading-axis"),
     coordinate: document.querySelector("#reading-coordinate")
   };
+
+  function measuredCeiling() {
+    return data.ceilings.measured;
+  }
+
+  function officialCeiling() {
+    return data.ceilings.official;
+  }
 
   function roofSlope(ceiling) {
     return ceiling.bandwidth_gbs / 1000;
@@ -88,8 +97,10 @@ function mountApp(devices) {
   }
 
   function updateSummary() {
-    const official = data.ceilings.official;
-    const roof = official.precisions[precision];
+    const mc = measuredCeiling();
+    const oc = officialCeiling();
+    const mp = mc.precisions[precision];
+    const op = precisionRoof(oc, precision);
     const points = data.operators[precision];
     const measured = points.filter(pt => pt.tflops > 0).length;
     const pending = points.length - measured;
@@ -99,10 +110,13 @@ function mountApp(devices) {
       tr(measured + " 项实测", measured + " measured") + (pending ? tr(" · " + pending + " 项待测", " · " + pending + " pending") : "");
     document.querySelector("#report").dataset.precision = precision;
     document.querySelector("#summary-precision").textContent = precision;
+    document.querySelector(".official-key").hidden = !op;
     const items = [
-      [tr("理论算力", "Theoretical compute"), roof.roof_tflops + " TFLOP/s"],
-      [tr("理论带宽", "Theoretical bandwidth"), official.bandwidth_gbs + " GB/s"],
-      [tr("理论拐点", "Theoretical ridge"), roof.ridge_ai.toFixed(1) + " FLOP/Byte"]
+      [tr("实测算力", "Sustained compute"), mp.roof_tflops.toFixed(2) + " TFLOP/s"],
+      [tr("实测带宽", "Sustained bandwidth"), mc.bandwidth_gbs.toFixed(2) + " GB/s"],
+      [tr("理论算力", "Theoretical compute"), op ? op.roof_tflops + " TFLOP/s" : tr("未提供", "Unavailable")],
+      [tr("理论带宽", "Theoretical bandwidth"), oc?.bandwidth_gbs ? oc.bandwidth_gbs + " GB/s" : tr("未提供", "Unavailable")],
+      [tr("实测拐点", "Measured ridge"), mp.ridge_ai + " FLOP/Byte"]
     ];
     const strip = document.querySelector("#summary-strip");
     strip.replaceChildren(...items.map(([key, value]) => {
@@ -117,23 +131,39 @@ function mountApp(devices) {
     setSwitch("precision-switch", precision);
   }
 
+  function showReference(row, ceiling, pt) {
+    const config = precisionRoof(ceiling, precision);
+    const value = row.querySelector(".ceiling-value");
+    const attainment = row.querySelector(".attainment-value");
+    attainment.parentElement.hidden = !config;
+    if (!config) {
+      value.textContent = tr("未提供", "Unavailable");
+      attainment.textContent = "";
+      return;
+    }
+    const limit = roofAt(ceiling, config, pt.ai);
+    const percent = pt.tflops / limit * 100;
+    value.textContent = limit.toFixed(limit < 5 ? 3 : 1) + " TFLOP/s";
+    attainment.textContent = percent.toFixed(1) + "%";
+  }
+
   function setReading(pt) {
     reading.hint.hidden = Boolean(pt);
     reading.detail.hidden = !pt;
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
-    reading.measured.textContent = pt.tflops.toFixed(pt.tflops < 5 ? 4 : 2) + " TFLOP/s";
+    reading.measured.textContent = pt.tflops.toFixed(pt.tflops < 5 ? 3 : 1) + " TFLOP/s";
     reading.axis.textContent = "AI";
     reading.coordinate.textContent = pt.ai + " FLOP/Byte";
-    const official = data.ceilings.official;
-    const limit = roofAt(official, official.precisions[precision], pt.ai);
-    reading.theoretical.querySelector(".ceiling-value").textContent = limit.toFixed(limit < 5 ? 3 : 1) + " TFLOP/s";
-    reading.theoretical.querySelector(".attainment-value").textContent = (pt.tflops / limit * 100).toFixed(1) + "%";
+    showReference(reading.sustained, measuredCeiling(), pt);
+    showReference(reading.theoretical, officialCeiling(), pt);
   }
 
   function renderChart() {
-    const official = data.ceilings.official;
-    const roof = official.precisions[precision];
+    const mc = measuredCeiling();
+    const oc = officialCeiling();
+    const mp = mc.precisions[precision];
+    const op = precisionRoof(oc, precision);
     const allPts = data.operators[precision] || [];
     const activePts = allPts.filter(p => Number.isFinite(p.tflops) && p.tflops > 0);
 
@@ -145,9 +175,9 @@ function mountApp(devices) {
     const bounds = {left: pad.left, right: width - pad.right, top: pad.top, bottom: height - pad.bottom};
     plotBounds = bounds;
 
-    const ridgeX = roof.roof_tflops / roofSlope(official);
-    const fullX = 1.1 * Math.max(ridgeX, ...activePts.map(pt => pt.ai));
-    const fullY = 1.1 * Math.max(roof.roof_tflops, ...activePts.map(pt => pt.tflops));
+    const ridgeX = mp.ridge_ai;
+    const fullX = 1.1 * Math.max(ridgeX, op?.ridge_ai ?? 0, ...activePts.map(pt => pt.ai));
+    const fullY = 1.1 * Math.max(mp.roof_tflops, op?.roof_tflops ?? 0, ...activePts.map(pt => pt.tflops));
     const [[xMin, xMax], [yMin, yMax]] = zoom ?? [[0, fullX], [0, fullY]];
     resetBtn.setAttribute("aria-disabled", String(!zoom));
 
@@ -200,16 +230,28 @@ function mountApp(devices) {
 
     const area = svgEl("g", {"clip-path": "url(#plot-clip)"});
 
-    const roofXs = ridgeX > xMin && ridgeX < xMax ? [xMin, ridgeX, xMax] : [xMin, xMax];
-    const roofPath = roofXs.map((x, i) => {
-      const y = roofAt(official, roof, x);
-      return (i ? "L" : "M") + mapX(x).toFixed(2) + " " + mapY(y).toFixed(2);
-    }).join(" ");
-    area.append(svgEl("path", {class: "roof-line", d: roofPath}));
+    const buildCurve = (ceiling, config) => {
+      const ridge = config.roof_tflops / roofSlope(ceiling);
+      const xs = ridge > xMin && ridge < xMax ? [xMin, ridge, xMax] : [xMin, xMax];
+      return xs.map((x, i) => {
+        const y = roofAt(ceiling, config, x);
+        return (i ? "L" : "M") + mapX(x).toFixed(2) + " " + mapY(y).toFixed(2);
+      }).join(" ");
+    };
 
-    if (ridgeX >= xMin && ridgeX <= xMax && roof.roof_tflops >= yMin && roof.roof_tflops <= yMax) {
+    if (op) {
+      area.append(svgEl("path", {
+        class: "roof-line roof-official", d: buildCurve(oc, op)
+      }));
+    }
+    area.append(svgEl("path", {
+      class: "roof-line", d: buildCurve(mc, mp)
+    }));
+
+    // Measured knee marker
+    if (ridgeX >= xMin && ridgeX <= xMax && mp.roof_tflops >= yMin && mp.roof_tflops <= yMax) {
       const kx = mapX(ridgeX);
-      const ky = mapY(roof.roof_tflops);
+      const ky = mapY(mp.roof_tflops);
       area.append(svgEl("line", {class: "knee-line", x1: kx, x2: kx, y1: ky, y2: bounds.bottom}));
       area.append(svgEl("circle", {class: "knee-dot", cx: kx, cy: ky, r: 3}));
       const kneeLeft = kx > bounds.right - 145;
@@ -218,7 +260,7 @@ function mountApp(devices) {
         x: kneeLeft ? kx - 6 : kx + 6,
         y: bounds.bottom - 10,
         "text-anchor": kneeLeft ? "end" : "start"
-      }, `${tr("拐点", "Ridge")} = ${roof.ridge_ai.toFixed(1)}`));
+      }, `${tr("拐点", "Ridge")} = ${ridgeX.toFixed(0)}`));
     }
 
     svg.append(area);

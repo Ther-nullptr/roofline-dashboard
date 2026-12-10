@@ -8,6 +8,30 @@
       },
       "title": "NVIDIA Thor Roofline · 单算子吞吐分析",
       "ceilings": {
+        "measured": {
+          "label": "本机实测持续上限",
+          "bandwidth_gbs": 251.66,
+          "precisions": {
+            "NVFP4": {
+              "roof_tflops": 770.15,
+              "weight_bytes": 0.5,
+              "ridge_ai": 3060.2,
+              "ridge_m": 765.1
+            },
+            "FP8": {
+              "roof_tflops": 308.15,
+              "weight_bytes": 1.0,
+              "ridge_ai": 1224.4,
+              "ridge_m": 612.2
+            },
+            "BF16": {
+              "roof_tflops": 163.46,
+              "weight_bytes": 2.0,
+              "ridge_ai": 649.5,
+              "ridge_m": 649.5
+            }
+          }
+        },
         "official": {
           "label": "官方理论上限",
           "bandwidth_gbs": 273.0,
@@ -440,6 +464,30 @@
       },
       "title": "NVIDIA Thor Roofline · 单算子吞吐分析",
       "ceilings": {
+        "measured": {
+          "label": "本机实测单窗最高上限",
+          "bandwidth_gbs": 251.66,
+          "precisions": {
+            "NVFP4": {
+              "roof_tflops": 770.41,
+              "weight_bytes": 0.5,
+              "ridge_ai": 3061.3,
+              "ridge_m": 765.3
+            },
+            "FP8": {
+              "roof_tflops": 309.67,
+              "weight_bytes": 1.0,
+              "ridge_ai": 1230.5,
+              "ridge_m": 615.3
+            },
+            "BF16": {
+              "roof_tflops": 164.19,
+              "weight_bytes": 2.0,
+              "ridge_ai": 652.4,
+              "ridge_m": 652.4
+            }
+          }
+        },
         "official": {
           "label": "官方理论上限",
           "bandwidth_gbs": 273.0,
