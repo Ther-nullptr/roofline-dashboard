@@ -36,7 +36,7 @@ def load_report(args):
     if args.report is not None:
         return json.loads(args.report.read_text(encoding="utf-8"))
     if args.live:
-        return build_report(args.mma_run, args.roofline_run, args.aligned_run)
+        return build_report(args.roofline_run, args.aligned_run)
     source = ROOT / "backend" / "roofline.json"
     return json.loads(source.read_text(encoding="utf-8"))
 

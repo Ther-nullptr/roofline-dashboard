@@ -3,28 +3,21 @@
 const legacyThorTitle = "NVIDIA Thor Roofline · 单算子吞吐分析";
 
 function reportPrecisions(report) {
-  return Object.keys(report.ceilings.measured.precisions).filter(key =>
-    key.trim() && report.ceilings.measured.precisions[key] != null);
-}
-
-function precisionRoof(ceiling, precision) {
-  const configs = ceiling?.precisions;
-  return configs && Object.hasOwn(configs, precision) ? configs[precision] : null;
+  const {precisions} = report.ceilings.official;
+  return Object.keys(precisions).filter(key => key.trim() && precisions[key] != null);
 }
 
 function normalizeRooflineData(input) {
-  const measured = input?.ceilings?.measured;
   const official = input?.ceilings?.official;
   const positive = value => Number.isFinite(value) && value > 0;
   const validRoof = roof => roof && ["roof_tflops", "weight_bytes", "ridge_ai", "ridge_m"].every(key => positive(roof[key]));
-  if (!measured?.precisions || !positive(measured.bandwidth_gbs) || !input.operators) {
-    throw new ReportError("需要有效的实测上限、带宽和算子数据。", "Provide measured ceilings, bandwidth and operator data.");
+  if (!official?.precisions || !positive(official.bandwidth_gbs) || !input.operators) {
+    throw new ReportError("需要有效的理论上限、带宽和算子数据。", "Provide theoretical ceilings, bandwidth and operator data.");
   }
   const available = reportPrecisions(input);
   if (!available.length) throw new ReportError("没有可显示的精度。", "No supported precision is available.");
   for (const p of available) {
-    const reference = precisionRoof(official, p);
-    if (!validRoof(measured.precisions[p]) || (reference && (!validRoof(reference) || !positive(official.bandwidth_gbs)))) {
+    if (!validRoof(official.precisions[p])) {
       throw new ReportError(p + " 的基准参数无效。", "Invalid reference parameters for " + p + ".");
     }
     const points = input.operators[p];

@@ -1,7 +1,6 @@
-"""Build streamlined Thor Roofline JSON for NVFP4 and FP8 with switchable ceilings.
+"""Build a Thor Roofline report from archived runs using official ceilings.
 
 Uses Python standard-library modules only. Aligns:
-- Measured sustained 20-SM ceilings (20261204T034945Z_mma_20sm): NVFP4 747.3T, FP8 297.0T, BW 251.66 GB/s
 - Official Thor datasheet ceilings: NVFP4 1035.0T, FP8 517.0T, BW 273.0 GB/s
 - Latest verified single-operator and model Linear Core measurements:
   * NVFP4: 20261206T084617Z_thor_pinned_alignment (QKV/O/FC1/Down/Linear Core),
@@ -13,11 +12,9 @@ import argparse
 import csv
 import json
 from pathlib import Path
-import statistics
 import sys
 
 
-DEFAULT_MMA_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261204T034945Z_mma_20sm")
 DEFAULT_ROOFLINE_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261203T065610Z_roofline")
 DEFAULT_ALIGNED_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261206T084617Z_thor_pinned_alignment")
 DEFAULT_DISPATCH_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261207T162924Z_nvfp4_dispatch")
@@ -34,14 +31,6 @@ OFFICIAL_CEILINGS = {
 
 def _read_jsonl(path: Path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
-def _steady_tflops(row):
-    warmup = int(row.get("warmup_windows", 2))
-    windows = row["window_ms"][warmup:]
-    median_ms = statistics.median(windows)
-    ops = float(row["ops_per_call"]) * int(row["calls_per_window"])
-    return ops / (median_ms * 1e-3) / 1e12
 
 
 def _load_csv(path: Path):
@@ -72,21 +61,7 @@ def _max_csv_tflops(rows, precision, kind, scope, recipe_substr, m):
     return max(vals) if vals else None
 
 
-def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_run: Path = DEFAULT_DISPATCH_RUN):
-    mma_records = _read_jsonl(mma_run / "results.jsonl")
-    bw_row = max(
-        (row for rec in mma_records if rec.get("phase") == "confirm" for row in rec.get("rows", [])),
-        key=lambda r: r["gbps"],
-    )
-    measured_bw = float(bw_row["gbps"])
-
-    measured_peaks = {}
-    for rec in mma_records:
-        if rec.get("phase") == "mma-confirm":
-            for row in rec.get("rows", []):
-                if row["precision"] in ("BF16", "FP8", "NVFP4"):
-                    measured_peaks[row["precision"]] = _steady_tflops(row)
-
+def build_report(roofline_run: Path, aligned_run: Path, dispatch_run: Path = DEFAULT_DISPATCH_RUN):
     csv_rows = _load_csv(roofline_run / "comparison.csv")
     roofline_raw = _read_jsonl(roofline_run / "results.jsonl")
 
@@ -100,30 +75,21 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
     sq4096_rec = next(r for r in dispatch_records if r.get("experiment") == "nvfp4_dispatch_shape" and r.get("shape") == [4096, 4096, 4096])
     nvfp4_4096_tflops = max(v["tflops"] for v in sq4096_rec["summary"].values() if isinstance(v, dict) and "tflops" in v)
 
-    # Build ceilings dict (both measured and official)
-    ceilings = {}
-    for key, bw, peaks in (
-        ("measured", measured_bw, measured_peaks),
-        ("official", OFFICIAL_CEILINGS["bandwidth_gbs"], OFFICIAL_CEILINGS),
-    ):
-        bw_tbps = bw / 1000.0
-        ceilings[key] = {
-            "label": "本机实测持续上限" if key == "measured" else "官方理论上限",
-            "bandwidth_gbs": round(bw, 2),
-            "precisions": {
-                p: (
-                    None
-                    if peaks[p] is None
-                    else {
-                        "roof_tflops": round(peaks[p], 2),
-                        "weight_bytes": WEIGHT_BYTES[p],
-                        "ridge_ai": round(peaks[p] * 1000.0 / bw, 1),
-                        "ridge_m": round(peaks[p] * WEIGHT_BYTES[p] / (2.0 * bw_tbps), 1),
-                    }
-                )
-                for p in ("NVFP4", "FP8", "BF16")
-            },
-        }
+    bandwidth_gbs = OFFICIAL_CEILINGS["bandwidth_gbs"]
+    bandwidth_tbps = bandwidth_gbs / 1000.0
+    official = {
+        "label": "官方理论上限",
+        "bandwidth_gbs": bandwidth_gbs,
+        "precisions": {
+            p: {
+                "roof_tflops": OFFICIAL_CEILINGS[p],
+                "weight_bytes": WEIGHT_BYTES[p],
+                "ridge_ai": round(OFFICIAL_CEILINGS[p] / bandwidth_tbps, 1),
+                "ridge_m": round(OFFICIAL_CEILINGS[p] * WEIGHT_BYTES[p] / (2.0 * bandwidth_tbps), 1),
+            }
+            for p in ("NVFP4", "FP8", "BF16")
+        },
+    }
 
     # NVFP4 points (aligned to latest pinned_alignment + dispatch + comparison.csv)
     nvfp4_points = [
@@ -476,7 +442,7 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
         "schema": "thor-roofline-web-v2",
         "hardware": {"id": "nvidia-thor", "name": "NVIDIA Thor"},
         "title": "NVIDIA Thor Roofline · 单算子吞吐分析",
-        "ceilings": ceilings,
+        "ceilings": {"official": official},
         "operators": {
             "NVFP4": nvfp4_points,
             "FP8": fp8_points,
@@ -486,7 +452,6 @@ def build_report(mma_run: Path, roofline_run: Path, aligned_run: Path, dispatch_
 
 
 def add_source_arguments(parser):
-    parser.add_argument("--mma-run", type=Path, default=DEFAULT_MMA_RUN, help="20-SM steady MMA run directory")
     parser.add_argument("--roofline-run", type=Path, default=DEFAULT_ROOFLINE_RUN, help="Calibrated roofline run directory")
     parser.add_argument("--aligned-run", type=Path, default=DEFAULT_ALIGNED_RUN, help="Pinned alignment run directory")
 
@@ -497,7 +462,7 @@ def main():
     parser.add_argument("-o", "--output", type=Path, help="Optional output JSON path (defaults to stdout)")
     args = parser.parse_args()
     try:
-        report = build_report(args.mma_run, args.roofline_run, args.aligned_run)
+        report = build_report(args.roofline_run, args.aligned_run)
         payload = json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         if args.output:
             args.output.write_text(payload, encoding="utf-8")
