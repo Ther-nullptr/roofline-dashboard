@@ -67,7 +67,8 @@ function mountApp(devices) {
     name: document.querySelector("#reading-name"),
     hint: document.querySelector("#reading-hint"),
     detail: document.querySelector("#reading-detail"),
-    measured: document.querySelector("#reading-measured"),
+    throughput: document.querySelector("#reading-throughput"),
+    maximum: document.querySelector("#reading-throughput-max"),
     sustained: document.querySelector("#measured-reference"),
     theoretical: document.querySelector("#theoretical-reference"),
     axis: document.querySelector("#reading-axis"),
@@ -152,7 +153,15 @@ function mountApp(devices) {
     reading.detail.hidden = !pt;
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
-    reading.measured.textContent = pt.tflops.toFixed(pt.tflops < 5 ? 3 : 1) + " TFLOP/s";
+    const hasMaximum = pt.max_tflops != null;
+    reading.maximum.hidden = !hasMaximum;
+    if (hasMaximum) {
+      const digits = pt.tflops < 5 ? 4 : 2;
+      reading.throughput.textContent = tr("平均值 ", "Mean ") + pt.tflops.toFixed(digits) + " TFLOP/s";
+      reading.maximum.textContent = tr("最高值 ", "Max ") + pt.max_tflops.toFixed(digits) + " TFLOP/s";
+    } else {
+      reading.throughput.textContent = pt.tflops.toFixed(pt.tflops < 5 ? 3 : 1) + " TFLOP/s";
+    }
     reading.axis.textContent = "AI";
     reading.coordinate.textContent = pt.ai + " FLOP/Byte";
     showReference(reading.sustained, measuredCeiling(), pt);
@@ -368,7 +377,13 @@ function mountApp(devices) {
     else setBilingualText(option, "未指定硬件", "Unspecified hardware");
     return option;
   }));
-  hardwareSelect.disabled = devices.length === 1;
+  const singleDevice = devices.length === 1;
+  const hardwareName = document.querySelector("#hardware-name");
+  const name = devices[0].name;
+  setBilingualText(hardwareName, name ?? "未指定硬件", name ?? "Unspecified hardware");
+  hardwareName.hidden = !singleDevice;
+  hardwareSelect.closest("label").hidden = singleDevice;
+  hardwareSelect.disabled = singleDevice;
   setPrecisionOptions();
   hardwareSelect.addEventListener("change", () => {
     data = devices[hardwareSelect.selectedIndex].report;

@@ -38,9 +38,10 @@
       <header id="overview">
         <h1 id="report-title" data-en="Hardware performance">硬件性能分析</h1>
         <div class="report-meta">
-          <label class="hardware-picker"><span data-en="Hardware">硬件</span>
+          <label class="hardware-picker" hidden><span data-en="Hardware">硬件</span>
             <select id="hardware-select" disabled></select>
           </label>
+          <span id="hardware-name" hidden></span>
           <span id="report-subtitle"></span>
         </div>
         <details class="baseline">
@@ -68,7 +69,10 @@
                 <span id="reading-hint" data-en="Select an operator for readings. Drag to zoom.">点选算子查看读数，拖框放大。</span>
                 <div id="reading-detail" hidden>
                   <dl class="reading-primary">
-                    <div><dt data-en="Throughput">实测吞吐</dt> <dd id="reading-measured"></dd></div>
+                    <div>
+                      <dt data-en="Throughput">实测吞吐</dt>
+                      <dd id="reading-measured"><span id="reading-throughput"></span> <span id="reading-throughput-max" hidden></span></dd>
+                    </div>
                     <div><dt id="reading-axis"></dt> <dd id="reading-coordinate"></dd></div>
                   </dl>
                   <dl class="reading-reference" id="measured-reference">

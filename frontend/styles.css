@@ -128,7 +128,6 @@ button:hover, select:hover { border-color: #9e9e91; }
 .report-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 18px; margin-top: 8px; color: var(--muted); font-size: var(--control-size); overflow-wrap: anywhere; }
 .hardware-picker { display: inline-flex; align-items: baseline; gap: 8px; max-width: 100%; }
 #hardware-select { min-width: 0; max-width: min(48vw, 24rem); }
-#hardware-select:disabled { opacity: 1; color: var(--ink); cursor: default; background: transparent; }
 .baseline { margin-top: 18px; }
 .baseline summary { width: fit-content; max-width: 100%; padding-block: 4px; }
 .baseline strong { margin-left: 6px; font-weight: 550; color: var(--ink); overflow-wrap: anywhere; }
@@ -199,6 +198,10 @@ summary::marker { color: #828477; }
 .reading-reference { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; padding-top: 4px; border-top: 1px solid var(--soft-line); }
 #reading-detail dt { display: inline; font-weight: 400; }
 #reading-detail dd { display: inline-block; white-space: nowrap; margin-left: 2px; color: var(--ink); font-size: 1rem; font-weight: 700; }
+.reading-primary > div:first-child, #reading-detail #reading-measured { white-space: normal; }
+#reading-detail #reading-measured { display: inline; }
+#reading-measured span { display: inline-block; white-space: nowrap; }
+#reading-throughput-max { margin-inline-start: .6em; }
 #report-subtitle, #precision-switch button, #summary-precision, .baseline dd,
 .grid text, .knee-label, .legend-item > span, .legend-item small, #reading-name, #reading-detail dd {
   font-family: var(--sans);
