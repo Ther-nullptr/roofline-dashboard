@@ -17,10 +17,10 @@ import statistics
 import sys
 
 
-DEFAULT_MMA_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261204T034945Z_mma_20sm")
-DEFAULT_ROOFLINE_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261203T065610Z_roofline")
-DEFAULT_ALIGNED_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261206T084617Z_thor_pinned_alignment")
-DEFAULT_DISPATCH_RUN = Path("/Users/yunyi/Downloads/qagent/runs/20261207T162924Z_nvfp4_dispatch")
+DEFAULT_MMA_RUN = Path("runs/20261204T034945Z_mma_20sm")
+DEFAULT_ROOFLINE_RUN = Path("runs/20261203T065610Z_roofline")
+DEFAULT_ALIGNED_RUN = Path("runs/20261206T084617Z_thor_pinned_alignment")
+DEFAULT_DISPATCH_RUN = Path("runs/20261207T162924Z_nvfp4_dispatch")
 
 WEIGHT_BYTES = {"BF16": 2.0, "FP8": 1.0, "NVFP4": 0.5}
 NVFP4_THEORETICAL_TFLOPS = 1035.0
@@ -491,13 +491,99 @@ def add_source_arguments(parser):
     parser.add_argument("--aligned-run", type=Path, default=DEFAULT_ALIGNED_RUN, help="Pinned alignment run directory")
 
 
+def thor_evidence_kind(precision, point_id):
+    name = point_id.removeprefix(precision.lower() + "_")
+    if name.startswith("square_"):
+        return "calibration"
+    if name in ("prefill_core", "decode_m1"):
+        return "model_core"
+    if precision == "BF16" and name == "prefill_qkv":
+        return "estimate"
+    if precision == "BF16" and name == "prefill_fc1":
+        return "multi_launch"
+    if precision == "NVFP4" and name == "prefill_fc1":
+        return "fused"
+    if precision != "BF16" and name.startswith("prefill_"):
+        return "model_projection"
+    return "historical_microbenchmark"
+
+
+def logical_intensity(workload):
+    """Count one logical read of each operand and one BF16 write."""
+    m, n, k = (workload[key] for key in ("m", "n", "k"))
+    elements = (m + n) * k
+    precision = workload["precision"]
+    if precision == "BF16":
+        read_bytes = 2 * elements
+    elif precision == "FP8":
+        scales = 2 if workload["scale_mode"] == "fp8_tensor" else m + n
+        read_bytes = elements + 4 * scales
+    else:
+        # K16 block scales are part of the logical inputs. Global/segment metadata,
+        # storage padding and actual cache/DRAM traffic are outside this estimate.
+        read_bytes = (elements + 1) // 2 + (m + n) * ((k + 15) // 16)
+    return 2 * m * n * k / (read_bytes + 2 * m * n)
+
+
+def with_l1_selection(base, lookup):
+    """Project only chart fields from the private lookup into the public report."""
+    if lookup.get("schema") != "thor-l1-final-v1":
+        raise ValueError("Expected the final Thor L1 lookup schema")
+    reports = base.get("devices", [base])
+    thor = [report for report in reports if report.get("hardware", {}).get("id") == "nvidia-thor"]
+    if len(thor) != 1:
+        raise ValueError("Expected exactly one NVIDIA Thor report")
+    operators = thor[0]["operators"]
+    for precision in ("BF16", "FP8", "NVFP4"):
+        old = [point for point in operators[precision] if point.get("evidence_kind") != "l1"]
+        operators[precision] = [{**point, "evidence_kind": thor_evidence_kind(precision, point["id"])}
+                                for point in old]
+    for row in lookup["operator_table"]:
+        winner = row["winner"]
+        if row["kind"] != "gemm" or winner is None:
+            continue
+        w = row["workload"]
+        precision = w["precision"]
+        source = row["selected_measurement"]
+        measured = next(m for m in row["measurements"] if m["source"] == source)
+        origin = Path(source["file"]).parent.name
+        rates = winner["throughput_tflops"]
+        p50_ms = winner["timing"]["median_ms"]
+        phase = w["phase"]
+        op = w["op"]
+        name = {"gate_up": "Gate/Up", "head": "Head"}.get(op, op.upper())
+        operators[precision].append({
+            "id": row["id"], "name": f"{phase.title()}-{name}", "evidence_kind": "l1",
+            "phase": phase, "projection": op, "scale_mode": w["scale_mode"],
+            "shape": "×".join(str(w[key]) for key in ("m", "n", "k")), "m": w["m"], "n": w["n"], "k": w["k"],
+            "activation_stride": w["activation"]["element_stride"],
+            "ai": logical_intensity(w), "tflops": rates["mean"],
+            "p50_tflops": rates["p50"], "max_tflops": rates["max"], "p50_ms": p50_ms,
+            "backend": winner["backend"], "implementation": winner["implementation"],
+            "parameters": {key: value for key,value in winner["parameters"].items() if value is not None},
+            "frequency_profile": measured["frequency_profile"], "frequency": measured["frequency"],
+            "stability": row["stability"], "reference_warning": row["reference_warning"],
+            "cache": row["cache"], "scope": row["scope"],
+            "source": f'{origin} · results.jsonl #{source["line"]}',
+        })
+    return base
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_source_arguments(parser)
+    parser.add_argument("--l1-lookup", type=Path, help="Import the final Thor L1 selections")
+    parser.add_argument("--base-report", type=Path, help="Existing report with calibrated ceilings and context points")
     parser.add_argument("-o", "--output", type=Path, help="Optional output JSON path (defaults to stdout)")
     args = parser.parse_args()
     try:
-        report = build_report(args.mma_run, args.roofline_run, args.aligned_run)
+        if args.l1_lookup:
+            if args.base_report is None:
+                parser.error("--l1-lookup requires the existing --base-report")
+            report = with_l1_selection(json.loads(args.base_report.read_text(encoding="utf-8")),
+                                       json.loads(args.l1_lookup.read_text(encoding="utf-8")))
+        else:
+            report = build_report(args.mma_run, args.roofline_run, args.aligned_run)
         payload = json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         if args.output:
             args.output.write_text(payload, encoding="utf-8")

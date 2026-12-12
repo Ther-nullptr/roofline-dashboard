@@ -37,3 +37,18 @@ git push -u origin data/add-device
 - 若增量更新或新增博客文章，直接修改或新增纯 Markdown 文件到 `blogs/`（无需 YAML Front Matter，也无需改动 `blog.html` 或前端代码）。本地预览刷新即生效；推送到 `main` 后，GitHub Pages 会通过 `_config.yml` 与 `blog.html` 自动发现并加载所有 `blogs/*.md`（支持 `03b-`、`03.5-`、`09-` 等自然插入排序，并在文首通过 `> **所属原则**：...` 或 `> **分类**：无损优化` 自动归类）。
 
 Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。
+
+## Thor L1 选型 / Thor L1 selections
+
+看板的 L1 点来自最终离线查找表中的 74 个有效 GEMM/GEMV 选型（BF16 27、FP8 22、NVFP4 25）。图上画逐样本吞吐的 Mean。点位详情列出 P50、Max、P50 延迟、后端、配置、时钟档与原账本编号。用测量类别、阶段、M、投影和缩放合同筛选，点位密集时可聚焦当前点，或从图例直接选中。
+
+The chart keeps the existing square calibrations, measured and theoretical ceilings, and in-model Linear Core measurements. Historical in-model projections, fused measurements, multi-launch measurements and composite estimates retain their own categories. The L1 arithmetic-intensity coordinate estimates one logical read of the packed inputs and one BF16 output write, including FP8 scales and NVFP4 K16 block scales. It excludes NVFP4 global/segment metadata, storage padding and physical cache/DRAM traffic. Standalone scale, quantization and packing remain in the lookup.
+
+持平点显示的是查找表保留的可重放配置。历史点的频率档标为无频率门禁。BF16 Decode Down M=64 和 NVFP4 Decode Q M=1 标有参考漂移。两项尚未恢复的 NVFP4 合同保留在查找表中。L1 结果与整模 Linear Core 各按自己的实测口径展示。
+
+从同一份已校准报告及本地 L1 查找表重建公开点位，导出器只读取画图所需字段。
+
+```bash
+python3 backend/build_roofline_data.py --base-report backend/roofline.json \
+  --l1-lookup path/to/lookup.json --output /tmp/thor-roofline.json
+```

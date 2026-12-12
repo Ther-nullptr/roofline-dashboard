@@ -69,7 +69,8 @@
         "tflops": 0.636,
         "max_tflops": 0.655,
         "source": "2026-12-08 UTC · Thor T5000 冷 L2 单投影配对复测",
-        "note": "CUTLASS 128×128×256 1SM，5 级流水线，swizzle 1。256 MiB 驱逐 L2 后，CUDA Event 计单投影。输入已预打包，E2M1 与 K16 UE4M3 块缩放，BF16 写回。延迟 P50 换算 0.644 TFLOP/s。n=21，Mean 0.636，Max 0.655 TFLOP/s。"
+        "note": "CUTLASS 128×128×256 1SM，5 级流水线，swizzle 1。256 MiB 驱逐 L2 后，CUDA Event 计单投影。输入已预打包，E2M1 与 K16 UE4M3 块缩放，BF16 写回。延迟 P50 换算 0.644 TFLOP/s。n=21，Mean 0.636，Max 0.655 TFLOP/s。",
+        "evidence_kind": "historical_microbenchmark"
       },
       {
         "id": "nvfp4_decode_down_b64",
@@ -83,7 +84,8 @@
         "tflops": 36.32,
         "max_tflops": 37.43,
         "source": "2026-12-08 UTC · Thor T5000 小批 Decode 派发确认",
-        "note": "生产 CUTLASS 128×128×256 1SM，5 级流水线，StaticPersistent，swizzle 1。冷 L2 单投影短测，预打包 E2M1、K16 UE4M3 与逐请求 FP32 global scale，BF16 写回。延迟 P50 换算 37.01 TFLOP/s。n=93，Mean 36.32，Max 37.43 TFLOP/s。"
+        "note": "生产 CUTLASS 128×128×256 1SM，5 级流水线，StaticPersistent，swizzle 1。冷 L2 单投影短测，预打包 E2M1、K16 UE4M3 与逐请求 FP32 global scale，BF16 写回。延迟 P50 换算 37.01 TFLOP/s。n=93，Mean 36.32，Max 37.43 TFLOP/s。",
+        "evidence_kind": "historical_microbenchmark"
       },
       {
         "id": "nvfp4_prefill_qkv",
@@ -97,7 +99,8 @@
         "tflops": 405.79,
         "max_tflops": 407.61,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "CUTLASS 256×256×256 2SM，3 级流水线，swizzle 1，分段缩放的合并 QKV。B1×2048 模型内 GEMM Core，从预打包 E2M1/K16 输入开始，含 BF16 写回。独立 producer/pack 另计。P50 406.60 TFLOP/s。n=3（每组 32 层），Mean 405.79，Max 407.61 TFLOP/s。"
+        "note": "CUTLASS 256×256×256 2SM，3 级流水线，swizzle 1，分段缩放的合并 QKV。B1×2048 模型内 GEMM Core，从预打包 E2M1/K16 输入开始，含 BF16 写回。独立 producer/pack 另计。P50 406.60 TFLOP/s。n=3（每组 32 层），Mean 405.79，Max 407.61 TFLOP/s。",
+        "evidence_kind": "model_projection"
       },
       {
         "id": "nvfp4_prefill_o",
@@ -111,7 +114,8 @@
         "tflops": 497.16,
         "max_tflops": 504.09,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "cuBLASLt 66，tile 23，stages 37，split-K 1。B1×2048 模型内 GEMM Core，从预打包 E2M1/K16 输入开始，含 BF16 写回。独立 producer/pack 另计。P50 493.86 TFLOP/s。n=3（每组 32 层），Mean 497.16，Max 504.09 TFLOP/s。"
+        "note": "cuBLASLt 66，tile 23，stages 37，split-K 1。B1×2048 模型内 GEMM Core，从预打包 E2M1/K16 输入开始，含 BF16 写回。独立 producer/pack 另计。P50 493.86 TFLOP/s。n=3（每组 32 层），Mean 497.16，Max 504.09 TFLOP/s。",
+        "evidence_kind": "model_projection"
       },
       {
         "id": "nvfp4_prefill_fc1",
@@ -125,7 +129,8 @@
         "tflops": 479.92,
         "max_tflops": 482.04,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "fast-silu-n2 将 Gate/Up GEMM、SwiGLU 和 Down 输入 K16 打包合为一次发射。B1×2048 模型内原生 FC1 事件。按 Gate/Up 的 GEMM FLOP 换算等效 TFLOP/s，计时包含 SwiGLU 和输出打包，AI 计 Down 所用的 NVFP4 压缩输出。P50 480.17 等效 TFLOP/s。n=3（每组 32 层），Mean 479.92，Max 482.04 TFLOP/s。"
+        "note": "fast-silu-n2 将 Gate/Up GEMM、SwiGLU 和 Down 输入 K16 打包合为一次发射。B1×2048 模型内原生 FC1 事件。按 Gate/Up 的 GEMM FLOP 换算等效 TFLOP/s，计时包含 SwiGLU 和输出打包，AI 计 Down 所用的 NVFP4 压缩输出。P50 480.17 等效 TFLOP/s。n=3（每组 32 层），Mean 479.92，Max 482.04 TFLOP/s。",
+        "evidence_kind": "fused"
       },
       {
         "id": "nvfp4_prefill_down",
@@ -139,7 +144,8 @@
         "tflops": 443.25,
         "max_tflops": 451.91,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "cuBLASLt 66，tile 23，stages 37，split-K 1。B1×2048 模型内 GEMM Core，从预打包 E2M1/K16 输入开始，含 BF16 写回。独立 producer/pack 另计。P50 440.73 TFLOP/s。n=3（每组 32 层），Mean 443.25，Max 451.91 TFLOP/s。"
+        "note": "cuBLASLt 66，tile 23，stages 37，split-K 1。B1×2048 模型内 GEMM Core，从预打包 E2M1/K16 输入开始，含 BF16 写回。独立 producer/pack 另计。P50 440.73 TFLOP/s。n=3（每组 32 层），Mean 443.25，Max 451.91 TFLOP/s。",
+        "evidence_kind": "model_projection"
       },
       {
         "id": "nvfp4_square_4096",
@@ -153,7 +159,8 @@
         "tflops": 649.82,
         "max_tflops": 661.27,
         "source": "2026-12-03 UTC · Thor T5000 方阵 GEMM 后端对比",
-        "note": "cuBLASLt 71。热态预打包 E2M1/K16 UE4M3，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 654.02 TFLOP/s。n=31，Mean 649.82，Max 661.27 TFLOP/s。"
+        "note": "cuBLASLt 71。热态预打包 E2M1/K16 UE4M3，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 654.02 TFLOP/s。n=31，Mean 649.82，Max 661.27 TFLOP/s。",
+        "evidence_kind": "calibration"
       },
       {
         "id": "nvfp4_square_8192",
@@ -167,7 +174,8 @@
         "tflops": 561.11,
         "max_tflops": 613.57,
         "source": "2026-12-07 UTC · Thor T5000 NVFP4 方阵调度确认",
-        "note": "CUTLASS 256×256×256 2SM，4 级流水线，DynamicPersistent，swizzle 8，沿 M。热态预打包 E2M1/K16 UE4M3，FP32 累加，BF16 行主序写回，β=0。末窗 P50 560.70 TFLOP/s。n=31（末窗），Mean 562.48，Max 602.92 TFLOP/s。确认三窗合计 n=93，Mean 561.11，Max 613.57 TFLOP/s。详情的 Mean 和 Max 采用三窗统计。"
+        "note": "CUTLASS 256×256×256 2SM，4 级流水线，DynamicPersistent，swizzle 8，沿 M。热态预打包 E2M1/K16 UE4M3，FP32 累加，BF16 行主序写回，β=0。末窗 P50 560.70 TFLOP/s。n=31（末窗），Mean 562.48，Max 602.92 TFLOP/s。确认三窗合计 n=93，Mean 561.11，Max 613.57 TFLOP/s。详情的 Mean 和 Max 采用三窗统计。",
+        "evidence_kind": "calibration"
       },
       {
         "id": "nvfp4_prefill_core",
@@ -181,7 +189,8 @@
         "tflops": 452.65,
         "max_tflops": 454.43,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "均匀 NVFP4 RTN 已验收 B1 后端，Prefill 采用 fast-silu-n2 融合 FC1。M=1 Decode 走 CUTLASS。B1×2048，末位 head，按 225 个逻辑 Linear 的 FLOP 除以模型内 Core 计时。FC1 内融合的 SwiGLU 与 K16 打包计入 Core。AI 沿用整模逻辑流量估算。P50 451.99 TFLOP/s。n=3，Mean 452.65，Max 454.43 TFLOP/s。"
+        "note": "均匀 NVFP4 RTN 已验收 B1 后端，Prefill 采用 fast-silu-n2 融合 FC1。M=1 Decode 走 CUTLASS。B1×2048，末位 head，按 225 个逻辑 Linear 的 FLOP 除以模型内 Core 计时。FC1 内融合的 SwiGLU 与 K16 打包计入 Core。AI 沿用整模逻辑流量估算。P50 451.99 TFLOP/s。n=3，Mean 452.65，Max 454.43 TFLOP/s。",
+        "evidence_kind": "model_core"
       },
       {
         "id": "nvfp4_decode_m1",
@@ -195,7 +204,1030 @@
         "tflops": 0.8444,
         "max_tflops": 0.8449,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "均匀 NVFP4 RTN 已验收 B1 后端，Prefill 采用 fast-silu-n2 融合 FC1。M=1 Decode 走 CUTLASS。B1 BF16 KV，32 步 Decode，按每步 225 个逻辑 Linear 的 FLOP 除以每步 Core 计时。AI 沿用整模逻辑流量估算。P50 0.8442 TFLOP/s。n=3，Mean 0.8444，Max 0.8449 TFLOP/s。"
+        "note": "均匀 NVFP4 RTN 已验收 B1 后端，Prefill 采用 fast-silu-n2 融合 FC1。M=1 Decode 走 CUTLASS。B1 BF16 KV，32 步 Decode，按每步 225 个逻辑 Linear 的 FLOP 除以每步 Core 计时。AI 沿用整模逻辑流量估算。P50 0.8442 TFLOP/s。n=3，Mean 0.8444，Max 0.8449 TFLOP/s。",
+        "evidence_kind": "model_core"
+      },
+      {
+        "id": "nvfp4/decode/q/1/n4096-k4096-a4096-b4096-d4096-two_scales",
+        "name": "Decode-Q",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "q",
+        "scale_mode": "two_scales",
+        "shape": "1×4096×4096",
+        "m": 1,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.551605473513074,
+        "tflops": 0.6005232167252665,
+        "p50_tflops": 0.633963716057332,
+        "max_tflops": 0.641723383851527,
+        "p50_ms": 0.052928000688552856,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "reference_drift",
+        "reference_warning": "reference_drift",
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59620"
+      },
+      {
+        "id": "nvfp4/decode/k/1/n1024-k4096-a4096-b4096-d1024-two_scales",
+        "name": "Decode-K",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "k",
+        "scale_mode": "two_scales",
+        "shape": "1×1024×4096",
+        "m": 1,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.5490089894942054,
+        "tflops": 0.30740770691728353,
+        "p50_tflops": 0.3192984075115032,
+        "max_tflops": 0.32244033624484963,
+        "p50_ms": 0.02627200074493885,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59667"
+      },
+      {
+        "id": "nvfp4/decode/v/1/n1024-k4096-a4096-b4096-d1024-two_scales",
+        "name": "Decode-V",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "v",
+        "scale_mode": "two_scales",
+        "shape": "1×1024×4096",
+        "m": 1,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.5490089894942054,
+        "tflops": 0.30432566078690027,
+        "p50_tflops": 0.31871623631324414,
+        "max_tflops": 0.3208616919257635,
+        "p50_ms": 0.026319999247789383,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #57307"
+      },
+      {
+        "id": "nvfp4/decode/o/1/n4096-k4096-a4096-b4096-d4096-two_scales",
+        "name": "Decode-O",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "o",
+        "scale_mode": "two_scales",
+        "shape": "1×4096×4096",
+        "m": 1,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.551605473513074,
+        "tflops": 0.614884547007613,
+        "p50_tflops": 0.6351159209774371,
+        "max_tflops": 0.6452775251479292,
+        "p50_ms": 0.05283199995756149,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 2,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59765"
+      },
+      {
+        "id": "nvfp4/decode/gate/1/n14336-k4096-a4096-b4096-d14336-two_scales",
+        "name": "Decode-GATE",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "gate",
+        "scale_mode": "two_scales",
+        "shape": "1×14336×4096",
+        "m": 1,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.5522242440667466,
+        "tflops": 0.6120710835548622,
+        "p50_tflops": 0.6210366461365722,
+        "max_tflops": 0.6244710083566568,
+        "p50_ms": 0.18910399824380875,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59812"
+      },
+      {
+        "id": "nvfp4/decode/up/1/n14336-k4096-a4096-b4096-d14336-two_scales",
+        "name": "Decode-UP",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "up",
+        "scale_mode": "two_scales",
+        "shape": "1×14336×4096",
+        "m": 1,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.5522242440667466,
+        "tflops": 0.612009817005872,
+        "p50_tflops": 0.6278898164855063,
+        "max_tflops": 0.6329796578697295,
+        "p50_ms": 0.18704000115394592,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59860"
+      },
+      {
+        "id": "nvfp4/decode/down/1/captured-two_scales",
+        "name": "Decode-DOWN",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "down",
+        "scale_mode": "two_scales",
+        "shape": "1×4096×14336",
+        "m": 1,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 3.5538065265808076,
+        "tflops": 0.5779183324215758,
+        "p50_tflops": 0.5830049057469309,
+        "max_tflops": 0.5849563453958736,
+        "p50_ms": 0.2014400064945221,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 2,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59919"
+      },
+      {
+        "id": "nvfp4/decode/head/1/n128256-k4096-a4096-b4096-d128256-two_scales",
+        "name": "Decode-Head",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "head",
+        "scale_mode": "two_scales",
+        "shape": "1×128256×4096",
+        "m": 1,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.5524441386115475,
+        "tflops": 0.8637782749786178,
+        "p50_tflops": 0.8909204353424294,
+        "max_tflops": 0.8917067910189572,
+        "p50_ms": 1.179311990737915,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59977"
+      },
+      {
+        "id": "nvfp4/prefill/qkv/2048/captured-segmented",
+        "name": "Prefill-QKV",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "qkv",
+        "scale_mode": "segmented",
+        "shape": "2048×6144×4096",
+        "m": 2048,
+        "n": 6144,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 2340.5714285714284,
+        "tflops": 347.0550654206259,
+        "p50_tflops": 349.75304417305944,
+        "max_tflops": 356.84342749220014,
+        "p50_ms": 0.29471999406814575,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            256,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "archived_selected",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60036"
+      },
+      {
+        "id": "nvfp4/prefill/o/2048/default",
+        "name": "Prefill-O",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "o",
+        "scale_mode": "single_alpha",
+        "shape": "2048×4096×4096",
+        "m": 2048,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 2221.5593220338983,
+        "tflops": 598.9070809845851,
+        "p50_tflops": 611.1222706656098,
+        "max_tflops": 634.7867873358555,
+        "p50_ms": 0.11244799941778183,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 71,
+          "lt_version": 130100,
+          "split_k": 1,
+          "stages": 37,
+          "swizzle": 0,
+          "tile": 23,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "emc3200",
+        "frequency": {
+          "gpu_hz": [
+            1404000000,
+            1413000000,
+            1422000000,
+            1431000000,
+            1440000000,
+            1449000000,
+            1503000000,
+            1512000000,
+            1521000000,
+            1530000000,
+            1539000000,
+            1548000000,
+            1575000000
+          ],
+          "memory_hz": [
+            3200000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1507"
+      },
+      {
+        "id": "nvfp4/prefill/down/2048/default",
+        "name": "Prefill-DOWN",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "down",
+        "scale_mode": "single_alpha",
+        "shape": "2048×4096×14336",
+        "m": 2048,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 3626.498023715415,
+        "tflops": 644.1877308920722,
+        "p50_tflops": 646.2762697036535,
+        "max_tflops": 679.3991359272918,
+        "p50_ms": 0.3721599876880646,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 71,
+          "lt_version": 130400,
+          "split_k": 1,
+          "stages": 37,
+          "swizzle": 0,
+          "tile": 23,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "emc4266_observed",
+        "frequency": {
+          "gpu_hz": [
+            1458000000,
+            1467000000,
+            1476000000,
+            1485000000,
+            1494000000,
+            1503000000,
+            1539000000,
+            1548000000,
+            1557000000,
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1674"
+      },
+      {
+        "id": "nvfp4/prefill/head/1/n128256-k4096-a4096-b4096-d128256-two_scales",
+        "name": "Prefill-Head",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "head",
+        "scale_mode": "two_scales",
+        "shape": "1×128256×4096",
+        "m": 1,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.5524441386115475,
+        "tflops": 0.9121399840230706,
+        "p50_tflops": 0.9362419015116503,
+        "max_tflops": 0.9379937995110228,
+        "p50_ms": 1.1222240328788757,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #58310"
+      },
+      {
+        "id": "nvfp4/decode/q/64/n4096-k4096-a4096-b4096-d4096-request_scales",
+        "name": "Decode-Q",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "q",
+        "scale_mode": "request_scales",
+        "shape": "64×4096×4096",
+        "m": 64,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 212.43435980551052,
+        "tflops": 38.8522338795287,
+        "p50_tflops": 39.88640101004866,
+        "max_tflops": 40.89510201546227,
+        "p50_ms": 0.05384000018239021,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 2,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60764"
+      },
+      {
+        "id": "nvfp4/decode/k/64/n1024-k4096-a4096-b4096-d1024-request_scales",
+        "name": "Decode-K",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "k",
+        "scale_mode": "request_scales",
+        "shape": "64×1024×4096",
+        "m": 64,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 203.527950310559,
+        "tflops": 20.264524156782294,
+        "p50_tflops": 20.435098080736203,
+        "max_tflops": 21.67598925397196,
+        "p50_ms": 0.02627200074493885,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60810"
+      },
+      {
+        "id": "nvfp4/decode/v/64/n1024-k4096-a4096-b4096-d1024-request_scales",
+        "name": "Decode-V",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "v",
+        "scale_mode": "request_scales",
+        "shape": "64×1024×4096",
+        "m": 64,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 203.527950310559,
+        "tflops": 20.173536037585805,
+        "p50_tflops": 20.435098080736203,
+        "max_tflops": 21.592299160095024,
+        "p50_ms": 0.02627200074493885,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60859"
+      },
+      {
+        "id": "nvfp4/decode/o/64/n4096-k4096-a4096-b4096-d4096-request_scales",
+        "name": "Decode-O",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "o",
+        "scale_mode": "request_scales",
+        "shape": "64×4096×4096",
+        "m": 64,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 212.43435980551052,
+        "tflops": 39.422868011157014,
+        "p50_tflops": 39.946260830520586,
+        "max_tflops": 40.9450048987072,
+        "p50_ms": 0.05376000143587589,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 2,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #58527"
+      },
+      {
+        "id": "nvfp4/decode/gate/64/n14336-k4096-a4096-b4096-d14336-request_scales",
+        "name": "Decode-GATE",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "gate",
+        "scale_mode": "request_scales",
+        "shape": "64×14336×4096",
+        "m": 64,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 214.67103416003744,
+        "tflops": 38.71329194643454,
+        "p50_tflops": 39.09471291431693,
+        "max_tflops": 39.31063100926105,
+        "p50_ms": 0.19225599616765976,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60964"
+      },
+      {
+        "id": "nvfp4/decode/up/64/n14336-k4096-a4096-b4096-d14336-request_scales",
+        "name": "Decode-UP",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "up",
+        "scale_mode": "request_scales",
+        "shape": "64×14336×4096",
+        "m": 64,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 214.67103416003744,
+        "tflops": 38.94523537297757,
+        "p50_tflops": 39.3572744969931,
+        "max_tflops": 39.736258010657785,
+        "p50_ms": 0.19097600132226944,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #58631"
+      },
+      {
+        "id": "nvfp4/decode/down/64/captured-request_scales",
+        "name": "Decode-DOWN",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "down",
+        "scale_mode": "request_scales",
+        "shape": "64×4096×14336",
+        "m": 64,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 220.6068766530416,
+        "tflops": 37.17956135627035,
+        "p50_tflops": 37.30047948440369,
+        "max_tflops": 37.67741820361376,
+        "p50_ms": 0.20150399953126907,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #61080"
+      },
+      {
+        "id": "nvfp4/decode/head/64/n128256-k4096-a4096-b4096-d128256-request_scales",
+        "name": "Decode-Head",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "head",
+        "scale_mode": "request_scales",
+        "shape": "64×128256×4096",
+        "m": 64,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 215.47708300519767,
+        "tflops": 53.36234936187478,
+        "p50_tflops": 53.46597072432969,
+        "max_tflops": 53.793777939025,
+        "p50_ms": 1.2576799988746643,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #61128"
+      },
+      {
+        "id": "nvfp4/prefill/o/1024/default",
+        "name": "Prefill-O",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "o",
+        "scale_mode": "single_alpha",
+        "shape": "1024×4096×4096",
+        "m": 1024,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1702.2337662337663,
+        "tflops": 532.6054063125247,
+        "p50_tflops": 527.8966976425367,
+        "max_tflops": 548.387037591255,
+        "p50_ms": 0.06508799642324448,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 4,
+          "lt_version": 130400,
+          "split_k": 1,
+          "stages": 37,
+          "swizzle": 0,
+          "tile": 23,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "archived_selected",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1155"
+      },
+      {
+        "id": "nvfp4/prefill/head/2/n128256-k4096-a4096-b4096-d128256-request_scales",
+        "name": "Prefill-Head",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "head",
+        "scale_mode": "request_scales",
+        "shape": "2×128256×4096",
+        "m": 2,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 7.098676324842648,
+        "tflops": 1.8130401912357306,
+        "p50_tflops": 1.867398582610173,
+        "max_tflops": 1.8695252592197447,
+        "p50_ms": 1.1252800226211548,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "stages": 3,
+          "tile": [
+            128,
+            128,
+            256
+          ],
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #61437"
+      },
+      {
+        "id": "nvfp4/prefill/o/80/n4096-k4096-a4096-b4096-d4096-single_alpha",
+        "name": "Prefill-O",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "o",
+        "scale_mode": "single_alpha",
+        "shape": "80×4096×4096",
+        "m": 80,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 261.2036667995217,
+        "tflops": 186.14602387745876,
+        "p50_tflops": 189.78751579423547,
+        "max_tflops": 196.91567462691367,
+        "p50_ms": 0.01414399966597557,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 4,
+          "lt_version": 130400,
+          "split_k": 1,
+          "stages": 37,
+          "swizzle": 0,
+          "tile": 20,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #61790"
+      },
+      {
+        "id": "nvfp4/prefill/down/2048/captured-single_alpha",
+        "name": "Prefill-DOWN",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "down",
+        "scale_mode": "single_alpha",
+        "shape": "2048×4096×14336",
+        "m": 2048,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 3626.498023715415,
+        "tflops": 603.9661272726199,
+        "p50_tflops": 646.0540654023122,
+        "max_tflops": 669.2363131605586,
+        "p50_ms": 0.3722879886627197,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "cluster": [
+            2,
+            1
+          ],
+          "group": 8,
+          "stages": 5,
+          "tile": {
+            "cta_k": 256,
+            "cta_m": 128,
+            "cta_n": 128
+          },
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1116"
+      },
+      {
+        "id": "nvfp4/prefill/down/1024/default",
+        "name": "Prefill-DOWN",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "down",
+        "scale_mode": "single_alpha",
+        "shape": "1024×4096×14336",
+        "m": 1024,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 2420.854881266491,
+        "tflops": 526.196215974512,
+        "p50_tflops": 512.980676089089,
+        "max_tflops": 605.9490917238529,
+        "p50_ms": 0.23443199694156647,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "cluster": [
+            2,
+            1
+          ],
+          "group": 4,
+          "stages": 5,
+          "tile": {
+            "cta_k": 256,
+            "cta_m": 128,
+            "cta_n": 128
+          },
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1266"
       }
     ],
     "FP8": [
@@ -211,7 +1243,8 @@
         "tflops": 0.357,
         "max_tflops": 0.365,
         "source": "2026-12-08 UTC · Thor T5000 冷 L2 单投影配对复测",
-        "note": "CUDA GEMV，每 CTA 4 warp，32 lane/输出，16 B 向量加载。256 MiB 驱逐 L2 后，CUDA Event 计单投影。输入已预打包，E4M3 逐 token × 逐输出通道 FP32 缩放，BF16 写回。延迟 P50 换算 0.360 TFLOP/s。n=21，Mean 0.357，Max 0.365 TFLOP/s。"
+        "note": "CUDA GEMV，每 CTA 4 warp，32 lane/输出，16 B 向量加载。256 MiB 驱逐 L2 后，CUDA Event 计单投影。输入已预打包，E4M3 逐 token × 逐输出通道 FP32 缩放，BF16 写回。延迟 P50 换算 0.360 TFLOP/s。n=21，Mean 0.357，Max 0.365 TFLOP/s。",
+        "evidence_kind": "historical_microbenchmark"
       },
       {
         "id": "fp8_decode_down_b64",
@@ -225,7 +1258,8 @@
         "tflops": 25.66,
         "max_tflops": 26.24,
         "source": "2026-12-08 UTC · Thor T5000 B64 Decode 冷 L2 单投影配对复测",
-        "note": "CUTLASS 128×128×128 1SM，swizzle 1。B64 已选模型的 Down 核。256 MiB 驱逐 L2 后，计时从预打包 E4M3 输入开始，含逐 token × 逐输出通道 FP32 缩放和 BF16 写回。延迟 P50 换算 26.14 TFLOP/s。n=21，Mean 25.66，Max 26.24 TFLOP/s。"
+        "note": "CUTLASS 128×128×128 1SM，swizzle 1。B64 已选模型的 Down 核。256 MiB 驱逐 L2 后，计时从预打包 E4M3 输入开始，含逐 token × 逐输出通道 FP32 缩放和 BF16 写回。延迟 P50 换算 26.14 TFLOP/s。n=21，Mean 25.66，Max 26.24 TFLOP/s。",
+        "evidence_kind": "historical_microbenchmark"
       },
       {
         "id": "fp8_prefill_qkv",
@@ -239,7 +1273,8 @@
         "tflops": 315.97,
         "max_tflops": 319.22,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "CUTLASS 256×256×128 2SM，swizzle 1，合并 QKV。B1×2048 模型内 GEMM Core，含逐 token × 逐输出通道 FP32 缩放与 BF16 写回。独立 producer/pack 另计。P50 318.86 TFLOP/s。n=3（每组 32 层），Mean 315.97，Max 319.22 TFLOP/s。"
+        "note": "CUTLASS 256×256×128 2SM，swizzle 1，合并 QKV。B1×2048 模型内 GEMM Core，含逐 token × 逐输出通道 FP32 缩放与 BF16 写回。独立 producer/pack 另计。P50 318.86 TFLOP/s。n=3（每组 32 层），Mean 315.97，Max 319.22 TFLOP/s。",
+        "evidence_kind": "model_projection"
       },
       {
         "id": "fp8_prefill_o",
@@ -253,7 +1288,8 @@
         "tflops": 220.94,
         "max_tflops": 221.2,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "CUTLASS 128×256×128 1SM，swizzle 4，本批 B1 的 O。B1×2048 模型内 GEMM Core，含逐 token × 逐输出通道 FP32 缩放与 BF16 写回。独立 producer/pack 另计。P50 220.85 TFLOP/s。n=3（每组 32 层），Mean 220.94，Max 221.20 TFLOP/s。"
+        "note": "CUTLASS 128×256×128 1SM，swizzle 4，本批 B1 的 O。B1×2048 模型内 GEMM Core，含逐 token × 逐输出通道 FP32 缩放与 BF16 写回。独立 producer/pack 另计。P50 220.85 TFLOP/s。n=3（每组 32 层），Mean 220.94，Max 221.20 TFLOP/s。",
+        "evidence_kind": "model_projection"
       },
       {
         "id": "fp8_prefill_fc1",
@@ -267,7 +1303,8 @@
         "tflops": 297.33,
         "max_tflops": 300.12,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "CUTLASS 256×256×128 2SM，swizzle 1，合并 Gate/Up。B1×2048 模型内 GEMM Core，含逐 token × 逐输出通道 FP32 缩放与 BF16 写回。独立 producer/pack 另计。SwiGLU 在独立 producer 中计时。P50 297.25 TFLOP/s。n=3（每组 32 层），Mean 297.33，Max 300.12 TFLOP/s。"
+        "note": "CUTLASS 256×256×128 2SM，swizzle 1，合并 Gate/Up。B1×2048 模型内 GEMM Core，含逐 token × 逐输出通道 FP32 缩放与 BF16 写回。独立 producer/pack 另计。SwiGLU 在独立 producer 中计时。P50 297.25 TFLOP/s。n=3（每组 32 层），Mean 297.33，Max 300.12 TFLOP/s。",
+        "evidence_kind": "model_projection"
       },
       {
         "id": "fp8_prefill_down",
@@ -281,7 +1318,8 @@
         "tflops": 291.44,
         "max_tflops": 298.97,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "CUTLASS 256×256×128 2SM，swizzle 4，Down。B1×2048 模型内 GEMM Core，含逐 token × 逐输出通道 FP32 缩放与 BF16 写回。独立 producer/pack 另计。P50 298.27 TFLOP/s。n=3（每组 32 层），Mean 291.44，Max 298.97 TFLOP/s。"
+        "note": "CUTLASS 256×256×128 2SM，swizzle 4，Down。B1×2048 模型内 GEMM Core，含逐 token × 逐输出通道 FP32 缩放与 BF16 写回。独立 producer/pack 另计。P50 298.27 TFLOP/s。n=3（每组 32 层），Mean 291.44，Max 298.97 TFLOP/s。",
+        "evidence_kind": "model_projection"
       },
       {
         "id": "fp8_square_4096",
@@ -295,7 +1333,8 @@
         "tflops": 418.38,
         "max_tflops": 427.32,
         "source": "2026-12-03 UTC · Thor T5000 方阵 GEMM 后端对比",
-        "note": "CUTLASS Profiler 128×256×128 1SM，void C。热态预打包，E4M3 标量缩放，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 421.70 TFLOP/s。n=31，Mean 418.38，Max 427.32 TFLOP/s。"
+        "note": "CUTLASS Profiler 128×256×128 1SM，void C。热态预打包，E4M3 标量缩放，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 421.70 TFLOP/s。n=31，Mean 418.38，Max 427.32 TFLOP/s。",
+        "evidence_kind": "calibration"
       },
       {
         "id": "fp8_square_8192",
@@ -309,7 +1348,8 @@
         "tflops": 342.71,
         "max_tflops": 374.84,
         "source": "2026-12-03 UTC · Thor T5000 方阵 GEMM 后端对比",
-        "note": "CUTLASS Profiler 256×256×128 2SM，void C。热态预打包，E4M3 标量缩放，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 344.81 TFLOP/s。n=31，Mean 342.71，Max 374.84 TFLOP/s。"
+        "note": "CUTLASS Profiler 256×256×128 2SM，void C。热态预打包，E4M3 标量缩放，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 344.81 TFLOP/s。n=31，Mean 342.71，Max 374.84 TFLOP/s。",
+        "evidence_kind": "calibration"
       },
       {
         "id": "fp8_prefill_core",
@@ -323,7 +1363,8 @@
         "tflops": 284.05,
         "max_tflops": 286.54,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "均匀 FP8 RTN 已验收 B1 后端，Prefill 合并 QKV 和 Gate/Up。M=1 Decode 走 CUDA GEMV。B1×2048，末位 head，按 225 个逻辑 Linear 的 FLOP 除以模型内 Core 计时。AI 沿用整模逻辑流量估算。P50 286.36 TFLOP/s。n=3，Mean 284.05，Max 286.54 TFLOP/s。"
+        "note": "均匀 FP8 RTN 已验收 B1 后端，Prefill 合并 QKV 和 Gate/Up。M=1 Decode 走 CUDA GEMV。B1×2048，末位 head，按 225 个逻辑 Linear 的 FLOP 除以模型内 Core 计时。AI 沿用整模逻辑流量估算。P50 286.36 TFLOP/s。n=3，Mean 284.05，Max 286.54 TFLOP/s。",
+        "evidence_kind": "model_core"
       },
       {
         "id": "fp8_decode_m1",
@@ -337,7 +1378,972 @@
         "tflops": 0.4906,
         "max_tflops": 0.4909,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "均匀 FP8 RTN 已验收 B1 后端，Prefill 合并 QKV 和 Gate/Up。M=1 Decode 走 CUDA GEMV。B1 BF16 KV，32 步 Decode，按每步 225 个逻辑 Linear 的 FLOP 除以每步 Core 计时。AI 沿用整模逻辑流量估算。P50 0.4906 TFLOP/s。n=3，Mean 0.4906，Max 0.4909 TFLOP/s。"
+        "note": "均匀 FP8 RTN 已验收 B1 后端，Prefill 合并 QKV 和 Gate/Up。M=1 Decode 走 CUDA GEMV。B1 BF16 KV，32 步 Decode，按每步 225 个逻辑 Linear 的 FLOP 除以每步 Core 计时。AI 沿用整模逻辑流量估算。P50 0.4906 TFLOP/s。n=3，Mean 0.4906，Max 0.4909 TFLOP/s。",
+        "evidence_kind": "model_core"
+      },
+      {
+        "id": "fp8/decode/q/1/default",
+        "name": "Decode-Q",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "q",
+        "scale_mode": "FP8",
+        "shape": "1×4096×4096",
+        "m": 1,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.996587387328206,
+        "tflops": 0.3435851059563467,
+        "p50_tflops": 0.34583655787955525,
+        "max_tflops": 0.3485957345992748,
+        "p50_ms": 0.09702400118112564,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "auto",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 4,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #48270"
+      },
+      {
+        "id": "fp8/decode/k/1/default",
+        "name": "Decode-K",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "k",
+        "scale_mode": "FP8",
+        "shape": "1×1024×4096",
+        "m": 1,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.995127181328409,
+        "tflops": 0.26231412848781754,
+        "p50_tflops": 0.2674941529064403,
+        "max_tflops": 0.27392267184537417,
+        "p50_ms": 0.03136000037193298,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "m",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 1,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #22508"
+      },
+      {
+        "id": "fp8/decode/v/1/default",
+        "name": "Decode-V",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "v",
+        "scale_mode": "FP8",
+        "shape": "1×1024×4096",
+        "m": 1,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.995127181328409,
+        "tflops": 0.26327350064463256,
+        "p50_tflops": 0.2679056833658827,
+        "max_tflops": 0.273351400208036,
+        "p50_ms": 0.0313120000064373,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "n",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 4,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #22723"
+      },
+      {
+        "id": "fp8/decode/o/1/default",
+        "name": "Decode-O",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "o",
+        "scale_mode": "FP8",
+        "shape": "1×4096×4096",
+        "m": 1,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.996587387328206,
+        "tflops": 0.3502051621948095,
+        "p50_tflops": 0.3521665822757777,
+        "max_tflops": 0.35365126566192423,
+        "p50_ms": 0.0952800028026104,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "n",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 1,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #48928"
+      },
+      {
+        "id": "fp8/decode/gate/1/default",
+        "name": "Decode-GATE",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "gate",
+        "scale_mode": "FP8",
+        "shape": "1×14336×4096",
+        "m": 1,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.9969353705159356,
+        "tflops": 0.4104898321929715,
+        "p50_tflops": 0.4176167567219844,
+        "max_tflops": 0.4191430059861818,
+        "p50_ms": 0.28121599555015564,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "auto",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 4,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #49191"
+      },
+      {
+        "id": "fp8/decode/up/1/default",
+        "name": "Decode-UP",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "up",
+        "scale_mode": "FP8",
+        "shape": "1×14336×4096",
+        "m": 1,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.9969353705159356,
+        "tflops": 0.43526301027646674,
+        "p50_tflops": 0.4473609803226154,
+        "max_tflops": 0.49295042911505516,
+        "p50_ms": 0.2643520087003708,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 1,
+          "stages": 2,
+          "tile": [
+            32,
+            128,
+            128
+          ],
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #49444"
+      },
+      {
+        "id": "fp8/decode/down/1/default",
+        "name": "Decode-DOWN",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "down",
+        "scale_mode": "FP8",
+        "shape": "1×4096×14336",
+        "m": 1,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 1.998675406794364,
+        "tflops": 0.392956543751505,
+        "p50_tflops": 0.40285576358322056,
+        "max_tflops": 0.40427584322235405,
+        "p50_ms": 0.29151999950408936,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "m",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 1,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #23649"
+      },
+      {
+        "id": "fp8/decode/head/1/default",
+        "name": "Decode-Head",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "head",
+        "scale_mode": "FP8",
+        "shape": "1×128256×4096",
+        "m": 1,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.9970590344670975,
+        "tflops": 0.47471347558276045,
+        "p50_tflops": 0.513204407628322,
+        "max_tflops": 0.5145838534384594,
+        "p50_ms": 2.0472800731658936,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "auto",
+          "scheduler": "static_persistent",
+          "stages": 6,
+          "swizzle": 1,
+          "tile": [
+            128,
+            128,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #49918"
+      },
+      {
+        "id": "fp8/prefill/qkv/2048/default",
+        "name": "Prefill-QKV",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "qkv",
+        "scale_mode": "FP8",
+        "shape": "2048×6144×4096",
+        "m": 2048,
+        "n": 6144,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1754.4495259341886,
+        "tflops": 374.7008097984577,
+        "p50_tflops": 377.1485122904964,
+        "max_tflops": 378.9231336020713,
+        "p50_ms": 0.2733120024204254,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "auto",
+          "scheduler": "static_persistent",
+          "stages": 6,
+          "swizzle": 1,
+          "tile": [
+            256,
+            256,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "full",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1246"
+      },
+      {
+        "id": "fp8/prefill/o/2048/default",
+        "name": "Prefill-O",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "o",
+        "scale_mode": "FP8",
+        "shape": "2048×4096×4096",
+        "m": 2048,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1637.4405621706032,
+        "tflops": 361.1606723008274,
+        "p50_tflops": 364.0419824893821,
+        "max_tflops": 367.5310012568302,
+        "p50_ms": 0.18876799941062927,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "n",
+          "scheduler": "static_persistent",
+          "stages": 6,
+          "swizzle": 1,
+          "tile": [
+            256,
+            256,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "dynamic_maxn",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            3200000000,
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1772"
+      },
+      {
+        "id": "fp8/prefill/gate_up/2048/default",
+        "name": "Prefill-Gate/Up",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "gate_up",
+        "scale_mode": "FP8",
+        "shape": "2048×28672×4096",
+        "m": 2048,
+        "n": 28672,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1976.3810036686748,
+        "tflops": 275.94302138533453,
+        "p50_tflops": 291.22935200820945,
+        "max_tflops": 320.13770040702934,
+        "p50_ms": 1.65174400806427,
+        "backend": "tvm",
+        "implementation": "tvm_tirx_thor_adapted_fp8",
+        "parameters": {
+          "cluster": [
+            2,
+            1
+          ],
+          "raster": "m",
+          "stages": 4,
+          "tile": [
+            256,
+            256,
+            128
+          ]
+        },
+        "frequency_profile": "full",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #216"
+      },
+      {
+        "id": "fp8/prefill/down/2048/default",
+        "name": "Prefill-DOWN",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "down",
+        "scale_mode": "FP8",
+        "shape": "2048×4096×14336",
+        "m": 2048,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 2293.2225259704755,
+        "tflops": 243.8904491507055,
+        "p50_tflops": 240.63367182512118,
+        "max_tflops": 285.7216178944763,
+        "p50_ms": 0.9995200037956238,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "auto",
+          "scheduler": "static_persistent",
+          "stages": 6,
+          "swizzle": 4,
+          "tile": [
+            256,
+            256,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "emc4266_observed",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #936"
+      },
+      {
+        "id": "fp8/prefill/head/1/default",
+        "name": "Prefill-Head",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "head",
+        "scale_mode": "FP8",
+        "shape": "1×128256×4096",
+        "m": 1,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.9970590344670975,
+        "tflops": 0.5055257488395873,
+        "p50_tflops": 0.5284523337120909,
+        "max_tflops": 0.5298038668799753,
+        "p50_ms": 1.988207995891571,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "n",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 4,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #51113"
+      },
+      {
+        "id": "fp8/decode/qkv/64/default",
+        "name": "Decode-QKV",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "qkv",
+        "scale_mode": "FP8",
+        "shape": "64×6144×4096",
+        "m": 64,
+        "n": 6144,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 122.76371015737045,
+        "tflops": 27.62589524816552,
+        "p50_tflops": 27.923244566896418,
+        "max_tflops": 28.165443973159697,
+        "p50_ms": 0.11535999923944473,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "n",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 1,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #51366"
+      },
+      {
+        "id": "fp8/decode/o/64/default",
+        "name": "Decode-O",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "o",
+        "scale_mode": "FP8",
+        "shape": "64×4096×4096",
+        "m": 64,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 122.15292764259607,
+        "tflops": 21.08942768217933,
+        "p50_tflops": 21.267268168957564,
+        "max_tflops": 21.474836160000006,
+        "p50_ms": 0.10097600147128105,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "auto",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 4,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #25574"
+      },
+      {
+        "id": "fp8/decode/gate_up/64/default",
+        "name": "Decode-Gate/Up",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "gate_up",
+        "scale_mode": "FP8",
+        "shape": "64×28672×4096",
+        "m": 64,
+        "n": 28672,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 123.73594964609397,
+        "tflops": 27.934308711743924,
+        "p50_tflops": 29.106361838952196,
+        "max_tflops": 29.20679148991547,
+        "p50_ms": 0.5164640247821808,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "n",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 1,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #51840"
+      },
+      {
+        "id": "fp8/decode/down/64/default",
+        "name": "Decode-DOWN",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "down",
+        "scale_mode": "FP8",
+        "shape": "64×4096×14336",
+        "m": 64,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 124.89791681732909,
+        "tflops": 25.10757265336852,
+        "p50_tflops": 25.37063137702528,
+        "max_tflops": 25.475164307997836,
+        "p50_ms": 0.2962559908628464,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "m",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 4,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #52066"
+      },
+      {
+        "id": "fp8/decode/head/64/default",
+        "name": "Decode-Head",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "head",
+        "scale_mode": "FP8",
+        "shape": "64×128256×4096",
+        "m": 64,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 123.94380850233549,
+        "tflops": 31.859996520586236,
+        "p50_tflops": 32.41368778029479,
+        "max_tflops": 32.48935271988905,
+        "p50_ms": 2.0745280981063843,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "n",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 4,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #52329"
+      },
+      {
+        "id": "fp8/prefill/head/2/default",
+        "name": "Prefill-Head",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "head",
+        "scale_mode": "FP8",
+        "shape": "2×128256×4096",
+        "m": 2,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 3.9921405370294614,
+        "tflops": 1.0358165876695569,
+        "p50_tflops": 1.0561397756036537,
+        "max_tflops": 1.0601380656326864,
+        "p50_ms": 1.9896479845046997,
+        "backend": "cutlass_evt",
+        "implementation": "cutlass_evt",
+        "parameters": {
+          "raster": "m",
+          "scheduler": "static_persistent",
+          "stages": 13,
+          "swizzle": 1,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #26544"
+      },
+      {
+        "id": "fp8/prefill/o/2048/constructed_tensor",
+        "name": "Prefill-O",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "o",
+        "scale_mode": "fp8_tensor",
+        "shape": "2048×4096×4096",
+        "m": 2048,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1638.3996875000596,
+        "tflops": 339.7413037042744,
+        "p50_tflops": 341.3580653500482,
+        "max_tflops": 346.25662384220163,
+        "p50_ms": 0.20131200551986694,
+        "backend": "tvm",
+        "implementation": "tvm_tirx_thor_adapted_fp8",
+        "parameters": {
+          "cluster": [
+            2,
+            1
+          ],
+          "raster": "m",
+          "stages": 6,
+          "tile": [
+            256,
+            256,
+            128
+          ]
+        },
+        "frequency_profile": "emc3200",
+        "frequency": {
+          "gpu_hz": [
+            1413000000,
+            1494000000,
+            1503000000,
+            1512000000,
+            1521000000,
+            1530000000,
+            1539000000,
+            1548000000,
+            1575000000
+          ],
+          "memory_hz": [
+            3200000000
+          ]
+        },
+        "stability": "stable_winner",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1568"
+      },
+      {
+        "id": "fp8/decode/down/64/constructed_tensor",
+        "name": "Decode-DOWN",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "down",
+        "scale_mode": "fp8_tensor",
+        "shape": "64×4096×14336",
+        "m": 64,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 124.9324452608468,
+        "tflops": 24.959123170947937,
+        "p50_tflops": 25.25195145552975,
+        "max_tflops": 25.428280762834348,
+        "p50_ms": 0.29764799773693085,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 1,
+          "stages": 2,
+          "tile": [
+            32,
+            128,
+            128
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #29878"
+      },
+      {
+        "id": "fp8/prefill/o/80/n4096-k4096-a4096-b4096-d4096-fp8_tensor",
+        "name": "Prefill-O",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "o",
+        "scale_mode": "fp8_tensor",
+        "shape": "80×4096×4096",
+        "m": 80,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 151.14384335728343,
+        "tflops": 144.00476774528823,
+        "p50_tflops": 149.39652166890272,
+        "max_tflops": 150.8742488105964,
+        "p50_ms": 0.017967999912798405,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 4,
+          "lt_version": 130400,
+          "split_k": 1,
+          "stages": 36,
+          "swizzle": 0,
+          "tile": 400,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261211T134921Z_thor_l1_study · results.jsonl #30357"
       }
     ],
     "BF16": [
@@ -353,7 +2359,8 @@
         "tflops": 0.184,
         "max_tflops": 0.187,
         "source": "2026-12-08 UTC · Thor T5000 冷 L2 单投影配对复测",
-        "note": "自编译 CUTLASS 128×128×128，swizzle 4，void C。256 MiB 驱逐 L2 后，CUDA Event 计单投影。BF16 输入与输出。延迟 P50 换算 0.185 TFLOP/s。n=21，Mean 0.184，Max 0.187 TFLOP/s。"
+        "note": "自编译 CUTLASS 128×128×128，swizzle 4，void C。256 MiB 驱逐 L2 后，CUDA Event 计单投影。BF16 输入与输出。延迟 P50 换算 0.185 TFLOP/s。n=21，Mean 0.184，Max 0.187 TFLOP/s。",
+        "evidence_kind": "historical_microbenchmark"
       },
       {
         "id": "bf16_decode_down_b64",
@@ -367,7 +2374,8 @@
         "tflops": 13.77,
         "max_tflops": 14.99,
         "source": "2026-12-08 UTC · Thor T5000 B64 Decode 冷 L2 单投影配对复测",
-        "note": "PyTorch BF16 Linear，cuBLAS Split-K 主核及归约。256 MiB 驱逐 L2 后的单投影 CUDA Event 包含 Split-K 归约。延迟 P50 换算 13.81 TFLOP/s。n=21，Mean 13.77，Max 14.99 TFLOP/s。"
+        "note": "PyTorch BF16 Linear，cuBLAS Split-K 主核及归约。256 MiB 驱逐 L2 后的单投影 CUDA Event 包含 Split-K 归约。延迟 P50 换算 13.81 TFLOP/s。n=21，Mean 13.77，Max 14.99 TFLOP/s。",
+        "evidence_kind": "historical_microbenchmark"
       },
       {
         "id": "bf16_prefill_qkv",
@@ -381,7 +2389,8 @@
         "tflops": 144.95,
         "max_tflops": 172.19,
         "source": "2026-12-09 UTC · Thor T5000 BF16 B1 真实模型输入短测 · 已选 Q、K、V 时延组合估算",
-        "note": "拆成 Q、K、V 三发。Q 用 PyTorch Linear，K/V 用 CUTLASS 256×256×64 2SM，swizzle 4，沿 M。AI 分三发各计一次 A。拆分估算 P50 145.25 TFLOP/s。n=21/21/21（Q/K/V 各自短测），Mean 144.95，Max 172.19 TFLOP/s。Mean 和 Max 由 9,261 个独立时延组合换算，Max 为组合上界。"
+        "note": "拆成 Q、K、V 三发。Q 用 PyTorch Linear，K/V 用 CUTLASS 256×256×64 2SM，swizzle 4，沿 M。AI 分三发各计一次 A。拆分估算 P50 145.25 TFLOP/s。n=21/21/21（Q/K/V 各自短测），Mean 144.95，Max 172.19 TFLOP/s。Mean 和 Max 由 9,261 个独立时延组合换算，Max 为组合上界。",
+        "evidence_kind": "estimate"
       },
       {
         "id": "bf16_prefill_o",
@@ -395,7 +2404,8 @@
         "tflops": 150.88,
         "max_tflops": 176.94,
         "source": "2026-12-09 UTC · Thor T5000 BF16 B1 真实模型输入短测",
-        "note": "PyTorch BF16 Linear，保留原输入视图。B1×2048 的真实层输入，热 L2 独立单投影短测，BF16 写回。延迟 P50 换算 147.81 TFLOP/s。n=21，Mean 150.88，Max 176.94 TFLOP/s。"
+        "note": "PyTorch BF16 Linear，保留原输入视图。B1×2048 的真实层输入，热 L2 独立单投影短测，BF16 写回。延迟 P50 换算 147.81 TFLOP/s。n=21，Mean 150.88，Max 176.94 TFLOP/s。",
+        "evidence_kind": "historical_microbenchmark"
       },
       {
         "id": "bf16_prefill_fc1",
@@ -409,7 +2419,8 @@
         "tflops": 120.15,
         "max_tflops": 145.02,
         "source": "2026-12-08 UTC · Thor T5000 选核回放中的连续拆分 Gate/Up",
-        "note": "B1×2048 形状的热态独立短测。PyTorch BF16 Linear 连续执行 Gate 和 Up，单个 CUDA Event 区间覆盖两发。每发各读一次 BF16 A 并写回 BF16。延迟 P50 换算 123.20 TFLOP/s。n=21，Mean 120.15，Max 145.02 TFLOP/s。"
+        "note": "B1×2048 形状的热态独立短测。PyTorch BF16 Linear 连续执行 Gate 和 Up，单个 CUDA Event 区间覆盖两发。每发各读一次 BF16 A 并写回 BF16。延迟 P50 换算 123.20 TFLOP/s。n=21，Mean 120.15，Max 145.02 TFLOP/s。",
+        "evidence_kind": "multi_launch"
       },
       {
         "id": "bf16_prefill_down",
@@ -423,7 +2434,8 @@
         "tflops": 93.72,
         "max_tflops": 98.56,
         "source": "2026-12-09 UTC · Thor T5000 BF16 B1 真实模型输入短测",
-        "note": "cuBLASLt 66，tile 513，stages 35，split-K 1。B1×2048 的真实层输入，热 L2 独立单投影短测，BF16 写回。延迟 P50 换算 94.30 TFLOP/s。n=21，Mean 93.72，Max 98.56 TFLOP/s。"
+        "note": "cuBLASLt 66，tile 513，stages 35，split-K 1。B1×2048 的真实层输入，热 L2 独立单投影短测，BF16 写回。延迟 P50 换算 94.30 TFLOP/s。n=21，Mean 93.72，Max 98.56 TFLOP/s。",
+        "evidence_kind": "historical_microbenchmark"
       },
       {
         "id": "bf16_square_4096",
@@ -437,7 +2449,8 @@
         "tflops": 191.61,
         "max_tflops": 193.88,
         "source": "2026-12-03 UTC · Thor T5000 方阵 GEMM 后端对比",
-        "note": "CUTLASS Profiler 256×256×64 2SM，void C。热态预打包，BF16 输入，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 192.49 TFLOP/s。n=31，Mean 191.61，Max 193.88 TFLOP/s。"
+        "note": "CUTLASS Profiler 256×256×64 2SM，void C。热态预打包，BF16 输入，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 192.49 TFLOP/s。n=31，Mean 191.61，Max 193.88 TFLOP/s。",
+        "evidence_kind": "calibration"
       },
       {
         "id": "bf16_square_8192",
@@ -451,7 +2464,8 @@
         "tflops": 162.09,
         "max_tflops": 165.26,
         "source": "2026-12-03 UTC · Thor T5000 方阵 GEMM 后端对比",
-        "note": "CUTLASS Profiler 256×256×64 2SM，void C。热态预打包，BF16 输入，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 162.39 TFLOP/s。n=31，Mean 162.09，Max 165.26 TFLOP/s。"
+        "note": "CUTLASS Profiler 256×256×64 2SM，void C。热态预打包，BF16 输入，FP32 累加，BF16 行主序写回，β=0。短窗独立 GEMM。延迟 P50 换算 162.39 TFLOP/s。n=31，Mean 162.09，Max 165.26 TFLOP/s。",
+        "evidence_kind": "calibration"
       },
       {
         "id": "bf16_prefill_core",
@@ -465,7 +2479,8 @@
         "tflops": 131.56,
         "max_tflops": 132.33,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "BF16 优化前向，K/V 用 CUTLASS、Prefill Down 用 cuBLASLt，其他路径沿用 PyTorch。B1×2048，末位 head，按 225 个逻辑 Linear 的 FLOP 除以模型内 Core 计时。AI 沿用整模逻辑流量估算。P50 131.56 TFLOP/s。n=3，Mean 131.56，Max 132.33 TFLOP/s。"
+        "note": "BF16 优化前向，K/V 用 CUTLASS、Prefill Down 用 cuBLASLt，其他路径沿用 PyTorch。B1×2048，末位 head，按 225 个逻辑 Linear 的 FLOP 除以模型内 Core 计时。AI 沿用整模逻辑流量估算。P50 131.56 TFLOP/s。n=3，Mean 131.56，Max 132.33 TFLOP/s。",
+        "evidence_kind": "model_core"
       },
       {
         "id": "bf16_decode_m1",
@@ -479,7 +2494,1098 @@
         "tflops": 0.2457,
         "max_tflops": 0.2459,
         "source": "2026-12-09 UTC · Thor T5000 Llama 3 8B 同批 B1 Linear Core",
-        "note": "BF16 优化前向，K/V 用 CUTLASS、Prefill Down 用 cuBLASLt，其他路径沿用 PyTorch。B1 BF16 KV，32 步 Decode，按每步 225 个逻辑 Linear 的 FLOP 除以每步 Core 计时。AI 沿用整模逻辑流量估算。P50 0.2458 TFLOP/s。n=3，Mean 0.2457，Max 0.2459 TFLOP/s。"
+        "note": "BF16 优化前向，K/V 用 CUTLASS、Prefill Down 用 cuBLASLt，其他路径沿用 PyTorch。B1 BF16 KV，32 步 Decode，按每步 225 个逻辑 Linear 的 FLOP 除以每步 Core 计时。AI 沿用整模逻辑流量估算。P50 0.2458 TFLOP/s。n=3，Mean 0.2457，Max 0.2459 TFLOP/s。",
+        "evidence_kind": "model_core"
+      },
+      {
+        "id": "bf16/decode/q/1/default",
+        "name": "Decode-Q",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "q",
+        "scale_mode": "BF16",
+        "shape": "1×4096×4096",
+        "m": 1,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 0.9995119570522206,
+        "tflops": 0.17077631975965013,
+        "p50_tflops": 0.17198228376767924,
+        "max_tflops": 0.17447187647511367,
+        "p50_ms": 0.19510400295257568,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 4,
+          "stages": 2,
+          "tile": [
+            32,
+            64,
+            64
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #444"
+      },
+      {
+        "id": "bf16/decode/k/1/default",
+        "name": "Decode-K",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "k",
+        "scale_mode": "BF16",
+        "shape": "1×1024×4096",
+        "m": 1,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 0.9987807851743478,
+        "tflops": 0.17283816095884844,
+        "p50_tflops": 0.17569973754158985,
+        "max_tflops": 0.17930506689224973,
+        "p50_ms": 0.04774399846792221,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 4,
+          "lt_version": 130100,
+          "split_k": 1,
+          "stages": 35,
+          "swizzle": 0,
+          "tile": 10,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #366"
+      },
+      {
+        "id": "bf16/decode/v/1/default",
+        "name": "Decode-V",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "v",
+        "scale_mode": "BF16",
+        "shape": "1×1024×4096",
+        "m": 1,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 0.9987807851743478,
+        "tflops": 0.1755476122965808,
+        "p50_tflops": 0.17558205429969811,
+        "max_tflops": 0.1806643707483233,
+        "p50_ms": 0.047775998711586,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 4,
+          "lt_version": 130100,
+          "split_k": 4,
+          "stages": 35,
+          "swizzle": 0,
+          "tile": 486,
+          "workspace_bytes": 16400
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #561"
+      },
+      {
+        "id": "bf16/decode/o/1/default",
+        "name": "Decode-O",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "o",
+        "scale_mode": "BF16",
+        "shape": "1×4096×4096",
+        "m": 1,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 0.9995119570522206,
+        "tflops": 0.17086916145054262,
+        "p50_tflops": 0.1755232717769147,
+        "max_tflops": 0.17646852685250025,
+        "p50_ms": 0.19116799533367157,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 1,
+          "stages": 2,
+          "tile": [
+            32,
+            128,
+            128
+          ],
+          "warps": 8
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #958"
+      },
+      {
+        "id": "bf16/decode/gate/1/default",
+        "name": "Decode-GATE",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "gate",
+        "scale_mode": "BF16",
+        "shape": "1×14336×4096",
+        "m": 1,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 0.999686203409923,
+        "tflops": 0.2210228171444575,
+        "p50_tflops": 0.2288325144308645,
+        "max_tflops": 0.2317075675180487,
+        "p50_ms": 0.5132160186767578,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 4,
+          "stages": 2,
+          "tile": [
+            32,
+            128,
+            128
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #802"
+      },
+      {
+        "id": "bf16/decode/up/1/default",
+        "name": "Decode-UP",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "up",
+        "scale_mode": "BF16",
+        "shape": "1×14336×4096",
+        "m": 1,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 0.999686203409923,
+        "tflops": 0.22661025098994275,
+        "p50_tflops": 0.22907533545279413,
+        "max_tflops": 0.22999411300171066,
+        "p50_ms": 0.5126720070838928,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 3,
+          "lt_version": 130400,
+          "split_k": 1,
+          "stages": 35,
+          "swizzle": 0,
+          "tile": 539,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #997"
+      },
+      {
+        "id": "bf16/decode/down/1/default",
+        "name": "Decode-DOWN",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "down",
+        "scale_mode": "BF16",
+        "shape": "1×4096×14336",
+        "m": 1,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 0.999686203409923,
+        "tflops": 0.21517608740002486,
+        "p50_tflops": 0.22479577327831027,
+        "max_tflops": 0.22620906457130485,
+        "p50_ms": 0.5224320292472839,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 4,
+          "stages": 2,
+          "tile": [
+            32,
+            64,
+            128
+          ],
+          "warps": 8
+        },
+        "frequency_profile": "full",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #384"
+      },
+      {
+        "id": "bf16/decode/head/1/default",
+        "name": "Decode-Head",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "head",
+        "scale_mode": "BF16",
+        "shape": "1×128256×4096",
+        "m": 1,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 0.9997481259253449,
+        "tflops": 0.24879455890169183,
+        "p50_tflops": 0.24840017158803712,
+        "max_tflops": 0.25944494602541157,
+        "p50_ms": 4.22976016998291,
+        "backend": "tvm",
+        "implementation": "tvm_tirx_upstream",
+        "parameters": {
+          "group": 4,
+          "stages": 3,
+          "tile": {
+            "cta_k": 128,
+            "cta_n": 128
+          }
+        },
+        "frequency_profile": "full",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #105"
+      },
+      {
+        "id": "bf16/prefill/q/2048/default",
+        "name": "Prefill-Q",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "q",
+        "scale_mode": "BF16",
+        "shape": "2048×4096×4096",
+        "m": 2048,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1024.0,
+        "tflops": 196.37866825794973,
+        "p50_tflops": 209.83814873511525,
+        "max_tflops": 211.82516979675378,
+        "p50_ms": 0.3274880051612854,
+        "backend": "tvm",
+        "implementation": "tvm_tirx_upstream",
+        "parameters": {
+          "group": 4,
+          "stages": 4,
+          "tile": {
+            "cta_k": 64,
+            "cta_n": 256
+          }
+        },
+        "frequency_profile": "full",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1223"
+      },
+      {
+        "id": "bf16/prefill/k/2048/default",
+        "name": "Prefill-K",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "k",
+        "scale_mode": "BF16",
+        "shape": "2048×1024×4096",
+        "m": 2048,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 585.1428571428571,
+        "tflops": 167.6941382044901,
+        "p50_tflops": 179.1958987934068,
+        "max_tflops": 182.299116707262,
+        "p50_ms": 0.09587199985980988,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 8,
+          "lt_version": 130400,
+          "split_k": 1,
+          "stages": 35,
+          "swizzle": 0,
+          "tile": 513,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1415"
+      },
+      {
+        "id": "bf16/prefill/v/2048/default",
+        "name": "Prefill-V",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "v",
+        "scale_mode": "BF16",
+        "shape": "2048×1024×4096",
+        "m": 2048,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 585.1428571428571,
+        "tflops": 162.03894424561005,
+        "p50_tflops": 178.8377430422801,
+        "max_tflops": 181.55932514022152,
+        "p50_ms": 0.0960640013217926,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "group": 1,
+          "stages": 4,
+          "tile": {
+            "cta_k": 64,
+            "cta_n": 256
+          }
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1498"
+      },
+      {
+        "id": "bf16/prefill/o/2048/default",
+        "name": "Prefill-O",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "o",
+        "scale_mode": "BF16",
+        "shape": "2048×4096×4096",
+        "m": 2048,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1024.0,
+        "tflops": 187.79790834492513,
+        "p50_tflops": 202.1541676194563,
+        "max_tflops": 206.36976060226965,
+        "p50_ms": 0.3399359881877899,
+        "backend": "tvm",
+        "implementation": "tvm_tirx_upstream",
+        "parameters": {
+          "group": 4,
+          "stages": 4,
+          "tile": {
+            "cta_k": 64,
+            "cta_n": 256
+          }
+        },
+        "frequency_profile": "full",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1388"
+      },
+      {
+        "id": "bf16/prefill/gate/2048/default",
+        "name": "Prefill-GATE",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "gate",
+        "scale_mode": "BF16",
+        "shape": "2048×14336×4096",
+        "m": 2048,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1246.608695652174,
+        "tflops": 144.510548421518,
+        "p50_tflops": 157.98618311279398,
+        "max_tflops": 162.70224619479296,
+        "p50_ms": 1.5224000215530396,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "group": 4,
+          "stages": 4,
+          "tile": {
+            "cta_k": 64,
+            "cta_n": 256
+          }
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1305"
+      },
+      {
+        "id": "bf16/prefill/up/2048/default",
+        "name": "Prefill-UP",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "up",
+        "scale_mode": "BF16",
+        "shape": "2048×14336×4096",
+        "m": 2048,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1246.608695652174,
+        "tflops": 138.99373975476962,
+        "p50_tflops": 160.23948036399472,
+        "max_tflops": 229.48805614755733,
+        "p50_ms": 1.500991940498352,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "group": 4,
+          "stages": 4,
+          "tile": {
+            "cta_k": 64,
+            "cta_n": 256
+          }
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1233"
+      },
+      {
+        "id": "bf16/prefill/down/2048/default",
+        "name": "Prefill-DOWN",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "down",
+        "scale_mode": "BF16",
+        "shape": "2048×4096×14336",
+        "m": 2048,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 1246.608695652174,
+        "tflops": 105.1611922569685,
+        "p50_tflops": 107.05912055972118,
+        "max_tflops": 107.76985175766326,
+        "p50_ms": 2.2465920448303223,
+        "backend": "tvm",
+        "implementation": "tvm_tirx_upstream",
+        "parameters": {
+          "group": 4,
+          "stages": 3,
+          "tile": {
+            "cta_k": 64,
+            "cta_n": 256
+          }
+        },
+        "frequency_profile": "full",
+        "frequency": {
+          "gpu_hz": [
+            1575000000
+          ],
+          "memory_hz": [
+            4266000000
+          ]
+        },
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #428"
+      },
+      {
+        "id": "bf16/prefill/head/1/default",
+        "name": "Prefill-Head",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "head",
+        "scale_mode": "BF16",
+        "shape": "1×128256×4096",
+        "m": 1,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 0.9997481259253449,
+        "tflops": 0.2502962757554191,
+        "p50_tflops": 0.25361914287631115,
+        "max_tflops": 0.26392457609014314,
+        "p50_ms": 4.1427202224731445,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "group": 1,
+          "stages": 4,
+          "tile": {
+            "cta_k": 64,
+            "cta_n": 128
+          }
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1344"
+      },
+      {
+        "id": "bf16/decode/q/64/default",
+        "name": "Decode-Q",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "q",
+        "scale_mode": "BF16",
+        "shape": "64×4096×4096",
+        "m": 64,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 62.06060606060606,
+        "tflops": 10.815139583180752,
+        "p50_tflops": 10.874876346282948,
+        "max_tflops": 10.942257473708578,
+        "p50_ms": 0.1974720060825348,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 4,
+          "lt_version": 130100,
+          "split_k": 1,
+          "stages": 35,
+          "swizzle": 0,
+          "tile": 21,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #483"
+      },
+      {
+        "id": "bf16/decode/k/64/default",
+        "name": "Decode-K",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "k",
+        "scale_mode": "BF16",
+        "shape": "64×1024×4096",
+        "m": 64,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 59.36231884057971,
+        "tflops": 10.38769505520597,
+        "p50_tflops": 10.768431398113345,
+        "max_tflops": 11.008672183601318,
+        "p50_ms": 0.049855999648571014,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 1,
+          "stages": 3,
+          "tile": [
+            64,
+            64,
+            128
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #919"
+      },
+      {
+        "id": "bf16/decode/v/64/default",
+        "name": "Decode-V",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "v",
+        "scale_mode": "BF16",
+        "shape": "64×1024×4096",
+        "m": 64,
+        "n": 1024,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 59.36231884057971,
+        "tflops": 10.415311754535704,
+        "p50_tflops": 10.68612508595684,
+        "max_tflops": 10.922666280322618,
+        "p50_ms": 0.05023999884724617,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 4,
+          "stages": 3,
+          "tile": [
+            32,
+            64,
+            128
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1036"
+      },
+      {
+        "id": "bf16/decode/o/64/default",
+        "name": "Decode-O",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "o",
+        "scale_mode": "BF16",
+        "shape": "64×4096×4096",
+        "m": 64,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 62.06060606060606,
+        "tflops": 10.82049370648917,
+        "p50_tflops": 10.883695244836632,
+        "max_tflops": 11.055825811984837,
+        "p50_ms": 0.19731199741363525,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "group": 1,
+          "stages": 4,
+          "tile": {
+            "cta_k": 128,
+            "cta_n": 64
+          }
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #405"
+      },
+      {
+        "id": "bf16/decode/gate/64/default",
+        "name": "Decode-GATE",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "gate",
+        "scale_mode": "BF16",
+        "shape": "64×14336×4096",
+        "m": 64,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 62.73960612691466,
+        "tflops": 14.310190686059004,
+        "p50_tflops": 14.475596898404548,
+        "max_tflops": 14.621578249347007,
+        "p50_ms": 0.5192319750785828,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "group": 4,
+          "stages": 3,
+          "tile": {
+            "cta_k": 128,
+            "cta_n": 64
+          }
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #327"
+      },
+      {
+        "id": "bf16/decode/up/64/default",
+        "name": "Decode-UP",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "up",
+        "scale_mode": "BF16",
+        "shape": "64×14336×4096",
+        "m": 64,
+        "n": 14336,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 62.73960612691466,
+        "tflops": 14.020435002720895,
+        "p50_tflops": 14.373723307487454,
+        "max_tflops": 14.455107150690841,
+        "p50_ms": 0.5229120254516602,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 3,
+          "lt_version": 130100,
+          "split_k": 1,
+          "stages": 35,
+          "swizzle": 0,
+          "tile": 134,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #522"
+      },
+      {
+        "id": "bf16/decode/down/64/default",
+        "name": "Decode-DOWN",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "down",
+        "scale_mode": "BF16",
+        "shape": "64×4096×14336",
+        "m": 64,
+        "n": 4096,
+        "k": 14336,
+        "activation_stride": [
+          14336,
+          1
+        ],
+        "ai": 62.73960612691466,
+        "tflops": 13.645933536678982,
+        "p50_tflops": 14.313285502330054,
+        "max_tflops": 14.374603183797802,
+        "p50_ms": 0.5251200199127197,
+        "backend": "triton",
+        "implementation": "triton",
+        "parameters": {
+          "group": 4,
+          "stages": 2,
+          "tile": [
+            32,
+            128,
+            128
+          ],
+          "warps": 4
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "reference_drift",
+        "reference_warning": "reference_drift",
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #288"
+      },
+      {
+        "id": "bf16/decode/head/64/default",
+        "name": "Decode-Head",
+        "evidence_kind": "l1",
+        "phase": "decode",
+        "projection": "head",
+        "scale_mode": "BF16",
+        "shape": "64×128256×4096",
+        "m": 64,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 62.98443878333998,
+        "tflops": 16.292003178073312,
+        "p50_tflops": 16.323798777088065,
+        "max_tflops": 16.466423735742975,
+        "p50_ms": 4.119328022003174,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "group": 4,
+          "stages": 3,
+          "tile": {
+            "cta_k": 128,
+            "cta_n": 64
+          }
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "cold",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #880"
+      },
+      {
+        "id": "bf16/prefill/head/2/default",
+        "name": "Prefill-Head",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "head",
+        "scale_mode": "BF16",
+        "shape": "2×128256×4096",
+        "m": 2,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 1.9989927573996775,
+        "tflops": 0.5112693998194406,
+        "p50_tflops": 0.5236483258193045,
+        "max_tflops": 0.5282312788845169,
+        "p50_ms": 4.0128960609436035,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 21,
+          "lt_version": 130100,
+          "split_k": 1,
+          "stages": 19,
+          "swizzle": 0,
+          "tile": 5,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #600"
+      },
+      {
+        "id": "bf16/prefill/o/80/n4096-k4096-a4096-b4096-d4096-BF16",
+        "name": "Prefill-O",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "o",
+        "scale_mode": "BF16",
+        "shape": "80×4096×4096",
+        "m": 80,
+        "n": 4096,
+        "k": 4096,
+        "activation_stride": [
+          4096,
+          1
+        ],
+        "ai": 76.99248120300751,
+        "tflops": 43.251801825842726,
+        "p50_tflops": 41.73436944011291,
+        "max_tflops": 60.133389455749565,
+        "p50_ms": 0.06431999802589417,
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "parameters": {
+          "algo_id": 66,
+          "cluster": 4,
+          "lt_version": 130400,
+          "split_k": 1,
+          "stages": 35,
+          "swizzle": 0,
+          "tile": 497,
+          "workspace_bytes": 0
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1076"
+      },
+      {
+        "id": "bf16/prefill/head/2/last_strided",
+        "name": "Prefill-Head",
+        "evidence_kind": "l1",
+        "phase": "prefill",
+        "projection": "head",
+        "scale_mode": "BF16",
+        "shape": "2×128256×4096",
+        "m": 2,
+        "n": 128256,
+        "k": 4096,
+        "activation_stride": [
+          4194304,
+          1
+        ],
+        "ai": 1.9989927573996775,
+        "tflops": 0.523377595138041,
+        "p50_tflops": 0.5231143740898984,
+        "max_tflops": 0.5326358182674272,
+        "p50_ms": 4.016992092132568,
+        "backend": "tvm",
+        "implementation": "upstream_thor",
+        "parameters": {
+          "group": 1,
+          "stages": 3,
+          "tile": {
+            "cta_k": 128,
+            "cta_n": 64
+          }
+        },
+        "frequency_profile": "archived_uncontrolled",
+        "frequency": null,
+        "stability": "tied",
+        "reference_warning": null,
+        "cache": "hot",
+        "scope": "prepacked_gemm_only",
+        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1376"
       }
     ]
   }

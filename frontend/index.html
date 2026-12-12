@@ -59,6 +59,14 @@
             <span class="measured-key" data-en="Measured ceiling">实测上限</span>
             <span class="official-key" data-en="Theoretical ceiling">理论上限</span>
           </div>
+          <div id="point-filters" class="point-filters" hidden>
+            <label><span data-en="Measurement">测量类别</span> <select id="point-kind"></select></label>
+            <label><span data-en="Phase">阶段</span> <select id="point-phase"></select></label>
+            <label><span>M</span> <select id="point-m"></select></label>
+            <label><span data-en="Projection">投影</span> <select id="point-op"></select></label>
+            <label id="point-scale-label"><span data-en="Scaling">缩放合同</span> <select id="point-scale"></select></label>
+            <button type="button" id="fit-points" aria-controls="roofline-plot" data-en="Fit shown points">聚焦当前点</button>
+          </div>
         </div>
         <div class="plot-layout">
           <div class="plot-wrap">
@@ -71,7 +79,7 @@
                   <dl class="reading-primary">
                     <div>
                       <dt data-en="Throughput">实测吞吐</dt>
-                      <dd id="reading-measured"><span id="reading-throughput"></span> <span id="reading-throughput-max" hidden></span></dd>
+                      <dd id="reading-measured"><span id="reading-throughput"></span> <span id="reading-throughput-p50" hidden></span> <span id="reading-throughput-max" hidden></span></dd>
                     </div>
                     <div><dt id="reading-axis"></dt> <dd id="reading-coordinate"></dd></div>
                   </dl>
@@ -84,6 +92,7 @@
                     <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
                   </dl>
                 </div>
+                <dl id="reading-evidence" hidden></dl>
               </div>
               <button type="button" id="reset-zoom" aria-disabled="true" aria-controls="roofline-plot" data-en="Reset zoom">恢复全图</button>
             </div>
