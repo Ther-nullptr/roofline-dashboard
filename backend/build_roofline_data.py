@@ -13,6 +13,7 @@ import argparse
 import csv
 import json
 from pathlib import Path
+import re
 import statistics
 import sys
 
@@ -23,6 +24,8 @@ DEFAULT_ALIGNED_RUN = Path("runs/20261206T084617Z_thor_pinned_alignment")
 DEFAULT_DISPATCH_RUN = Path("runs/20261207T162924Z_nvfp4_dispatch")
 
 WEIGHT_BYTES = {"BF16": 2.0, "FP8": 1.0, "NVFP4": 0.5}
+PRIVATE_L1_SCHEMA = "thor-l1-final-v1"
+PUBLIC_L1_SCHEMA = "thor-l1-public-v1"
 NVFP4_THEORETICAL_TFLOPS = 1035.0
 OFFICIAL_CEILINGS = {
     "bandwidth_gbs": 273.0,
@@ -525,9 +528,157 @@ def logical_intensity(workload):
     return 2 * m * n * k / (read_bytes + 2 * m * n)
 
 
+def _fields(record, keys):
+    return {key: record[key] for key in keys.split() if key in record}
+
+
+def _public_source(source):
+    path = Path(source["file"])
+    if path.name != "results.jsonl" or not re.fullmatch(r"\d{8}T\d{6}Z_thor_l1_(study|joint|adaptive)", path.parent.name):
+        raise ValueError("Unrecognized Thor L1 source ledger")
+    return {"file": f"{path.parent.name}/results.jsonl", "line": source["line"]}
+
+
+def _public_candidate(candidate):
+    result = _fields(candidate, "backend implementation candidate_id stable run_replay_passed")
+    result["parameters"] = _fields(candidate["parameters"],
+        "algo_id cluster group lt_version raster scheduler split_k stages swizzle tile warps workspace_bytes")
+    config = candidate["config"]
+    result["config"] = _fields(config,
+        "algo_id arch backend cluster_shape_id cta_swizzle custom_option epilogue execution_backend group "
+        "heuristic_rank inner_shape_id kernel lt_version method raster reduction_scheme scale_rounding schedule "
+        "scheduler split_k stages stages_id swizzle template tile tile_id tile_variant warp_specialize warps workspace")
+    if "native_configuration" in config:
+        result["config"]["native_configuration"] = _fields(config["native_configuration"],
+            "CLUSTER_M CLUSTER_N CTA_GROUP CTA_K CTA_M CTA_N EPI_TILE L2_GROUP_SIZE MMA_K NUM_WARPS "
+            "OVERLAP_EPI PIPE_DEPTH SM_COUNT TMEM_LD_SIZE TMEM_PIPE_DEPTH WB_PIPE_DEPTH "
+            "ab_stages cluster cta_k cta_n l2_group_size mma_instruction mma_tile overlap_epilogue "
+            "pipe_depth raster tactic wb_pipe_depth")
+    if "meta" in config:
+        result["config"]["meta"] = _fields(config["meta"],
+            "BLOCK_SIZE_M BLOCK_SIZE_N BLOCK_SIZE_K EPILOGUE_SUBTILE GROUP_SIZE_M")
+    result["launch"] = _fields(candidate["launch_metadata"], "cluster scheduler_template sm_per_mma smem stages tile workspace")
+    result["timing"] = _fields(candidate["timing"], "count min_ms mean_ms p10_ms median_ms p90_ms max_ms")
+    rates = candidate["throughput_tflops"]
+    result["throughput_tflops"] = _fields(rates, "mean p50 max") if rates else None
+    result["numeric"] = _fields(candidate["numeric"], "passed finite relative_l2 normalized_peak samples")
+    if "replay" in candidate:
+        replay = candidate["replay"]
+        result["replay"] = {"independent": replay["independent"],
+                            "evidence": [_public_source(source) for source in replay["evidence"]]}
+    return result
+
+
+def _public_measurement(measurement, selected):
+    result = _fields(measurement, "cohort frequency_profile accepted_blocks unstable_reference_blocks")
+    result["source"] = _public_source(measurement["source"])
+    clocks = measurement["frequency"]
+    result["frequency"] = _fields(clocks, "gpu_hz memory_hz") if clocks else None
+    result["best_by_backend"] = {
+        backend: {**_fields(candidate, "candidate_id implementation stable"),
+                  "timing": _fields(candidate["timing"], "median_ms")}
+        for backend, candidate in measurement["best_by_backend"].items()
+    }
+    if selected:
+        result["near_optimal"] = {
+            label: [{**_fields(candidate, "backend candidate_id"),
+                     "p50_ms": candidate["timing"]["median_ms"],
+                     "paired_saved_percent_median": candidate["paired_vs_selected"]["saved_percent_median"]}
+                    for candidate in measurement["near_optimal"][label]]
+            for label in ("cross_backend", "same_backend")
+        }
+    return result
+
+
+def _public_workload(workload):
+    result = _fields(workload, "precision phase op m n k accumulator scale_mode scale_layout segments contract")
+    for tensor in ("activation", "weight", "output"):
+        result[tensor] = _fields(workload[tensor], "layout element_stride dtype")
+    return result
+
+
+def selection_outcome(row, selected):
+    """Describe ties separately from historical leads and single-backend coverage."""
+    if selected is None:
+        return "unresolved"
+    if selected["near_optimal"]["cross_backend"]:
+        return "cross_backend_tie"
+    if selected["near_optimal"]["same_backend"]:
+        return "same_backend_tie"
+    families = {"cutlass" if backend == "cutlass_evt" else backend for backend in selected["best_by_backend"]}
+    if len(families) == 1:
+        return "only_available_backend"
+    return "stable_winner" if row["stability"] == "stable_winner" else "archived_lead"
+
+
+def public_l1_lookup(lookup, score_rows):
+    """Validate the score table before exporting only public fields."""
+    if lookup.get("schema") != PRIVATE_L1_SCHEMA:
+        raise ValueError("Expected the private final Thor L1 lookup")
+    scores = {row["ID"]: row for row in score_rows}
+    if len(scores) != len(score_rows) or set(scores) != {row["id"] for row in lookup["operator_table"]}:
+        raise ValueError("The score CSV and lookup contain different operator IDs")
+    table = []
+    coverage = {}
+    for row in lookup["operator_table"]:
+        winner = row["winner"]
+        selected = row["selected_measurement"]
+        scored = scores[row["id"]]
+        if winner:
+            timing = winner["timing"]
+            rates = winner["throughput_tflops"] or {}
+            metrics = {"P50 (ms)": timing["median_ms"], "Mean (ms)": timing["mean_ms"],
+                       "Mean (TFLOP/s)": rates.get("mean"), "P50 (TFLOP/s)": rates.get("p50"),
+                       "Max (TFLOP/s)": rates.get("max")}
+            if (scored["Backend"] != winner["backend"] or scored["Implementation"] != winner["implementation"]
+                    or scored["Ledger"] != selected["file"] or int(scored["Measurement line"]) != selected["line"]
+                    or json.loads(scored["Parameters"]) != winner["parameters"]
+                    or any((float(scored[key]) if scored[key] else None) != value for key, value in metrics.items())):
+                raise ValueError(f"Score CSV disagrees with the selected measurement for {row['id']}")
+        elif scored["Backend"] or scored["P50 (ms)"]:
+            raise ValueError(f"Score CSV fills an unresolved operator: {row['id']}")
+        result = _fields(row, "id kind precision cache scope stability selection_source reference_warning")
+        result["workload"] = _public_workload(row["workload"]) if row["workload"] else None
+        operator = row["operator"]
+        result["operator"] = (_fields(operator, "operator op phase shape stride contract")
+                              if row["kind"] == "quantization" else operator)
+        if row["kind"] == "quantization":
+            result["target_format"] = "NVFP4" if operator["operator"].startswith("nvfp4_") else "FP8"
+        result["winner"] = _public_candidate(winner) if winner else None
+        result["selected_measurement"] = _public_source(selected) if selected else None
+        result["measurements"] = [_public_measurement(measurement, measurement["source"] == selected)
+                                  for measurement in row["measurements"]]
+        result["rank_by_frequency"] = {
+            name: {**_fields(rank, "status cohort candidate_id p50_ms tied_candidate_ids absolute_latency_variable"),
+                   "frequency": _fields(rank["frequency"], "gpu_hz memory_hz"),
+                   "source": _public_source(rank["ledger"])}
+            for name, rank in row["rank_by_frequency"].items()
+        }
+        selection = next((m for m in result["measurements"] if m["source"] == result["selected_measurement"]), None)
+        if winner and (selection is None or selection["frequency_profile"] != scored["Clock profile"]):
+            raise ValueError(f"Missing or mismatched selected clock profile for {row['id']}")
+        if selection:
+            for backend in ("cutlass", "cutlass_evt", "cublaslt", "triton", "tvm"):
+                candidate = selection["best_by_backend"].get(backend)
+                expected = candidate["timing"]["median_ms"] if candidate else None
+                cell = scored[f"{backend} P50 (ms)"]
+                if (float(cell) if cell else None) != expected:
+                    raise ValueError(f"Score CSV disagrees with {backend} P50 for {row['id']}")
+        result["selection_outcome"] = selection_outcome(result, selection)
+        result["reasons"] = ([reason.removeprefix("ValueError: ") for reason in row["reasons"]] if not winner else [])
+        precision = row["precision"] or "quantization"
+        counts = coverage.setdefault(precision, {"planned": 0, "selected": 0})
+        counts["planned"] += 1
+        counts["selected"] += int(bool(winner))
+        table.append(result)
+    if coverage != lookup["coverage"]:
+        raise ValueError("Published coverage differs from the final lookup")
+    return {"schema": PUBLIC_L1_SCHEMA, "coverage": coverage, "operator_table": table}
+
+
 def with_l1_selection(base, lookup):
-    """Project only chart fields from the private lookup into the public report."""
-    if lookup.get("schema") != "thor-l1-final-v1":
+    """Project chart fields from the final or public Thor L1 lookup."""
+    if lookup.get("schema") not in (PRIVATE_L1_SCHEMA, PUBLIC_L1_SCHEMA):
         raise ValueError("Expected the final Thor L1 lookup schema")
     reports = base.get("devices", [base])
     thor = [report for report in reports if report.get("hardware", {}).get("id") == "nvidia-thor"]
@@ -573,11 +724,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_source_arguments(parser)
     parser.add_argument("--l1-lookup", type=Path, help="Import the final Thor L1 selections")
+    parser.add_argument("--l1-csv", type=Path, help="Verify the final operator score CSV when exporting a public lookup")
+    parser.add_argument("--public-l1", action="store_true", help="Export the public Thor L1 lookup")
     parser.add_argument("--base-report", type=Path, help="Existing report with calibrated ceilings and context points")
     parser.add_argument("-o", "--output", type=Path, help="Optional output JSON path (defaults to stdout)")
     args = parser.parse_args()
     try:
-        if args.l1_lookup:
+        if args.public_l1:
+            if args.l1_lookup is None or args.l1_csv is None:
+                parser.error("--public-l1 requires --l1-lookup and --l1-csv")
+            with args.l1_csv.open(encoding="utf-8-sig", newline="") as stream:
+                report = public_l1_lookup(json.loads(args.l1_lookup.read_text(encoding="utf-8")),
+                                          list(csv.DictReader(stream)))
+            # References are run IDs and line numbers. Reject private paths even if an
+            # upstream free-text field was populated with one.
+            compact = json.dumps(report, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            if re.search(r'(?:^|[\s"\'])[/~][^\s"\']+|[A-Za-z]:\\\\|(?:file|ssh)://', compact):
+                raise ValueError("Private path or URI in the public Thor L1 lookup")
+        elif args.l1_lookup:
             if args.base_report is None:
                 parser.error("--l1-lookup requires the existing --base-report")
             report = with_l1_selection(json.loads(args.base_report.read_text(encoding="utf-8")),

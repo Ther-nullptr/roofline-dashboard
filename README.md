@@ -40,15 +40,16 @@ Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，�
 
 ## Thor L1 选型 / Thor L1 selections
 
-看板的 L1 点来自最终离线查找表中的 74 个有效 GEMM/GEMV 选型（BF16 27、FP8 22、NVFP4 25）。图上画逐样本吞吐的 Mean。点位详情列出 P50、Max、P50 延迟、后端、配置、时钟档与原账本编号。用测量类别、阶段、M、投影和缩放合同筛选，点位密集时可聚焦当前点，或从图例直接选中。
+公开的 [Thor L1 静态查找表](backend/thor_l1_lookup.json) 包含 85 个算子合同、83 个可重放选型。图上按 74 个 GEMM/GEMV 选型的逐样本 Mean TFLOP/s 绘制（BF16 27、FP8 22、NVFP4 25）。可按阶段、M、投影及缩放合同筛选。 [完整逐算子结果与实验设置](https://github.com/Ther-nullptr/roofline-dashboard/pull/2)
 
 The chart keeps the existing square calibrations, measured and theoretical ceilings, and in-model Linear Core measurements. Historical in-model projections, fused measurements, multi-launch measurements and composite estimates retain their own categories. The L1 arithmetic-intensity coordinate estimates one logical read of the packed inputs and one BF16 output write, including FP8 scales and NVFP4 K16 block scales. It excludes NVFP4 global/segment metadata, storage padding and physical cache/DRAM traffic. Standalone scale, quantization and packing remain in the lookup.
 
-持平点显示的是查找表保留的可重放配置。历史点的频率档标为无频率门禁。BF16 Decode Down M=64 和 NVFP4 Decode Q M=1 标有参考漂移。两项尚未恢复的 NVFP4 合同保留在查找表中。L1 结果与整模 Linear Core 各按自己的实测口径展示。
+按 `operator_table[].id` 查询实际形状和缩放合同。`winner` 给出选中实现、原生参数、毫秒延迟以及 Mean / P50 / Max TFLOP/s。选中的测量批次由 `selected_measurement` 指向，`measurements` 分别保留各批次、各频率档的后端 P50。持平点保留选中配置和同轮持平候选。`winner: null` 表示原合同的证据有缺口。独立量化保留毫秒延迟。公开来源为实验编号及行号。
 
-从同一份已校准报告及本地 L1 查找表重建公开点位，导出器只读取画图所需字段。
+查询 FP8 per-tensor Prefill O（2048×4096×4096），再从公开查找表重建看板数据。
 
 ```bash
+python3 -c 'import json; rows = json.load(open("backend/thor_l1_lookup.json"))["operator_table"]; row = next(r for r in rows if r["id"] == "fp8/prefill/o/2048/constructed_tensor"); print(row["winner"]["backend"], row["winner"]["timing"]["median_ms"], row["winner"]["parameters"])'
 python3 backend/build_roofline_data.py --base-report backend/roofline.json \
-  --l1-lookup path/to/lookup.json --output /tmp/thor-roofline.json
+  --l1-lookup backend/thor_l1_lookup.json --output /tmp/thor-roofline.json
 ```
