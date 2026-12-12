@@ -36,6 +36,15 @@ function normalizeRooflineData(input) {
           (!Number.isFinite(point.tflops) || (point.tflops > 0 && (!positive(point.ai) || !positive(point.m)))))) {
         throw new ReportError(p + " 的算子名称、编号或测量值无效。", "Invalid operator name, ID or measurement for " + p + ".");
       }
+      if ((point.p50_ms != null && !positive(point.p50_ms)) ||
+          (point.p50_tflops != null && (!positive(point.p50_tflops) || !positive(point.tflops) ||
+            (point.max_tflops != null && point.p50_tflops > point.max_tflops)))) {
+        throw new ReportError(p + " 的 P50 延迟或吞吐无效。", "Invalid P50 latency or throughput for " + p + ".");
+      }
+      if (point.max_tflops != null && (!positive(point.tflops) || !Number.isFinite(point.max_tflops) ||
+          point.max_tflops < point.tflops)) {
+        throw new ReportError(p + " 的算子最高吞吐无效。", "Invalid operator maximum throughput for " + p + ".");
+      }
       ids.add(point.id);
     }
   }

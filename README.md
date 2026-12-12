@@ -37,3 +37,50 @@ git push -u origin data/add-device
 - 若增量更新或新增博客文章，直接修改或新增纯 Markdown 文件到 `blogs/`（无需 YAML Front Matter，也无需改动 `blog.html` 或前端代码）。本地预览刷新即生效；推送到 `main` 后，GitHub Pages 会通过 `_config.yml` 与 `blog.html` 自动发现并加载所有 `blogs/*.md`（支持 `03b-`、`03.5-`、`09-` 等自然插入排序，并在文首通过 `> **所属原则**：...` 或 `> **分类**：无损优化` 自动归类）。
 
 Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。
+
+## Thor L1 选型 / Thor L1 selections
+
+[下载或查看静态查找表](backend/thor_l1_lookup.json) · [逐算子配置与实验设置](https://github.com/Ther-nullptr/roofline-dashboard/pull/2)
+
+在 Jetson Thor T5000 上，用 WikiText-2 驱动 Llama-3-8B，记录 B1、B64 的 Prefill 和 Decode，并补测不同缩放与布局。85 项中有 83 项选定实现，均通过原实验环境的独立进程重放。公开表记录配置和统计，重建图表无需模型、GPU 或原实验文件。
+
+| 类别 | 有选型 / 登记数 | 看板显示 |
+| --- | ---: | --- |
+| BF16 | 27 / 27 | 27 个 L1 点 |
+| FP8 | 22 / 22 | 22 个 L1 点，逐 token × 输出通道与逐张量缩放分列 |
+| NVFP4 | 25 / 27 | 25 个 L1 点，缺少原缩放证据的两项保留 `winner: null` |
+| 独立量化、求 scale 和打包 | 9 / 9 | 在查找表中报告毫秒延迟 |
+
+### 如何读表
+
+- 按 `operator_table[].id` 定位。相同 M×N×K 可能有不同输入步长、缩放合同或采集版本，请同时核对 `workload` 中的布局和 `variant`。例如 BF16 Head 的 M=2 有连续和跨步两种激活布局。
+- `winner` 是选中实现。`config` 保留原生参数，`parameters` 是便于展示的摘要。cuBLASLt 的 tile、stages 和 cluster 表示库枚举 ID。原实验重放通过不代表其他软件版本或设备上的排名也相同。
+- `selected_measurement` 用 `batch` 和 `line` 对应到 `measurements[].source`。S 为原始测量，J 为联合复测，A 为 12 项分档复测。编号如 `A#1568` 可用于对照 PR 表格。各批次和频率档独立统计。
+- `selection_outcome` 区分跨后端持平、同后端持平及对照不稳。后端选中数包含持平项。`best_by_backend` 列出该组各后端最低 P50，`stable: false` 表示未过稳定性门槛，`stable: null` 表示当时未设此门槛。未过门槛的配对候选单列于 `excluded_unstable`。参考漂移另见 `reference_warning`。
+- 图中 74 个 L1 点采用同一选中配置的逐样本吞吐均值。只计预打包 GEMM/GEMV 至 BF16 写回，独立量化及打包另计。历史模型内测量、融合算子、组合估算、方阵校准和整模 Linear Core 各自保留原口径。
+
+The 74 L1 points show mean throughput for the selected kernels. The lookup also lists nine standalone quantization and packing measurements and two unresolved NVFP4 contracts. Arithmetic intensity estimates one logical read of each packed input and one BF16 output write, including FP8 scales and NVFP4 K16 block scales. It excludes NVFP4 global and segment metadata, storage padding and physical cache or DRAM traffic.
+
+### 查询和重建
+
+从仓库根目录查询 FP8 逐张量 Prefill O（2048×4096×4096）。该项采用 TIRx 的 Thor 适配实现，P50 约 0.20131 ms。
+
+```bash
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+rows = json.loads(Path("backend/thor_l1_lookup.json").read_text(encoding="utf-8"))["operator_table"]
+row = next(r for r in rows if r["id"] == "fp8/prefill/o/2048/constructed_tensor")
+winner = row["winner"]
+print(winner["implementation"], winner["timing"]["median_ms"], winner["parameters"])
+PY
+```
+
+使用 Python 3.9+ 即可将查找表中的 L1 点与现有报告中的屋顶、历史点合成一份报告。下列命令将其写入忽略提交的 `dist/`，并与默认数据逐字节核对。
+
+```bash
+mkdir -p dist
+python3 backend/build_roofline_data.py --output dist/roofline.json
+cmp backend/roofline.json dist/roofline.json
+```

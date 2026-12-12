@@ -27,6 +27,65 @@ function operatorShape(point) {
   return shape || (Number.isFinite(point.m) ? "M=" + point.m : "");
 }
 
+const evidenceLabels = {
+  l1: ["L1 独立微基准", "L1 microbenchmark"],
+  calibration: ["方阵校准", "Square calibration"],
+  model_projection: ["模型内投影", "In-model projection"],
+  model_core: ["整模 Linear Core", "Model Linear Core"],
+  fused: ["融合算子", "Fused operator"],
+  estimate: ["组合估算", "Composite estimate"],
+  multi_launch: ["多次发射实测", "Multi-launch measurement"],
+  historical_microbenchmark: ["历史独立测量", "Historical microbenchmark"]
+};
+const scalingLabels = {
+  BF16: ["BF16", "BF16"],
+  FP8: ["逐 token × 逐输出通道", "Per-token × per-output-channel"],
+  fp8_tensor: ["逐张量标量", "Per-tensor scalar"],
+  single_alpha: ["K16 块缩放 + 单 α", "K16 block scales + single α"],
+  two_scales: ["K16 块缩放 + 两次全局缩放", "K16 block scales + two global scales"],
+  request_scales: ["K16 块缩放 + 逐请求缩放", "K16 block scales + per-request scales"],
+  segmented: ["K16 块缩放 + 分段缩放", "K16 block scales + segment scales"]
+};
+const backendLabels = {cutlass: "CUTLASS", cutlass_evt: "CUTLASS EVT", cublaslt: "cuBLASLt",
+  triton: "Triton", tvm: "TVM TIRx"};
+const outcomeLabels = {
+  cross_backend_tie: ["跨后端持平", "Tie across backends"],
+  same_backend_tie: ["同后端配置持平", "Tie within one backend"],
+  unstable_comparison: ["对照未通过稳定性门槛，排名未定", "Unstable competitors · ranking unresolved"],
+  stable_winner: ["同场领先，选中配置通过重放", "Led the measured round · selection replayed"],
+  archived_lead: ["该批次领先", "Led the archived round"],
+  only_available_backend: ["仅一个后端有结果", "Only one backend measured"]
+};
+const frequencyLabels = {full: ["满频", "Full clocks"], dynamic_maxn: ["动态 MAXN", "Dynamic MAXN"],
+  emc3200: ["稳定 EMC 3200", "Stable EMC 3200"], emc4266_observed: ["稳定 EMC 4266", "Stable EMC 4266"],
+  archived_uncontrolled: ["历史档 · 无频率门禁", "Archived · no clock gate"]};
+const parameterLabels = {tile: "Tile", stages: "Stages", scheduler: "Scheduler", swizzle: "Swizzle",
+  cluster: "Cluster", split_k: "Split-K", algo_id: "Algo ID", lt_version: "Lt", raster: "Raster",
+  warps: "Warps", group: "Group", workspace_bytes: "Workspace"};
+
+function translated(labels, code) {
+  return labels[code] ? tr(...labels[code]) : code;
+}
+
+function variantText(pt) {
+  if (pt.variant === "last_strided") return tr("跨步输入", "Strided input");
+  if (pt.variant === "constructed_tensor") return tr("真实输入重新量化", "Requantized inputs");
+  if (pt.variant === "captured-single_alpha") return tr("独立采集的单 α 输入", "Separate single-α capture");
+  return "";
+}
+
+function parameterText(parameters, backend) {
+  return Object.entries(parameters).filter(([, value]) => value != null).map(([key,value]) => {
+    const isLtId = backend === "cublaslt" && ["tile", "stages", "cluster"].includes(key);
+    const label = (parameterLabels[key] ?? key) + (isLtId ? " ID" : "");
+    const formatted = Array.isArray(value) ? value.join("×") :
+      typeof value === "object" ? Object.entries(value).map(([axis, size]) => axis + "=" + size).join(", ") :
+      key === "lt_version" ? Math.floor(value / 10000) + "." + Math.floor(value / 100) % 100 :
+      key === "workspace_bytes" ? value + " B" : String(value);
+    return label + " " + formatted;
+  }).join(" · ");
+}
+
 function svgEl(tag, attrs = {}, text = null) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
@@ -63,11 +122,23 @@ function mountApp(devices) {
   const aggregateKey = document.querySelector("#aggregate-key");
   const hardwareSelect = document.querySelector("#hardware-select");
   const precisionSwitch = document.querySelector("#precision-switch");
+  const filters = document.querySelector("#point-filters");
+  const fitBtn = document.querySelector("#fit-points");
+  const filterControls = [
+    ["evidence_kind", "point-kind", code => translated(evidenceLabels, code)],
+    ["phase", "point-phase", code => code === "prefill" ? "Prefill" : code === "decode" ? "Decode" : code],
+    ["m", "point-m", String],
+    ["projection", "point-op", code => code.toUpperCase().replace("_", "/")],
+    ["scale_mode", "point-scale", code => translated(scalingLabels, code)]
+  ].map(([key, id, label]) => ({key, select: document.getElementById(id), label}));
   const reading = {
     name: document.querySelector("#reading-name"),
     hint: document.querySelector("#reading-hint"),
     detail: document.querySelector("#reading-detail"),
-    measured: document.querySelector("#reading-measured"),
+    throughput: document.querySelector("#reading-throughput"),
+    p50: document.querySelector("#reading-throughput-p50"),
+    maximum: document.querySelector("#reading-throughput-max"),
+    evidence: document.querySelector("#reading-evidence"),
     sustained: document.querySelector("#measured-reference"),
     theoretical: document.querySelector("#theoretical-reference"),
     axis: document.querySelector("#reading-axis"),
@@ -96,12 +167,30 @@ function mountApp(devices) {
     }
   }
 
+  function visiblePoints() {
+    return data.operators[precision].filter(pt => filters.hidden || filterControls.every(({key, select}) =>
+      !select.value || String(pt[key]) === select.value));
+  }
+
+  function updateFilters(reset = false) {
+    const points = data.operators[precision];
+    filters.hidden = !points.some(pt => pt.evidence_kind === "l1");
+    for (const {key, select, label} of filterControls) {
+      const values = [...new Set(points.map(pt => pt[key]).filter(value => value != null))];
+      values.sort(key === "m" ? (a, b) => a - b : undefined);
+      const selected = reset ? "" : select.value;
+      select.replaceChildren(new Option(tr("全部", "All"), ""), ...values.map(value => new Option(label(value), value)));
+      select.value = values.some(value => String(value) === selected) ? selected : "";
+    }
+    document.querySelector("#point-scale-label").hidden = !points.some(pt => pt.scale_mode);
+  }
+
   function updateSummary() {
     const mc = measuredCeiling();
     const oc = officialCeiling();
     const mp = mc.precisions[precision];
     const op = precisionRoof(oc, precision);
-    const points = data.operators[precision];
+    const points = visiblePoints();
     const measured = points.filter(pt => pt.tflops > 0).length;
     const pending = points.length - measured;
     const title = typeof data.title === "string" && data.title !== legacyThorTitle ? data.title.trim() : "";
@@ -150,13 +239,62 @@ function mountApp(devices) {
   function setReading(pt) {
     reading.hint.hidden = Boolean(pt);
     reading.detail.hidden = !pt;
+    reading.evidence.hidden = true;
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
-    reading.measured.textContent = pt.tflops.toFixed(pt.tflops < 5 ? 3 : 1) + " TFLOP/s";
+    const hasMaximum = pt.max_tflops != null;
+    reading.p50.hidden = !hasMaximum || pt.p50_tflops == null;
+    reading.maximum.hidden = !hasMaximum;
+    if (hasMaximum) {
+      const digits = pt.tflops < 5 ? 4 : 2;
+      reading.throughput.textContent = tr("平均值 ", "Mean ") + pt.tflops.toFixed(digits) + " TFLOP/s";
+      if (!reading.p50.hidden) reading.p50.textContent = "P50 " + pt.p50_tflops.toFixed(digits) + " TFLOP/s";
+      reading.maximum.textContent = tr("最高值 ", "Max ") + pt.max_tflops.toFixed(digits) + " TFLOP/s";
+    } else {
+      reading.throughput.textContent = pt.tflops.toFixed(pt.tflops < 5 ? 3 : 1) + " TFLOP/s";
+    }
     reading.axis.textContent = "AI";
-    reading.coordinate.textContent = pt.ai + " FLOP/Byte";
+    reading.coordinate.textContent = Number(pt.ai.toPrecision(6)) + " FLOP/Byte";
     showReference(reading.sustained, measuredCeiling(), pt);
     showReference(reading.theoretical, officialCeiling(), pt);
+
+    const fields = [];
+    if (pt.evidence_kind) fields.push([tr("测量类别", "Measurement"), translated(evidenceLabels, pt.evidence_kind)]);
+    if (pt.p50_ms != null) fields.push([tr("P50 延迟", "P50 latency"), pt.p50_ms.toPrecision(5) + " ms"]);
+    if (pt.scale_mode) fields.push([tr("缩放合同", "Scaling"), translated(scalingLabels, pt.scale_mode)]);
+    if (variantText(pt)) fields.push([tr("输入", "Input"), variantText(pt)]);
+    if (Array.isArray(pt.activation_stride)) fields.push([tr("激活步长", "Activation stride"), pt.activation_stride.join(", ")]);
+    if (pt.backend) fields.push([tr("选中后端", "Selected backend"), backendLabels[pt.backend] ?? pt.backend]);
+    if (pt.kernel) fields.push([tr("核实现", "Kernel"), pt.kernel]);
+    const parameters = parameterText(pt.parameters ?? {}, pt.backend);
+    if (parameters) fields.push([tr("配置", "Configuration"), parameters]);
+    if (pt.frequency_profile) {
+      const clocks = ["gpu_hz", "memory_hz"].flatMap((key, index) => {
+        const hz = pt.frequency?.[key];
+        if (!hz?.length) return [];
+        const range = hz.length === 1 ? hz[0]/1e6 : [Math.min(...hz)/1e6, Math.max(...hz)/1e6].join("–");
+        return [(index === 0 ? "GPU " : "EMC ") + range + " MHz"];
+      });
+      fields.push([tr("频率档", "Clock profile"), [translated(frequencyLabels, pt.frequency_profile), ...clocks].join(" · ")]);
+    }
+    if (pt.reference_warning) fields.push([tr("稳定性", "Stability"),
+      tr("历史参考漂移，保留实测及重放记录", "Historical reference drift. Measurement and replay retained.")]);
+    if (Object.hasOwn(outcomeLabels, pt.selection_outcome)) {
+      fields.push([tr("选型结果", "Selection"), translated(outcomeLabels, pt.selection_outcome)]);
+    }
+    else if (pt.stability === "tied") fields.push([tr("稳定性", "Stability"), tr("配对持平", "Paired tie")]);
+    else if (pt.stability === "stable_winner") fields.push([tr("选型结果", "Selection"), translated(outcomeLabels, "stable_winner")]);
+    if (pt.source) fields.push([tr("数据来源", "Source"), pt.source]);
+    reading.evidence.hidden = !fields.length;
+    reading.evidence.replaceChildren(...fields.map(([name, value]) => {
+      const group = document.createElement("div");
+      const term = document.createElement("dt");
+      const reading = document.createElement("dd");
+      term.textContent = name;
+      reading.textContent = value;
+      group.append(term, reading);
+      return group;
+    }));
   }
 
   function renderChart() {
@@ -164,8 +302,9 @@ function mountApp(devices) {
     const oc = officialCeiling();
     const mp = mc.precisions[precision];
     const op = precisionRoof(oc, precision);
-    const allPts = data.operators[precision] || [];
+    const allPts = visiblePoints();
     const activePts = allPts.filter(p => Number.isFinite(p.tflops) && p.tflops > 0);
+    fitBtn.disabled = !activePts.length;
 
     const width = svg.clientWidth || 720;
     const height = svg.clientHeight || 400;
@@ -272,8 +411,13 @@ function mountApp(devices) {
       if (x < xMin || x > xMax || pt.tflops < yMin || pt.tflops > yMax) continue;
       const px = mapX(x), py = mapY(pt.tflops);
       const mark = svgEl("g", {class: "mark", "data-id": pt.id, transform: "translate(" + px + "," + py + ")"});
+      mark.dataset.kind = pt.evidence_kind ?? "other";
       mark.classList.toggle("selected", pt.id === selectedId);
-      const symbol = aggregateShape(pt)
+      const symbol = pt.evidence_kind === "calibration"
+        ? svgEl("rect", {class: "evidence-symbol", x: -4.5, y: -4.5, width: 9, height: 9})
+        : pt.evidence_kind === "fused"
+        ? svgEl("path", {class: "evidence-symbol", d: "M0 -6 6 5 -6 5Z"})
+        : aggregateShape(pt)
         ? svgEl("path", {class: "aggregate-symbol", d: "M0 -6.5 6.5 0 0 6.5 -6.5 0Z"})
         : svgEl("circle", {class: "dot", r: 5});
       mark.append(svgEl("circle", {class: "halo", r: 9}), symbol);
@@ -297,6 +441,11 @@ function mountApp(devices) {
       item.append(label);
       const outside = hasValue && !visibleIds.has(pt.id);
       const caption = shape ? [grouped ? shape : name] : [];
+      if (pt.evidence_kind) caption.push(translated(evidenceLabels, pt.evidence_kind));
+      if (pt.scale_mode && pt.scale_mode !== "BF16") caption.push(translated(scalingLabels, pt.scale_mode));
+      if (variantText(pt)) caption.push(variantText(pt));
+      if (pt.selection_outcome === "unstable_comparison") caption.push(tr("对照不稳", "Unstable comparison"));
+      if (pt.reference_warning) caption.push(tr("参考漂移", "Reference drift"));
       if (outside) caption.push(tr("图外", "Outside view"));
       if (!hasValue) caption.push(tr("待重测", "Pending retest"));
       if (caption.length) {
@@ -330,7 +479,7 @@ function mountApp(devices) {
     for (const row of document.querySelectorAll("button.legend-item")) {
       row.classList.toggle("hovered", row.dataset.id === pt?.id);
     }
-    setReading(pt ?? data.operators[precision].find(p => p.id === selectedId));
+    setReading(pt ?? visiblePoints().find(p => p.id === selectedId));
   }
 
   function selectPoint(id) {
@@ -343,7 +492,8 @@ function mountApp(devices) {
     previewPoint(null);
   }
 
-  function refreshAll() {
+  function refreshAll(reset = false) {
+    updateFilters(reset === true);
     updateSummary();
     renderChart();
   }
@@ -368,13 +518,19 @@ function mountApp(devices) {
     else setBilingualText(option, "未指定硬件", "Unspecified hardware");
     return option;
   }));
-  hardwareSelect.disabled = devices.length === 1;
+  const singleDevice = devices.length === 1;
+  const hardwareName = document.querySelector("#hardware-name");
+  const name = devices[0].name;
+  setBilingualText(hardwareName, name ?? "未指定硬件", name ?? "Unspecified hardware");
+  hardwareName.hidden = !singleDevice;
+  hardwareSelect.closest("label").hidden = singleDevice;
+  hardwareSelect.disabled = singleDevice;
   setPrecisionOptions();
   hardwareSelect.addEventListener("change", () => {
     data = devices[hardwareSelect.selectedIndex].report;
     selectedId = zoom = drag = null;
     setPrecisionOptions();
-    refreshAll();
+    refreshAll(true);
   }, sig);
   document.addEventListener("report-language-change", refreshAll, sig);
   precisionSwitch.addEventListener("click", ev => {
@@ -384,7 +540,24 @@ function mountApp(devices) {
     setSwitch("precision-switch", precision);
     selectedId = null;
     zoom = null;
-    refreshAll();
+    refreshAll(true);
+  }, sig);
+
+  filters.addEventListener("change", () => {
+    selectedId = zoom = drag = null;
+    updateSummary();
+    renderChart();
+  }, sig);
+  fitBtn.addEventListener("click", () => {
+    const points = visiblePoints().filter(pt => pt.tflops > 0);
+    if (!points.length) return;
+    zoom = ["ai", "tflops"].map(key => {
+      const values = points.map(pt => pt[key]);
+      const low = Math.min(...values), high = Math.max(...values);
+      const margin = Math.max((high - low) * 0.12, high * 0.05);
+      return [Math.max(0, low - margin), high + margin];
+    });
+    renderChart();
   }, sig);
 
   resetBtn.addEventListener("click", () => {

@@ -128,7 +128,6 @@ button:hover, select:hover { border-color: #9e9e91; }
 .report-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 18px; margin-top: 8px; color: var(--muted); font-size: var(--control-size); overflow-wrap: anywhere; }
 .hardware-picker { display: inline-flex; align-items: baseline; gap: 8px; max-width: 100%; }
 #hardware-select { min-width: 0; max-width: min(48vw, 24rem); }
-#hardware-select:disabled { opacity: 1; color: var(--ink); cursor: default; background: transparent; }
 .baseline { margin-top: 18px; }
 .baseline summary { width: fit-content; max-width: 100%; padding-block: 4px; }
 .baseline strong { margin-left: 6px; font-weight: 550; color: var(--ink); overflow-wrap: anywhere; }
@@ -149,6 +148,9 @@ h2 { font-size: clamp(1.25rem, 1.7vw, 1.5rem); letter-spacing: -.01em; }
 .choices button[aria-pressed="true"] { color: var(--ink); background: var(--white); border-color: var(--line); }
 .choices button:disabled { opacity: .5; cursor: default; }
 .chart-tools { padding: 13px 0 12px; margin: 8px 0 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--control-size); }
+.point-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.point-filters label { display: grid; gap: 3px; }
+.point-filters select { max-width: 100%; color: var(--ink); background: var(--paper); }
 .line-key, .line-key span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .line-key { gap: 14px; font-size: var(--caption-size); }
 .line-key span::before { content: ""; width: 20px; border-top: 2px solid var(--series); }
@@ -170,6 +172,11 @@ h2 { font-size: clamp(1.25rem, 1.7vw, 1.5rem); letter-spacing: -.01em; }
 .mark { cursor: pointer; }
 .mark .dot { stroke: var(--paper); stroke-width: 1.4; }
 .mark .aggregate-symbol { fill: var(--paper); stroke: var(--series); stroke-width: 2; }
+.mark .evidence-symbol, .mark[data-kind="estimate"] .dot, .mark[data-kind="multi_launch"] .dot,
+.mark[data-kind="model_projection"] .dot, .mark[data-kind="historical_microbenchmark"] .dot {
+  fill: var(--paper); stroke: var(--series); stroke-width: 1.6;
+}
+.mark[data-kind="estimate"] .dot { stroke-dasharray: 2 2; }
 .mark .halo { fill: none; stroke: var(--ink); stroke-width: 1.5; opacity: 0; }
 .mark.selected .halo, .mark.hovered .halo { opacity: 1; }
 .zoom-box { fill: var(--series); fill-opacity: .1; stroke: var(--series); pointer-events: none; }
@@ -177,7 +184,7 @@ h2 { font-size: clamp(1.25rem, 1.7vw, 1.5rem); letter-spacing: -.01em; }
 summary { color: var(--muted); font-size: var(--control-size); }
 summary::marker { color: #828477; }
 .legend-group:not([hidden]) ~ .legend-group { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.legend-items { margin-top: 6px; }
+.legend-items { margin-top: 6px; max-height: 25rem; overflow-y: auto; }
 .legend-group summary::before {
   content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 2px;
   border-radius: 50%; background: var(--series);
@@ -199,6 +206,13 @@ summary::marker { color: #828477; }
 .reading-reference { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; padding-top: 4px; border-top: 1px solid var(--soft-line); }
 #reading-detail dt { display: inline; font-weight: 400; }
 #reading-detail dd { display: inline-block; white-space: nowrap; margin-left: 2px; color: var(--ink); font-size: 1rem; font-weight: 700; }
+.reading-primary > div:first-child, #reading-detail #reading-measured { white-space: normal; }
+#reading-detail #reading-measured { display: inline; }
+#reading-measured span { display: inline-block; white-space: nowrap; }
+#reading-throughput-p50, #reading-throughput-max { margin-inline-start: .6em; }
+#reading-evidence { display: grid; gap: 3px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--soft-line); }
+#reading-evidence > div { display: grid; grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr); gap: 8px; }
+#reading-evidence dd { color: var(--ink); margin: 0; }
 #report-subtitle, #precision-switch button, #summary-precision, .baseline dd,
 .grid text, .knee-label, .legend-item > span, .legend-item small, #reading-name, #reading-detail dd {
   font-family: var(--sans);
