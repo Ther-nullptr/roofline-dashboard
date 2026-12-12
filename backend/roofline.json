@@ -222,6 +222,7 @@
           4096,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.551605473513074,
         "tflops": 0.6005232167252665,
         "p50_tflops": 0.633963716057332,
@@ -229,6 +230,7 @@
         "p50_ms": 0.052928000688552856,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -240,11 +242,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "reference_drift",
         "reference_warning": "reference_drift",
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59620"
+        "source": "S#59620"
       },
       {
         "id": "nvfp4/decode/k/1/n1024-k4096-a4096-b4096-d1024-two_scales",
@@ -261,6 +264,7 @@
           4096,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.5490089894942054,
         "tflops": 0.30740770691728353,
         "p50_tflops": 0.3192984075115032,
@@ -268,6 +272,7 @@
         "p50_ms": 0.02627200074493885,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -279,11 +284,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59667"
+        "source": "S#59667"
       },
       {
         "id": "nvfp4/decode/v/1/n1024-k4096-a4096-b4096-d1024-two_scales",
@@ -300,6 +306,7 @@
           4096,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.5490089894942054,
         "tflops": 0.30432566078690027,
         "p50_tflops": 0.31871623631324414,
@@ -307,6 +314,7 @@
         "p50_ms": 0.026319999247789383,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -318,11 +326,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #57307"
+        "source": "S#57307"
       },
       {
         "id": "nvfp4/decode/o/1/n4096-k4096-a4096-b4096-d4096-two_scales",
@@ -339,6 +348,7 @@
           4096,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.551605473513074,
         "tflops": 0.614884547007613,
         "p50_tflops": 0.6351159209774371,
@@ -346,6 +356,7 @@
         "p50_ms": 0.05283199995756149,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 2,
           "tile": [
@@ -357,11 +368,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59765"
+        "source": "S#59765"
       },
       {
         "id": "nvfp4/decode/gate/1/n14336-k4096-a4096-b4096-d14336-two_scales",
@@ -378,6 +390,7 @@
           4096,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.5522242440667466,
         "tflops": 0.6120710835548622,
         "p50_tflops": 0.6210366461365722,
@@ -385,6 +398,7 @@
         "p50_ms": 0.18910399824380875,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -396,11 +410,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59812"
+        "source": "S#59812"
       },
       {
         "id": "nvfp4/decode/up/1/n14336-k4096-a4096-b4096-d14336-two_scales",
@@ -417,6 +432,7 @@
           4096,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.5522242440667466,
         "tflops": 0.612009817005872,
         "p50_tflops": 0.6278898164855063,
@@ -424,6 +440,7 @@
         "p50_ms": 0.18704000115394592,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -435,11 +452,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59860"
+        "source": "S#59860"
       },
       {
         "id": "nvfp4/decode/down/1/captured-two_scales",
@@ -456,6 +474,7 @@
           14336,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.5538065265808076,
         "tflops": 0.5779183324215758,
         "p50_tflops": 0.5830049057469309,
@@ -463,6 +482,7 @@
         "p50_ms": 0.2014400064945221,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 2,
           "tile": [
@@ -474,11 +494,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59919"
+        "source": "S#59919"
       },
       {
         "id": "nvfp4/decode/head/1/n128256-k4096-a4096-b4096-d128256-two_scales",
@@ -495,6 +516,7 @@
           4096,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.5524441386115475,
         "tflops": 0.8637782749786178,
         "p50_tflops": 0.8909204353424294,
@@ -502,6 +524,7 @@
         "p50_ms": 1.179311990737915,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -513,11 +536,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #59977"
+        "source": "S#59977"
       },
       {
         "id": "nvfp4/prefill/qkv/2048/captured-segmented",
@@ -534,6 +558,7 @@
           4096,
           1
         ],
+        "variant": "captured-segmented",
         "ai": 2340.5714285714284,
         "tflops": 347.0550654206259,
         "p50_tflops": 349.75304417305944,
@@ -541,6 +566,7 @@
         "p50_ms": 0.29471999406814575,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -552,11 +578,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "only_available_backend",
         "stability": "archived_selected",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60036"
+        "source": "S#60036"
       },
       {
         "id": "nvfp4/prefill/o/2048/default",
@@ -573,6 +600,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 2221.5593220338983,
         "tflops": 598.9070809845851,
         "p50_tflops": 611.1222706656098,
@@ -580,6 +608,7 @@
         "p50_ms": 0.11244799941778183,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 71",
         "parameters": {
           "algo_id": 71,
           "lt_version": 130100,
@@ -610,11 +639,12 @@
             3200000000
           ]
         },
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1507"
+        "source": "A#1507"
       },
       {
         "id": "nvfp4/prefill/down/2048/default",
@@ -631,6 +661,7 @@
           14336,
           1
         ],
+        "variant": "default",
         "ai": 3626.498023715415,
         "tflops": 644.1877308920722,
         "p50_tflops": 646.2762697036535,
@@ -638,6 +669,7 @@
         "p50_ms": 0.3721599876880646,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 71",
         "parameters": {
           "algo_id": 71,
           "lt_version": 130400,
@@ -665,11 +697,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1674"
+        "source": "A#1674"
       },
       {
         "id": "nvfp4/prefill/head/1/n128256-k4096-a4096-b4096-d128256-two_scales",
@@ -686,6 +719,7 @@
           4096,
           1
         ],
+        "variant": "captured-two_scales",
         "ai": 3.5524441386115475,
         "tflops": 0.9121399840230706,
         "p50_tflops": 0.9362419015116503,
@@ -693,6 +727,7 @@
         "p50_ms": 1.1222240328788757,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -704,11 +739,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #58310"
+        "source": "S#58310"
       },
       {
         "id": "nvfp4/decode/q/64/n4096-k4096-a4096-b4096-d4096-request_scales",
@@ -725,6 +761,7 @@
           4096,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 212.43435980551052,
         "tflops": 38.8522338795287,
         "p50_tflops": 39.88640101004866,
@@ -732,6 +769,7 @@
         "p50_ms": 0.05384000018239021,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 2,
           "tile": [
@@ -743,11 +781,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60764"
+        "source": "S#60764"
       },
       {
         "id": "nvfp4/decode/k/64/n1024-k4096-a4096-b4096-d1024-request_scales",
@@ -764,6 +803,7 @@
           4096,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 203.527950310559,
         "tflops": 20.264524156782294,
         "p50_tflops": 20.435098080736203,
@@ -771,6 +811,7 @@
         "p50_ms": 0.02627200074493885,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -782,11 +823,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60810"
+        "source": "S#60810"
       },
       {
         "id": "nvfp4/decode/v/64/n1024-k4096-a4096-b4096-d1024-request_scales",
@@ -803,6 +845,7 @@
           4096,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 203.527950310559,
         "tflops": 20.173536037585805,
         "p50_tflops": 20.435098080736203,
@@ -810,6 +853,7 @@
         "p50_ms": 0.02627200074493885,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -821,11 +865,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60859"
+        "source": "S#60859"
       },
       {
         "id": "nvfp4/decode/o/64/n4096-k4096-a4096-b4096-d4096-request_scales",
@@ -842,6 +887,7 @@
           4096,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 212.43435980551052,
         "tflops": 39.422868011157014,
         "p50_tflops": 39.946260830520586,
@@ -849,6 +895,7 @@
         "p50_ms": 0.05376000143587589,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 2,
           "tile": [
@@ -860,11 +907,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #58527"
+        "source": "S#58527"
       },
       {
         "id": "nvfp4/decode/gate/64/n14336-k4096-a4096-b4096-d14336-request_scales",
@@ -881,6 +929,7 @@
           4096,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 214.67103416003744,
         "tflops": 38.71329194643454,
         "p50_tflops": 39.09471291431693,
@@ -888,6 +937,7 @@
         "p50_ms": 0.19225599616765976,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -899,11 +949,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #60964"
+        "source": "S#60964"
       },
       {
         "id": "nvfp4/decode/up/64/n14336-k4096-a4096-b4096-d14336-request_scales",
@@ -920,6 +971,7 @@
           4096,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 214.67103416003744,
         "tflops": 38.94523537297757,
         "p50_tflops": 39.3572744969931,
@@ -927,6 +979,7 @@
         "p50_ms": 0.19097600132226944,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -938,11 +991,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #58631"
+        "source": "S#58631"
       },
       {
         "id": "nvfp4/decode/down/64/captured-request_scales",
@@ -959,6 +1013,7 @@
           14336,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 220.6068766530416,
         "tflops": 37.17956135627035,
         "p50_tflops": 37.30047948440369,
@@ -966,6 +1021,7 @@
         "p50_ms": 0.20150399953126907,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -977,11 +1033,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #61080"
+        "source": "S#61080"
       },
       {
         "id": "nvfp4/decode/head/64/n128256-k4096-a4096-b4096-d128256-request_scales",
@@ -998,6 +1055,7 @@
           4096,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 215.47708300519767,
         "tflops": 53.36234936187478,
         "p50_tflops": 53.46597072432969,
@@ -1005,6 +1063,7 @@
         "p50_ms": 1.2576799988746643,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -1016,11 +1075,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #61128"
+        "source": "S#61128"
       },
       {
         "id": "nvfp4/prefill/o/1024/default",
@@ -1037,6 +1097,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1702.2337662337663,
         "tflops": 532.6054063125247,
         "p50_tflops": 527.8966976425367,
@@ -1044,6 +1105,7 @@
         "p50_ms": 0.06508799642324448,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 4,
@@ -1056,11 +1118,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "archived_lead",
         "stability": "archived_selected",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1155"
+        "source": "J#1155"
       },
       {
         "id": "nvfp4/prefill/head/2/n128256-k4096-a4096-b4096-d128256-request_scales",
@@ -1077,6 +1140,7 @@
           4096,
           1
         ],
+        "variant": "captured-request_scales",
         "ai": 7.098676324842648,
         "tflops": 1.8130401912357306,
         "p50_tflops": 1.867398582610173,
@@ -1084,6 +1148,7 @@
         "p50_ms": 1.1252800226211548,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "block_scaled",
         "parameters": {
           "stages": 3,
           "tile": [
@@ -1095,11 +1160,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #61437"
+        "source": "S#61437"
       },
       {
         "id": "nvfp4/prefill/o/80/n4096-k4096-a4096-b4096-d4096-single_alpha",
@@ -1116,6 +1182,7 @@
           4096,
           1
         ],
+        "variant": "n4096-k4096-a4096-b4096-d4096-single_alpha",
         "ai": 261.2036667995217,
         "tflops": 186.14602387745876,
         "p50_tflops": 189.78751579423547,
@@ -1123,6 +1190,7 @@
         "p50_ms": 0.01414399966597557,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 4,
@@ -1135,11 +1203,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #61790"
+        "source": "S#61790"
       },
       {
         "id": "nvfp4/prefill/down/2048/captured-single_alpha",
@@ -1156,6 +1225,7 @@
           14336,
           1
         ],
+        "variant": "captured-single_alpha",
         "ai": 3626.498023715415,
         "tflops": 603.9661272726199,
         "p50_tflops": 646.0540654023122,
@@ -1163,6 +1233,7 @@
         "p50_ms": 0.3722879886627197,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor · RN",
         "parameters": {
           "cluster": [
             2,
@@ -1179,11 +1250,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1116"
+        "source": "J#1116"
       },
       {
         "id": "nvfp4/prefill/down/1024/default",
@@ -1200,6 +1272,7 @@
           14336,
           1
         ],
+        "variant": "default",
         "ai": 2420.854881266491,
         "tflops": 526.196215974512,
         "p50_tflops": 512.980676089089,
@@ -1207,6 +1280,7 @@
         "p50_ms": 0.23443199694156647,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor · RN",
         "parameters": {
           "cluster": [
             2,
@@ -1223,11 +1297,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1266"
+        "source": "J#1266"
       }
     ],
     "FP8": [
@@ -1396,6 +1471,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.996587387328206,
         "tflops": 0.3435851059563467,
         "p50_tflops": 0.34583655787955525,
@@ -1403,6 +1479,7 @@
         "p50_ms": 0.09702400118112564,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "auto",
           "scheduler": "static_persistent",
@@ -1417,11 +1494,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #48270"
+        "source": "S#48270"
       },
       {
         "id": "fp8/decode/k/1/default",
@@ -1438,6 +1516,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.995127181328409,
         "tflops": 0.26231412848781754,
         "p50_tflops": 0.2674941529064403,
@@ -1445,6 +1524,7 @@
         "p50_ms": 0.03136000037193298,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "m",
           "scheduler": "static_persistent",
@@ -1459,11 +1539,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #22508"
+        "source": "S#22508"
       },
       {
         "id": "fp8/decode/v/1/default",
@@ -1480,6 +1561,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.995127181328409,
         "tflops": 0.26327350064463256,
         "p50_tflops": 0.2679056833658827,
@@ -1487,6 +1569,7 @@
         "p50_ms": 0.0313120000064373,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "n",
           "scheduler": "static_persistent",
@@ -1501,11 +1584,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #22723"
+        "source": "S#22723"
       },
       {
         "id": "fp8/decode/o/1/default",
@@ -1522,6 +1606,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.996587387328206,
         "tflops": 0.3502051621948095,
         "p50_tflops": 0.3521665822757777,
@@ -1529,6 +1614,7 @@
         "p50_ms": 0.0952800028026104,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "n",
           "scheduler": "static_persistent",
@@ -1543,11 +1629,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #48928"
+        "source": "S#48928"
       },
       {
         "id": "fp8/decode/gate/1/default",
@@ -1564,6 +1651,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.9969353705159356,
         "tflops": 0.4104898321929715,
         "p50_tflops": 0.4176167567219844,
@@ -1571,6 +1659,7 @@
         "p50_ms": 0.28121599555015564,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "auto",
           "scheduler": "static_persistent",
@@ -1585,11 +1674,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #49191"
+        "source": "S#49191"
       },
       {
         "id": "fp8/decode/up/1/default",
@@ -1606,6 +1696,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.9969353705159356,
         "tflops": 0.43526301027646674,
         "p50_tflops": 0.4473609803226154,
@@ -1613,6 +1704,7 @@
         "p50_ms": 0.2643520087003708,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 1,
           "stages": 2,
@@ -1625,11 +1717,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #49444"
+        "source": "S#49444"
       },
       {
         "id": "fp8/decode/down/1/default",
@@ -1646,6 +1739,7 @@
           14336,
           1
         ],
+        "variant": "default",
         "ai": 1.998675406794364,
         "tflops": 0.392956543751505,
         "p50_tflops": 0.40285576358322056,
@@ -1653,6 +1747,7 @@
         "p50_ms": 0.29151999950408936,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "m",
           "scheduler": "static_persistent",
@@ -1667,11 +1762,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #23649"
+        "source": "S#23649"
       },
       {
         "id": "fp8/decode/head/1/default",
@@ -1688,6 +1784,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.9970590344670975,
         "tflops": 0.47471347558276045,
         "p50_tflops": 0.513204407628322,
@@ -1695,6 +1792,7 @@
         "p50_ms": 2.0472800731658936,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 1",
         "parameters": {
           "raster": "auto",
           "scheduler": "static_persistent",
@@ -1709,11 +1807,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #49918"
+        "source": "S#49918"
       },
       {
         "id": "fp8/prefill/qkv/2048/default",
@@ -1730,6 +1829,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1754.4495259341886,
         "tflops": 374.7008097984577,
         "p50_tflops": 377.1485122904964,
@@ -1737,6 +1837,7 @@
         "p50_ms": 0.2733120024204254,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 7",
         "parameters": {
           "raster": "auto",
           "scheduler": "static_persistent",
@@ -1758,11 +1859,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1246"
+        "source": "A#1246"
       },
       {
         "id": "fp8/prefill/o/2048/default",
@@ -1779,6 +1881,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1637.4405621706032,
         "tflops": 361.1606723008274,
         "p50_tflops": 364.0419824893821,
@@ -1786,6 +1889,7 @@
         "p50_ms": 0.18876799941062927,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 7",
         "parameters": {
           "raster": "n",
           "scheduler": "static_persistent",
@@ -1808,11 +1912,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1772"
+        "source": "A#1772"
       },
       {
         "id": "fp8/prefill/gate_up/2048/default",
@@ -1829,6 +1934,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1976.3810036686748,
         "tflops": 275.94302138533453,
         "p50_tflops": 291.22935200820945,
@@ -1836,6 +1942,7 @@
         "p50_ms": 1.65174400806427,
         "backend": "tvm",
         "implementation": "tvm_tirx_thor_adapted_fp8",
+        "kernel": "thor_adapted_fp8_bmm · MMA K32",
         "parameters": {
           "cluster": [
             2,
@@ -1858,11 +1965,12 @@
             4266000000
           ]
         },
-        "stability": "tied",
+        "selection_outcome": "unstable_comparison",
+        "stability": "unstable_comparison",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #216"
+        "source": "A#216"
       },
       {
         "id": "fp8/prefill/down/2048/default",
@@ -1879,6 +1987,7 @@
           14336,
           1
         ],
+        "variant": "default",
         "ai": 2293.2225259704755,
         "tflops": 243.8904491507055,
         "p50_tflops": 240.63367182512118,
@@ -1886,6 +1995,7 @@
         "p50_ms": 0.9995200037956238,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 7",
         "parameters": {
           "raster": "auto",
           "scheduler": "static_persistent",
@@ -1907,11 +2017,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #936"
+        "source": "A#936"
       },
       {
         "id": "fp8/prefill/head/1/default",
@@ -1928,6 +2039,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.9970590344670975,
         "tflops": 0.5055257488395873,
         "p50_tflops": 0.5284523337120909,
@@ -1935,6 +2047,7 @@
         "p50_ms": 1.988207995891571,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "n",
           "scheduler": "static_persistent",
@@ -1949,11 +2062,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #51113"
+        "source": "S#51113"
       },
       {
         "id": "fp8/decode/qkv/64/default",
@@ -1970,6 +2084,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 122.76371015737045,
         "tflops": 27.62589524816552,
         "p50_tflops": 27.923244566896418,
@@ -1977,6 +2092,7 @@
         "p50_ms": 0.11535999923944473,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "n",
           "scheduler": "static_persistent",
@@ -1991,11 +2107,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #51366"
+        "source": "S#51366"
       },
       {
         "id": "fp8/decode/o/64/default",
@@ -2012,6 +2129,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 122.15292764259607,
         "tflops": 21.08942768217933,
         "p50_tflops": 21.267268168957564,
@@ -2019,6 +2137,7 @@
         "p50_ms": 0.10097600147128105,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "auto",
           "scheduler": "static_persistent",
@@ -2033,11 +2152,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #25574"
+        "source": "S#25574"
       },
       {
         "id": "fp8/decode/gate_up/64/default",
@@ -2054,6 +2174,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 123.73594964609397,
         "tflops": 27.934308711743924,
         "p50_tflops": 29.106361838952196,
@@ -2061,6 +2182,7 @@
         "p50_ms": 0.5164640247821808,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "n",
           "scheduler": "static_persistent",
@@ -2075,11 +2197,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #51840"
+        "source": "S#51840"
       },
       {
         "id": "fp8/decode/down/64/default",
@@ -2096,6 +2219,7 @@
           14336,
           1
         ],
+        "variant": "default",
         "ai": 124.89791681732909,
         "tflops": 25.10757265336852,
         "p50_tflops": 25.37063137702528,
@@ -2103,6 +2227,7 @@
         "p50_ms": 0.2962559908628464,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "m",
           "scheduler": "static_persistent",
@@ -2117,11 +2242,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #52066"
+        "source": "S#52066"
       },
       {
         "id": "fp8/decode/head/64/default",
@@ -2138,6 +2264,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 123.94380850233549,
         "tflops": 31.859996520586236,
         "p50_tflops": 32.41368778029479,
@@ -2145,6 +2272,7 @@
         "p50_ms": 2.0745280981063843,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "n",
           "scheduler": "static_persistent",
@@ -2159,11 +2287,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #52329"
+        "source": "S#52329"
       },
       {
         "id": "fp8/prefill/head/2/default",
@@ -2180,6 +2309,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 3.9921405370294614,
         "tflops": 1.0358165876695569,
         "p50_tflops": 1.0561397756036537,
@@ -2187,6 +2317,7 @@
         "p50_ms": 1.9896479845046997,
         "backend": "cutlass_evt",
         "implementation": "cutlass_evt",
+        "kernel": "CUTLASS EVT · variant 9",
         "parameters": {
           "raster": "m",
           "scheduler": "static_persistent",
@@ -2201,11 +2332,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #26544"
+        "source": "S#26544"
       },
       {
         "id": "fp8/prefill/o/2048/constructed_tensor",
@@ -2222,6 +2354,7 @@
           4096,
           1
         ],
+        "variant": "constructed_tensor",
         "ai": 1638.3996875000596,
         "tflops": 339.7413037042744,
         "p50_tflops": 341.3580653500482,
@@ -2229,6 +2362,7 @@
         "p50_ms": 0.20131200551986694,
         "backend": "tvm",
         "implementation": "tvm_tirx_thor_adapted_fp8",
+        "kernel": "thor_adapted_fp8_bmm · MMA K32",
         "parameters": {
           "cluster": [
             2,
@@ -2259,11 +2393,12 @@
             3200000000
           ]
         },
+        "selection_outcome": "stable_winner",
         "stability": "stable_winner",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1568"
+        "source": "A#1568"
       },
       {
         "id": "fp8/decode/down/64/constructed_tensor",
@@ -2280,6 +2415,7 @@
           14336,
           1
         ],
+        "variant": "constructed_tensor",
         "ai": 124.9324452608468,
         "tflops": 24.959123170947937,
         "p50_tflops": 25.25195145552975,
@@ -2287,6 +2423,7 @@
         "p50_ms": 0.29764799773693085,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 1,
           "stages": 2,
@@ -2299,11 +2436,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #29878"
+        "source": "S#29878"
       },
       {
         "id": "fp8/prefill/o/80/n4096-k4096-a4096-b4096-d4096-fp8_tensor",
@@ -2320,6 +2458,7 @@
           4096,
           1
         ],
+        "variant": "n4096-k4096-a4096-b4096-d4096-fp8_tensor",
         "ai": 151.14384335728343,
         "tflops": 144.00476774528823,
         "p50_tflops": 149.39652166890272,
@@ -2327,6 +2466,7 @@
         "p50_ms": 0.017967999912798405,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 4,
@@ -2339,11 +2479,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "same_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261211T134921Z_thor_l1_study · results.jsonl #30357"
+        "source": "S#30357"
       }
     ],
     "BF16": [
@@ -2512,6 +2653,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 0.9995119570522206,
         "tflops": 0.17077631975965013,
         "p50_tflops": 0.17198228376767924,
@@ -2519,6 +2661,7 @@
         "p50_ms": 0.19510400295257568,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 4,
           "stages": 2,
@@ -2531,11 +2674,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #444"
+        "source": "J#444"
       },
       {
         "id": "bf16/decode/k/1/default",
@@ -2552,6 +2696,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 0.9987807851743478,
         "tflops": 0.17283816095884844,
         "p50_tflops": 0.17569973754158985,
@@ -2559,6 +2704,7 @@
         "p50_ms": 0.04774399846792221,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 4,
@@ -2571,11 +2717,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #366"
+        "source": "J#366"
       },
       {
         "id": "bf16/decode/v/1/default",
@@ -2592,6 +2739,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 0.9987807851743478,
         "tflops": 0.1755476122965808,
         "p50_tflops": 0.17558205429969811,
@@ -2599,6 +2747,7 @@
         "p50_ms": 0.047775998711586,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 4,
@@ -2611,11 +2760,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #561"
+        "source": "J#561"
       },
       {
         "id": "bf16/decode/o/1/default",
@@ -2632,6 +2782,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 0.9995119570522206,
         "tflops": 0.17086916145054262,
         "p50_tflops": 0.1755232717769147,
@@ -2639,6 +2790,7 @@
         "p50_ms": 0.19116799533367157,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 1,
           "stages": 2,
@@ -2651,11 +2803,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #958"
+        "source": "J#958"
       },
       {
         "id": "bf16/decode/gate/1/default",
@@ -2672,6 +2825,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 0.999686203409923,
         "tflops": 0.2210228171444575,
         "p50_tflops": 0.2288325144308645,
@@ -2679,6 +2833,7 @@
         "p50_ms": 0.5132160186767578,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 4,
           "stages": 2,
@@ -2691,11 +2846,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #802"
+        "source": "J#802"
       },
       {
         "id": "bf16/decode/up/1/default",
@@ -2712,6 +2868,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 0.999686203409923,
         "tflops": 0.22661025098994275,
         "p50_tflops": 0.22907533545279413,
@@ -2719,6 +2876,7 @@
         "p50_ms": 0.5126720070838928,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 3,
@@ -2731,11 +2889,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #997"
+        "source": "J#997"
       },
       {
         "id": "bf16/decode/down/1/default",
@@ -2752,6 +2911,7 @@
           14336,
           1
         ],
+        "variant": "default",
         "ai": 0.999686203409923,
         "tflops": 0.21517608740002486,
         "p50_tflops": 0.22479577327831027,
@@ -2759,6 +2919,7 @@
         "p50_ms": 0.5224320292472839,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 4,
           "stages": 2,
@@ -2778,11 +2939,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #384"
+        "source": "A#384"
       },
       {
         "id": "bf16/decode/head/1/default",
@@ -2799,6 +2961,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 0.9997481259253449,
         "tflops": 0.24879455890169183,
         "p50_tflops": 0.24840017158803712,
@@ -2806,6 +2969,7 @@
         "p50_ms": 4.22976016998291,
         "backend": "tvm",
         "implementation": "tvm_tirx_upstream",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 4,
           "stages": 3,
@@ -2823,11 +2987,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #105"
+        "source": "A#105"
       },
       {
         "id": "bf16/prefill/q/2048/default",
@@ -2844,6 +3009,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1024.0,
         "tflops": 196.37866825794973,
         "p50_tflops": 209.83814873511525,
@@ -2851,6 +3017,7 @@
         "p50_ms": 0.3274880051612854,
         "backend": "tvm",
         "implementation": "tvm_tirx_upstream",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 4,
           "stages": 4,
@@ -2868,11 +3035,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1223"
+        "source": "A#1223"
       },
       {
         "id": "bf16/prefill/k/2048/default",
@@ -2889,6 +3057,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 585.1428571428571,
         "tflops": 167.6941382044901,
         "p50_tflops": 179.1958987934068,
@@ -2896,6 +3065,7 @@
         "p50_ms": 0.09587199985980988,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 8,
@@ -2908,11 +3078,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1415"
+        "source": "J#1415"
       },
       {
         "id": "bf16/prefill/v/2048/default",
@@ -2929,6 +3100,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 585.1428571428571,
         "tflops": 162.03894424561005,
         "p50_tflops": 178.8377430422801,
@@ -2936,6 +3108,7 @@
         "p50_ms": 0.0960640013217926,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 1,
           "stages": 4,
@@ -2946,11 +3119,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1498"
+        "source": "J#1498"
       },
       {
         "id": "bf16/prefill/o/2048/default",
@@ -2967,6 +3141,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1024.0,
         "tflops": 187.79790834492513,
         "p50_tflops": 202.1541676194563,
@@ -2974,6 +3149,7 @@
         "p50_ms": 0.3399359881877899,
         "backend": "tvm",
         "implementation": "tvm_tirx_upstream",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 4,
           "stages": 4,
@@ -2991,11 +3167,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #1388"
+        "source": "A#1388"
       },
       {
         "id": "bf16/prefill/gate/2048/default",
@@ -3012,6 +3189,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1246.608695652174,
         "tflops": 144.510548421518,
         "p50_tflops": 157.98618311279398,
@@ -3019,6 +3197,7 @@
         "p50_ms": 1.5224000215530396,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 4,
           "stages": 4,
@@ -3029,11 +3208,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1305"
+        "source": "J#1305"
       },
       {
         "id": "bf16/prefill/up/2048/default",
@@ -3050,6 +3230,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1246.608695652174,
         "tflops": 138.99373975476962,
         "p50_tflops": 160.23948036399472,
@@ -3057,6 +3238,7 @@
         "p50_ms": 1.500991940498352,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 4,
           "stages": 4,
@@ -3067,11 +3249,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1233"
+        "source": "J#1233"
       },
       {
         "id": "bf16/prefill/down/2048/default",
@@ -3088,6 +3271,7 @@
           14336,
           1
         ],
+        "variant": "default",
         "ai": 1246.608695652174,
         "tflops": 105.1611922569685,
         "p50_tflops": 107.05912055972118,
@@ -3095,6 +3279,7 @@
         "p50_ms": 2.2465920448303223,
         "backend": "tvm",
         "implementation": "tvm_tirx_upstream",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 4,
           "stages": 3,
@@ -3112,11 +3297,12 @@
             4266000000
           ]
         },
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T062227Z_thor_l1_adaptive · results.jsonl #428"
+        "source": "A#428"
       },
       {
         "id": "bf16/prefill/head/1/default",
@@ -3133,6 +3319,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 0.9997481259253449,
         "tflops": 0.2502962757554191,
         "p50_tflops": 0.25361914287631115,
@@ -3140,6 +3327,7 @@
         "p50_ms": 4.1427202224731445,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 1,
           "stages": 4,
@@ -3150,11 +3338,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1344"
+        "source": "J#1344"
       },
       {
         "id": "bf16/decode/q/64/default",
@@ -3171,6 +3360,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 62.06060606060606,
         "tflops": 10.815139583180752,
         "p50_tflops": 10.874876346282948,
@@ -3178,6 +3368,7 @@
         "p50_ms": 0.1974720060825348,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 4,
@@ -3190,11 +3381,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #483"
+        "source": "J#483"
       },
       {
         "id": "bf16/decode/k/64/default",
@@ -3211,6 +3403,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 59.36231884057971,
         "tflops": 10.38769505520597,
         "p50_tflops": 10.768431398113345,
@@ -3218,6 +3411,7 @@
         "p50_ms": 0.049855999648571014,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 1,
           "stages": 3,
@@ -3230,11 +3424,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #919"
+        "source": "J#919"
       },
       {
         "id": "bf16/decode/v/64/default",
@@ -3251,6 +3446,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 59.36231884057971,
         "tflops": 10.415311754535704,
         "p50_tflops": 10.68612508595684,
@@ -3258,6 +3454,7 @@
         "p50_ms": 0.05023999884724617,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 4,
           "stages": 3,
@@ -3270,11 +3467,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1036"
+        "source": "J#1036"
       },
       {
         "id": "bf16/decode/o/64/default",
@@ -3291,6 +3489,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 62.06060606060606,
         "tflops": 10.82049370648917,
         "p50_tflops": 10.883695244836632,
@@ -3298,6 +3497,7 @@
         "p50_ms": 0.19731199741363525,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 1,
           "stages": 4,
@@ -3308,11 +3508,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #405"
+        "source": "J#405"
       },
       {
         "id": "bf16/decode/gate/64/default",
@@ -3329,6 +3530,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 62.73960612691466,
         "tflops": 14.310190686059004,
         "p50_tflops": 14.475596898404548,
@@ -3336,6 +3538,7 @@
         "p50_ms": 0.5192319750785828,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 4,
           "stages": 3,
@@ -3346,11 +3549,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #327"
+        "source": "J#327"
       },
       {
         "id": "bf16/decode/up/64/default",
@@ -3367,6 +3571,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 62.73960612691466,
         "tflops": 14.020435002720895,
         "p50_tflops": 14.373723307487454,
@@ -3374,6 +3579,7 @@
         "p50_ms": 0.5229120254516602,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 3,
@@ -3386,11 +3592,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #522"
+        "source": "J#522"
       },
       {
         "id": "bf16/decode/down/64/default",
@@ -3407,6 +3614,7 @@
           14336,
           1
         ],
+        "variant": "default",
         "ai": 62.73960612691466,
         "tflops": 13.645933536678982,
         "p50_tflops": 14.313285502330054,
@@ -3414,6 +3622,7 @@
         "p50_ms": 0.5251200199127197,
         "backend": "triton",
         "implementation": "triton",
+        "kernel": "grouped",
         "parameters": {
           "group": 4,
           "stages": 2,
@@ -3426,11 +3635,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "reference_drift",
         "reference_warning": "reference_drift",
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #288"
+        "source": "J#288"
       },
       {
         "id": "bf16/decode/head/64/default",
@@ -3447,6 +3657,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 62.98443878333998,
         "tflops": 16.292003178073312,
         "p50_tflops": 16.323798777088065,
@@ -3454,6 +3665,7 @@
         "p50_ms": 4.119328022003174,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 4,
           "stages": 3,
@@ -3464,11 +3676,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "cold",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #880"
+        "source": "J#880"
       },
       {
         "id": "bf16/prefill/head/2/default",
@@ -3485,6 +3698,7 @@
           4096,
           1
         ],
+        "variant": "default",
         "ai": 1.9989927573996775,
         "tflops": 0.5112693998194406,
         "p50_tflops": 0.5236483258193045,
@@ -3492,6 +3706,7 @@
         "p50_ms": 4.0128960609436035,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 21",
         "parameters": {
           "algo_id": 21,
           "lt_version": 130100,
@@ -3503,11 +3718,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #600"
+        "source": "J#600"
       },
       {
         "id": "bf16/prefill/o/80/n4096-k4096-a4096-b4096-d4096-BF16",
@@ -3524,6 +3740,7 @@
           4096,
           1
         ],
+        "variant": "n4096-k4096-a4096-b4096-d4096-BF16",
         "ai": 76.99248120300751,
         "tflops": 43.251801825842726,
         "p50_tflops": 41.73436944011291,
@@ -3531,6 +3748,7 @@
         "p50_ms": 0.06431999802589417,
         "backend": "cublaslt",
         "implementation": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
           "algo_id": 66,
           "cluster": 4,
@@ -3543,11 +3761,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1076"
+        "source": "J#1076"
       },
       {
         "id": "bf16/prefill/head/2/last_strided",
@@ -3564,6 +3783,7 @@
           4194304,
           1
         ],
+        "variant": "last_strided",
         "ai": 1.9989927573996775,
         "tflops": 0.523377595138041,
         "p50_tflops": 0.5231143740898984,
@@ -3571,6 +3791,7 @@
         "p50_ms": 4.016992092132568,
         "backend": "tvm",
         "implementation": "upstream_thor",
+        "kernel": "upstream_thor",
         "parameters": {
           "group": 1,
           "stages": 3,
@@ -3581,11 +3802,12 @@
         },
         "frequency_profile": "archived_uncontrolled",
         "frequency": null,
+        "selection_outcome": "cross_backend_tie",
         "stability": "tied",
         "reference_warning": null,
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "20261212T051036Z_thor_l1_joint · results.jsonl #1376"
+        "source": "J#1376"
       }
     ]
   }

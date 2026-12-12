@@ -48,6 +48,14 @@ const scalingLabels = {
 };
 const backendLabels = {cutlass: "CUTLASS", cutlass_evt: "CUTLASS EVT", cublaslt: "cuBLASLt",
   triton: "Triton", tvm: "TVM TIRx"};
+const outcomeLabels = {
+  cross_backend_tie: ["跨后端持平", "Tie across backends"],
+  same_backend_tie: ["同后端配置持平", "Tie within one backend"],
+  unstable_comparison: ["对照未通过稳定性门槛，排名未定", "Unstable competitors · ranking unresolved"],
+  stable_winner: ["同场领先，选中配置通过重放", "Led the measured round · selection replayed"],
+  archived_lead: ["该批次领先", "Led the archived round"],
+  only_available_backend: ["仅一个后端有结果", "Only one backend measured"]
+};
 const frequencyLabels = {full: ["满频", "Full clocks"], dynamic_maxn: ["动态 MAXN", "Dynamic MAXN"],
   emc3200: ["稳定 EMC 3200", "Stable EMC 3200"], emc4266_observed: ["稳定 EMC 4266", "Stable EMC 4266"],
   archived_uncontrolled: ["历史档 · 无频率门禁", "Archived · no clock gate"]};
@@ -59,12 +67,22 @@ function translated(labels, code) {
   return labels[code] ? tr(...labels[code]) : code;
 }
 
-function parameterText(parameters) {
-  return Object.entries(parameters).map(([key,value]) => {
+function variantText(pt) {
+  if (pt.variant === "last_strided") return tr("跨步输入", "Strided input");
+  if (pt.variant === "constructed_tensor") return tr("真实输入重新量化", "Requantized inputs");
+  if (pt.variant === "captured-single_alpha") return tr("独立采集的单 α 输入", "Separate single-α capture");
+  return "";
+}
+
+function parameterText(parameters, backend) {
+  return Object.entries(parameters).filter(([, value]) => value != null).map(([key,value]) => {
+    const isLtId = backend === "cublaslt" && ["tile", "stages", "cluster"].includes(key);
+    const label = (parameterLabels[key] ?? key) + (isLtId ? " ID" : "");
     const formatted = Array.isArray(value) ? value.join("×") :
       typeof value === "object" ? Object.entries(value).map(([axis, size]) => axis + "=" + size).join(", ") :
+      key === "lt_version" ? Math.floor(value / 10000) + "." + Math.floor(value / 100) % 100 :
       key === "workspace_bytes" ? value + " B" : String(value);
-    return (parameterLabels[key] ?? key) + " " + formatted;
+    return label + " " + formatted;
   }).join(" · ");
 }
 
@@ -225,7 +243,7 @@ function mountApp(devices) {
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
     const hasMaximum = pt.max_tflops != null;
-    reading.p50.hidden = pt.p50_tflops == null;
+    reading.p50.hidden = !hasMaximum || pt.p50_tflops == null;
     reading.maximum.hidden = !hasMaximum;
     if (hasMaximum) {
       const digits = pt.tflops < 5 ? 4 : 2;
@@ -244,8 +262,11 @@ function mountApp(devices) {
     if (pt.evidence_kind) fields.push([tr("测量类别", "Measurement"), translated(evidenceLabels, pt.evidence_kind)]);
     if (pt.p50_ms != null) fields.push([tr("P50 延迟", "P50 latency"), pt.p50_ms.toPrecision(5) + " ms"]);
     if (pt.scale_mode) fields.push([tr("缩放合同", "Scaling"), translated(scalingLabels, pt.scale_mode)]);
+    if (variantText(pt)) fields.push([tr("输入", "Input"), variantText(pt)]);
+    if (Array.isArray(pt.activation_stride)) fields.push([tr("激活步长", "Activation stride"), pt.activation_stride.join(", ")]);
     if (pt.backend) fields.push([tr("选中后端", "Selected backend"), backendLabels[pt.backend] ?? pt.backend]);
-    const parameters = parameterText(pt.parameters ?? {});
+    if (pt.kernel) fields.push([tr("核实现", "Kernel"), pt.kernel]);
+    const parameters = parameterText(pt.parameters ?? {}, pt.backend);
     if (parameters) fields.push([tr("配置", "Configuration"), parameters]);
     if (pt.frequency_profile) {
       const clocks = ["gpu_hz", "memory_hz"].flatMap((key, index) => {
@@ -257,9 +278,12 @@ function mountApp(devices) {
       fields.push([tr("频率档", "Clock profile"), [translated(frequencyLabels, pt.frequency_profile), ...clocks].join(" · ")]);
     }
     if (pt.reference_warning) fields.push([tr("稳定性", "Stability"),
-      tr("历史参考漂移，保留实测及重放记录", "Historical reference drift; measured and replayed")]);
+      tr("历史参考漂移，保留实测及重放记录", "Historical reference drift. Measurement and replay retained.")]);
+    if (Object.hasOwn(outcomeLabels, pt.selection_outcome)) {
+      fields.push([tr("选型结果", "Selection"), translated(outcomeLabels, pt.selection_outcome)]);
+    }
     else if (pt.stability === "tied") fields.push([tr("稳定性", "Stability"), tr("配对持平", "Paired tie")]);
-    else if (pt.stability === "stable_winner") fields.push([tr("稳定性", "Stability"), tr("领先通过重放", "Lead verified in replay")]);
+    else if (pt.stability === "stable_winner") fields.push([tr("选型结果", "Selection"), translated(outcomeLabels, "stable_winner")]);
     if (pt.source) fields.push([tr("数据来源", "Source"), pt.source]);
     reading.evidence.hidden = !fields.length;
     reading.evidence.replaceChildren(...fields.map(([name, value]) => {
@@ -419,6 +443,8 @@ function mountApp(devices) {
       const caption = shape ? [grouped ? shape : name] : [];
       if (pt.evidence_kind) caption.push(translated(evidenceLabels, pt.evidence_kind));
       if (pt.scale_mode && pt.scale_mode !== "BF16") caption.push(translated(scalingLabels, pt.scale_mode));
+      if (variantText(pt)) caption.push(variantText(pt));
+      if (pt.selection_outcome === "unstable_comparison") caption.push(tr("对照不稳", "Unstable comparison"));
       if (pt.reference_warning) caption.push(tr("参考漂移", "Reference drift"));
       if (outside) caption.push(tr("图外", "Outside view"));
       if (!hasValue) caption.push(tr("待重测", "Pending retest"));

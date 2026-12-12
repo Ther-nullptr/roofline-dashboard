@@ -1,5 +1,5 @@
 {
-  "schema": "thor-l1-public-v1",
+  "schema": "thor-l1-public-v2",
   "coverage": {
     "BF16": {
       "planned": 27,
@@ -35,6 +35,7 @@
         "m": 1,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -128,14 +129,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1548
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 444
       },
       "measurements": [
@@ -145,7 +146,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 31395
           },
           "frequency": null,
@@ -182,7 +183,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 5482
           },
           "frequency": null,
@@ -219,7 +220,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 444
           },
           "frequency": null,
@@ -327,6 +328,7 @@
         "m": 1,
         "n": 1024,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -416,14 +418,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1538
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 366
       },
       "measurements": [
@@ -433,7 +435,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 32087
           },
           "frequency": null,
@@ -470,7 +472,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 6156
           },
           "frequency": null,
@@ -507,7 +509,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 366
           },
           "frequency": null,
@@ -608,6 +610,7 @@
         "m": 1,
         "n": 1024,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -697,14 +700,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1563
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 561
       },
       "measurements": [
@@ -714,7 +717,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 32804
           },
           "frequency": null,
@@ -751,7 +754,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 6860
           },
           "frequency": null,
@@ -788,7 +791,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 561
           },
           "frequency": null,
@@ -872,6 +875,7 @@
         "m": 1,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -965,14 +969,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1628
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 958
       },
       "measurements": [
@@ -982,7 +986,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 33553
           },
           "frequency": null,
@@ -1019,7 +1023,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 7637
           },
           "frequency": null,
@@ -1056,7 +1060,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 958
           },
           "frequency": null,
@@ -1164,6 +1168,7 @@
         "m": 1,
         "n": 14336,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -1257,14 +1262,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1608
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 802
       },
       "measurements": [
@@ -1274,7 +1279,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 34343
           },
           "frequency": null,
@@ -1311,7 +1316,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 8417
           },
           "frequency": null,
@@ -1348,7 +1353,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 802
           },
           "frequency": null,
@@ -1462,6 +1467,7 @@
         "m": 1,
         "n": 14336,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -1552,14 +1558,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1633
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 997
       },
       "measurements": [
@@ -1569,7 +1575,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 35234
           },
           "frequency": null,
@@ -1606,7 +1612,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 9305
           },
           "frequency": null,
@@ -1643,7 +1649,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 997
           },
           "frequency": null,
@@ -1739,6 +1745,7 @@
         "m": 1,
         "n": 4096,
         "k": 14336,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -1832,14 +1839,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 507
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 384
       },
       "measurements": [
@@ -1849,7 +1856,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 35921
           },
           "frequency": null,
@@ -1886,7 +1893,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 63246
           },
           "frequency": null,
@@ -1923,7 +1930,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 10157
           },
           "frequency": null,
@@ -1960,7 +1967,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 66604
           },
           "frequency": null,
@@ -1999,7 +2006,7 @@
             0
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 763
           },
           "frequency": null,
@@ -2044,7 +2051,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1879
           },
           "frequency": null,
@@ -2091,7 +2098,7 @@
             7
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 589
           },
           "frequency": {
@@ -2143,7 +2150,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 895
           },
           "frequency": {
@@ -2187,6 +2194,60 @@
                 "median_ms": 0.5300480127334595
               }
             }
+          },
+          "near_optimal": {
+            "cross_backend": [
+              {
+                "backend": "cublaslt",
+                "candidate_id": "f7582d4f6a812b9717fdb39ce19195bb8818d0d8f7018d3685b3d6494680eac9",
+                "p50_ms": 0.5283839702606201,
+                "paired_saved_percent_median": 2.5527284361150517
+              },
+              {
+                "backend": "cublaslt",
+                "candidate_id": "c9b6e639490fdd34807114e24ba3e0c94181ff8058edacc43022ee55fcb1b152",
+                "p50_ms": 0.5298879742622375,
+                "paired_saved_percent_median": 2.966054827749205
+              },
+              {
+                "backend": "tvm",
+                "candidate_id": "a6fe9f7f85e0ddbf433f7530589dae54f7e69540f5c821d16c6c059ec1402c31",
+                "p50_ms": 0.5300480127334595,
+                "paired_saved_percent_median": 1.9897470388273522
+              },
+              {
+                "backend": "tvm",
+                "candidate_id": "4177ccffa8ca9ceab6dc8a76fe0d29a408e7433a2b568f10339b2fb87b18e0fa",
+                "p50_ms": 0.5315200090408325,
+                "paired_saved_percent_median": 2.9641308694421067
+              },
+              {
+                "backend": "tvm",
+                "candidate_id": "09765fbac9ec6c70770b427c38b3f261d44fc41c0cd151adba7b30f2fa8ad822",
+                "p50_ms": 0.5330560207366943,
+                "paired_saved_percent_median": 3.3821713858093103
+              },
+              {
+                "backend": "cutlass",
+                "candidate_id": "926438c1f53b644e44af313cd13532c1860b33ac08cebf6739004c3d1d4ae4a9",
+                "p50_ms": 0.5337280035018921,
+                "paired_saved_percent_median": 3.3681602644204585
+              },
+              {
+                "backend": "cutlass",
+                "candidate_id": "2602fb2b88e2bd06c11f67508d2d6a44ea5ebb5e0f34386dee2e4b0733b5b3d1",
+                "p50_ms": 0.5341759920120239,
+                "paired_saved_percent_median": 3.6956956567046886
+              }
+            ],
+            "same_backend": [
+              {
+                "backend": "triton",
+                "candidate_id": "3b9a9363d4a452e46ab18b360dd40d4ee166a6adff4c0e9a6af6f72dceecdaec",
+                "p50_ms": 0.5160959959030151,
+                "paired_saved_percent_median": 0.08092760498701436
+              }
+            ]
           }
         },
         {
@@ -2197,7 +2258,7 @@
             14
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 83
           },
           "frequency": {
@@ -2249,7 +2310,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 384
           },
           "frequency": {
@@ -2356,6 +2417,19 @@
           "cohort": "adaptive-paced-emc4266_observed-lt-130100",
           "candidate_id": "ee99cab9a598b47d7e7d05aae6371382b7fdf150b9ec042410e6d99fda36977c",
           "p50_ms": 0.5150399804115295,
+          "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 895
+          },
+          "frequency": {
+            "gpu_hz": [
+              1575000000
+            ],
+            "memory_hz": [
+              4266000000
+            ]
+          },
           "tied_candidate_ids": [
             "09765fbac9ec6c70770b427c38b3f261d44fc41c0cd151adba7b30f2fa8ad822",
             "2602fb2b88e2bd06c11f67508d2d6a44ea5ebb5e0f34386dee2e4b0733b5b3d1",
@@ -2365,8 +2439,18 @@
             "a6fe9f7f85e0ddbf433f7530589dae54f7e69540f5c821d16c6c059ec1402c31",
             "c9b6e639490fdd34807114e24ba3e0c94181ff8058edacc43022ee55fcb1b152",
             "f7582d4f6a812b9717fdb39ce19195bb8818d0d8f7018d3685b3d6494680eac9"
-          ],
+          ]
+        },
+        "full": {
+          "status": "tied",
+          "cohort": "adaptive-paced-full-lt-130400",
+          "candidate_id": "3b9a9363d4a452e46ab18b360dd40d4ee166a6adff4c0e9a6af6f72dceecdaec",
+          "p50_ms": 0.5224320292472839,
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 384
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -2375,16 +2459,6 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 895
-          }
-        },
-        "full": {
-          "status": "tied",
-          "cohort": "adaptive-paced-full-lt-130400",
-          "candidate_id": "3b9a9363d4a452e46ab18b360dd40d4ee166a6adff4c0e9a6af6f72dceecdaec",
-          "p50_ms": 0.5224320292472839,
           "tied_candidate_ids": [
             "09765fbac9ec6c70770b427c38b3f261d44fc41c0cd151adba7b30f2fa8ad822",
             "1364e10456534f85da20e74bea0aadca5fd72ce7bc63f90bf1e799a345cfd6e7",
@@ -2394,20 +2468,7 @@
             "926438c1f53b644e44af313cd13532c1860b33ac08cebf6739004c3d1d4ae4a9",
             "a6fe9f7f85e0ddbf433f7530589dae54f7e69540f5c821d16c6c059ec1402c31",
             "ee99cab9a598b47d7e7d05aae6371382b7fdf150b9ec042410e6d99fda36977c"
-          ],
-          "absolute_latency_variable": false,
-          "frequency": {
-            "gpu_hz": [
-              1575000000
-            ],
-            "memory_hz": [
-              4266000000
-            ]
-          },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 384
-          }
+          ]
         }
       },
       "selection_outcome": "cross_backend_tie",
@@ -2429,6 +2490,7 @@
         "m": 1,
         "n": 128256,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -2520,14 +2582,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 291
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 105
       },
       "measurements": [
@@ -2537,7 +2599,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 36599
           },
           "frequency": null,
@@ -2574,7 +2636,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 10836
           },
           "frequency": null,
@@ -2611,7 +2673,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 841
           },
           "frequency": null,
@@ -2658,7 +2720,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 784
           },
           "frequency": {
@@ -2673,7 +2735,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1092
           },
           "frequency": {
@@ -2717,6 +2779,60 @@
                 "median_ms": 4.229119777679443
               }
             }
+          },
+          "near_optimal": {
+            "cross_backend": [
+              {
+                "backend": "cublaslt",
+                "candidate_id": "ec33cd778e986bc0940e80b23a230f0bd08b7f88a0aaabaa83434786172e3c11",
+                "p50_ms": 4.316415786743164,
+                "paired_saved_percent_median": 0.7065105180855125
+              },
+              {
+                "backend": "cublaslt",
+                "candidate_id": "0e7f74c401a1bf1cf4c3c3641a6c827214b5f7aa3a2ddefd96017c69dfafa77a",
+                "p50_ms": 4.3263678550720215,
+                "paired_saved_percent_median": 1.814789569655913
+              },
+              {
+                "backend": "triton",
+                "candidate_id": "e7f3a627efe90b0419d2d10cb8b5bf9590e51450400d8d652a417cbf3494873c",
+                "p50_ms": 4.420608043670654,
+                "paired_saved_percent_median": 4.368629854508086
+              },
+              {
+                "backend": "cutlass",
+                "candidate_id": "bd7203cd197ea4224b08067d63dcf41c3b14921457c034547b58c1958c07bcd9",
+                "p50_ms": 4.4800639152526855,
+                "paired_saved_percent_median": 5.6013517289091705
+              },
+              {
+                "backend": "triton",
+                "candidate_id": "641f7960f7cfc1e511447ca7c43774ccb80d63c54e9c943f6f2241b41acd61fc",
+                "p50_ms": 4.502336025238037,
+                "paired_saved_percent_median": 4.765254403901843
+              },
+              {
+                "backend": "cutlass",
+                "candidate_id": "81aeb4bdaa35e3bc559b9b2a83d83e136814d78b34c4754f609c1c97e13aa3ac",
+                "p50_ms": 4.577311992645264,
+                "paired_saved_percent_median": 6.090358912279874
+              }
+            ],
+            "same_backend": [
+              {
+                "backend": "tvm",
+                "candidate_id": "e0dddba5a2c592ac243dbc4d44147135573a0eeedc402dd371c0816bb35ceccd",
+                "p50_ms": 4.241407871246338,
+                "paired_saved_percent_median": -0.09406573152184361
+              },
+              {
+                "backend": "tvm",
+                "candidate_id": "60cfcfc69563f294473bc0330e796a7672f07b5eff371b07d5dc9e426ffd73ff",
+                "p50_ms": 4.273087978363037,
+                "paired_saved_percent_median": 2.300633193279447
+              }
+            ]
           }
         },
         {
@@ -2725,7 +2841,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 105
           },
           "frequency": {
@@ -2827,7 +2943,7 @@
             7
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 406
           },
           "frequency": {
@@ -2880,6 +2996,19 @@
           "cohort": "adaptive-paced-emc4266_observed-lt-130400",
           "candidate_id": "c23cfbe6e4823a10d4cee9aea53c682f582ed9d3b1e335ac79879bcf79943e09",
           "p50_ms": 4.229119777679443,
+          "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1092
+          },
+          "frequency": {
+            "gpu_hz": [
+              1575000000
+            ],
+            "memory_hz": [
+              4266000000
+            ]
+          },
           "tied_candidate_ids": [
             "0e7f74c401a1bf1cf4c3c3641a6c827214b5f7aa3a2ddefd96017c69dfafa77a",
             "60cfcfc69563f294473bc0330e796a7672f07b5eff371b07d5dc9e426ffd73ff",
@@ -2889,8 +3018,18 @@
             "e0dddba5a2c592ac243dbc4d44147135573a0eeedc402dd371c0816bb35ceccd",
             "e7f3a627efe90b0419d2d10cb8b5bf9590e51450400d8d652a417cbf3494873c",
             "ec33cd778e986bc0940e80b23a230f0bd08b7f88a0aaabaa83434786172e3c11"
-          ],
+          ]
+        },
+        "full": {
+          "status": "tied",
+          "cohort": "adaptive-paced-full-lt-130100",
+          "candidate_id": "e0dddba5a2c592ac243dbc4d44147135573a0eeedc402dd371c0816bb35ceccd",
+          "p50_ms": 4.22976016998291,
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 105
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -2899,16 +3038,6 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1092
-          }
-        },
-        "full": {
-          "status": "tied",
-          "cohort": "adaptive-paced-full-lt-130100",
-          "candidate_id": "e0dddba5a2c592ac243dbc4d44147135573a0eeedc402dd371c0816bb35ceccd",
-          "p50_ms": 4.22976016998291,
           "tied_candidate_ids": [
             "60cfcfc69563f294473bc0330e796a7672f07b5eff371b07d5dc9e426ffd73ff",
             "641f7960f7cfc1e511447ca7c43774ccb80d63c54e9c943f6f2241b41acd61fc",
@@ -2917,20 +3046,7 @@
             "bd7203cd197ea4224b08067d63dcf41c3b14921457c034547b58c1958c07bcd9",
             "c23cfbe6e4823a10d4cee9aea53c682f582ed9d3b1e335ac79879bcf79943e09",
             "e7f3a627efe90b0419d2d10cb8b5bf9590e51450400d8d652a417cbf3494873c"
-          ],
-          "absolute_latency_variable": false,
-          "frequency": {
-            "gpu_hz": [
-              1575000000
-            ],
-            "memory_hz": [
-              4266000000
-            ]
-          },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 105
-          }
+          ]
         }
       },
       "selection_outcome": "cross_backend_tie",
@@ -2952,6 +3068,7 @@
         "m": 2048,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -3043,14 +3160,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 1327
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 1223
       },
       "measurements": [
@@ -3060,7 +3177,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 37128
           },
           "frequency": null,
@@ -3097,7 +3214,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 11365
           },
           "frequency": null,
@@ -3134,7 +3251,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1194
           },
           "frequency": null,
@@ -3179,7 +3296,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1223
           },
           "frequency": {
@@ -3275,7 +3392,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 542
           },
           "frequency": {
@@ -3290,7 +3407,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 744
           },
           "frequency": {
@@ -3337,7 +3454,37 @@
                 "median_ms": 0.35926398634910583
               }
             }
-          }
+          },
+          "near_optimal": {
+            "cross_backend": [],
+            "same_backend": []
+          },
+          "excluded_unstable": [
+            {
+              "backend": "tvm",
+              "candidate_id": "429c488c8b34d1b3bcab957d3c4ba8e26fdd67ae4baf87e87fef1cf49c3411c3",
+              "p50_ms": 0.35926398634910583,
+              "paired_saved_percent_median": -3.98424964949283
+            },
+            {
+              "backend": "tvm",
+              "candidate_id": "7456cb02fe23da94b083679e3d2b93e5def8232dc2caed324a1fa511ba87bea3",
+              "p50_ms": 0.38259199261665344,
+              "paired_saved_percent_median": 0.5881860941298879
+            },
+            {
+              "backend": "cublaslt",
+              "candidate_id": "001b6392c194cfb83bcaa13f666005fff9752c3608bd2bd41616c33792a7b86d",
+              "p50_ms": 0.5127999782562256,
+              "paired_saved_percent_median": 23.756624740392006
+            },
+            {
+              "backend": "cutlass",
+              "candidate_id": "c844b934bd37f2700dae8fb2b485b9747ff6af60e4160da0d53e0425e2ef1af7",
+              "p50_ms": 0.4258880019187927,
+              "paired_saved_percent_median": 4.875785487272683
+            }
+          ]
         },
         {
           "cohort": "adaptive-paced-emc4266_observed-lt-130100",
@@ -3347,7 +3494,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 872
           },
           "frequency": {
@@ -3364,7 +3511,7 @@
             7
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 36
           },
           "frequency": {
@@ -3416,7 +3563,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 334
           },
           "frequency": {
@@ -3465,17 +3612,15 @@
       ],
       "rank_by_frequency": {
         "emc3200": {
-          "status": "tied",
+          "status": "unstable_comparison",
           "cohort": "adaptive-paced-emc3200-lt-130400",
           "candidate_id": "949772f0086eb2dbe4ac3aa80b847414fb63b5a6215e1492b40dc8980e65e413",
           "p50_ms": 0.3774079978466034,
-          "tied_candidate_ids": [
-            "001b6392c194cfb83bcaa13f666005fff9752c3608bd2bd41616c33792a7b86d",
-            "429c488c8b34d1b3bcab957d3c4ba8e26fdd67ae4baf87e87fef1cf49c3411c3",
-            "7456cb02fe23da94b083679e3d2b93e5def8232dc2caed324a1fa511ba87bea3",
-            "c844b934bd37f2700dae8fb2b485b9747ff6af60e4160da0d53e0425e2ef1af7"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 744
+          },
           "frequency": {
             "gpu_hz": [
               1548000000,
@@ -3487,25 +3632,18 @@
               3200000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 744
-          }
+          "tied_candidate_ids": []
         },
         "full": {
           "status": "tied",
           "cohort": "adaptive-invocation-full-lt-130100",
           "candidate_id": "429c488c8b34d1b3bcab957d3c4ba8e26fdd67ae4baf87e87fef1cf49c3411c3",
           "p50_ms": 0.3274880051612854,
-          "tied_candidate_ids": [
-            "066f2966ddb73dc73755cc7205513eb92edce8cbb42b6096479950b3db7cab4a",
-            "29f757af9a62245c05e608dccf099deb3258bb036e86d8e9aeed7060bd6f959c",
-            "519e9b051c073a19fcff493abbc1fe3721cb0e1349561e82719d39563c29df45",
-            "7456cb02fe23da94b083679e3d2b93e5def8232dc2caed324a1fa511ba87bea3",
-            "949772f0086eb2dbe4ac3aa80b847414fb63b5a6215e1492b40dc8980e65e413",
-            "c844b934bd37f2700dae8fb2b485b9747ff6af60e4160da0d53e0425e2ef1af7"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1223
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -3514,10 +3652,14 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1223
-          }
+          "tied_candidate_ids": [
+            "066f2966ddb73dc73755cc7205513eb92edce8cbb42b6096479950b3db7cab4a",
+            "29f757af9a62245c05e608dccf099deb3258bb036e86d8e9aeed7060bd6f959c",
+            "519e9b051c073a19fcff493abbc1fe3721cb0e1349561e82719d39563c29df45",
+            "7456cb02fe23da94b083679e3d2b93e5def8232dc2caed324a1fa511ba87bea3",
+            "949772f0086eb2dbe4ac3aa80b847414fb63b5a6215e1492b40dc8980e65e413",
+            "c844b934bd37f2700dae8fb2b485b9747ff6af60e4160da0d53e0425e2ef1af7"
+          ]
         }
       },
       "selection_outcome": "cross_backend_tie",
@@ -3539,6 +3681,7 @@
         "m": 2048,
         "n": 1024,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -3629,14 +3772,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1658
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1415
       },
       "measurements": [
@@ -3646,7 +3789,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 37789
           },
           "frequency": null,
@@ -3683,7 +3826,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 12029
           },
           "frequency": null,
@@ -3720,7 +3863,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1415
           },
           "frequency": null,
@@ -3816,6 +3959,7 @@
         "m": 2048,
         "n": 1024,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -3907,14 +4051,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1668
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1498
       },
       "measurements": [
@@ -3924,7 +4068,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 38453
           },
           "frequency": null,
@@ -3961,7 +4105,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 12687
           },
           "frequency": null,
@@ -3998,7 +4142,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1498
           },
           "frequency": null,
@@ -4100,6 +4244,7 @@
         "m": 2048,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -4191,14 +4336,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 1446
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 1388
       },
       "measurements": [
@@ -4208,7 +4353,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 38981
           },
           "frequency": null,
@@ -4245,7 +4390,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 13215
           },
           "frequency": null,
@@ -4285,7 +4430,7 @@
             14
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1457
           },
           "frequency": null,
@@ -4330,7 +4475,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1920
           },
           "frequency": null,
@@ -4375,7 +4520,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1388
           },
           "frequency": {
@@ -4469,7 +4614,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 567
           },
           "frequency": {
@@ -4515,7 +4660,44 @@
                 "median_ms": 0.3749440014362335
               }
             }
-          }
+          },
+          "near_optimal": {
+            "cross_backend": [
+              {
+                "backend": "cublaslt",
+                "candidate_id": "eedfaf2260c652afd3596eadc13a2bb47bb9ca42f052fd8f18692d29e3d0f93a",
+                "p50_ms": 0.5499200224876404,
+                "paired_saved_percent_median": 22.44403065529731
+              }
+            ],
+            "same_backend": []
+          },
+          "excluded_unstable": [
+            {
+              "backend": "tvm",
+              "candidate_id": "429c488c8b34d1b3bcab957d3c4ba8e26fdd67ae4baf87e87fef1cf49c3411c3",
+              "p50_ms": 0.3749440014362335,
+              "paired_saved_percent_median": -4.461415713733714
+            },
+            {
+              "backend": "tvm",
+              "candidate_id": "9c1b28b50035b4424e8a6f16461ce4a6917de1d8be6884537d7733627ec7e64e",
+              "p50_ms": 0.39824000000953674,
+              "paired_saved_percent_median": 3.294494674997607
+            },
+            {
+              "backend": "tvm",
+              "candidate_id": "7456cb02fe23da94b083679e3d2b93e5def8232dc2caed324a1fa511ba87bea3",
+              "p50_ms": 0.4899519979953766,
+              "paired_saved_percent_median": 8.808475691465937
+            },
+            {
+              "backend": "cutlass",
+              "candidate_id": "c844b934bd37f2700dae8fb2b485b9747ff6af60e4160da0d53e0425e2ef1af7",
+              "p50_ms": 0.5130559802055359,
+              "paired_saved_percent_median": 15.68692713214754
+            }
+          ]
         },
         {
           "cohort": "adaptive-paced-emc3200-lt-130400",
@@ -4525,7 +4707,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 764
           },
           "frequency": {
@@ -4540,7 +4722,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1070
           },
           "frequency": {
@@ -4594,7 +4776,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 56
           },
           "frequency": {
@@ -4611,7 +4793,7 @@
             14
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 359
           },
           "frequency": {
@@ -4664,14 +4846,11 @@
           "cohort": "adaptive-paced-emc3200-lt-130100",
           "candidate_id": "949772f0086eb2dbe4ac3aa80b847414fb63b5a6215e1492b40dc8980e65e413",
           "p50_ms": 0.404448002576828,
-          "tied_candidate_ids": [
-            "429c488c8b34d1b3bcab957d3c4ba8e26fdd67ae4baf87e87fef1cf49c3411c3",
-            "7456cb02fe23da94b083679e3d2b93e5def8232dc2caed324a1fa511ba87bea3",
-            "9c1b28b50035b4424e8a6f16461ce4a6917de1d8be6884537d7733627ec7e64e",
-            "c844b934bd37f2700dae8fb2b485b9747ff6af60e4160da0d53e0425e2ef1af7",
-            "eedfaf2260c652afd3596eadc13a2bb47bb9ca42f052fd8f18692d29e3d0f93a"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 567
+          },
           "frequency": {
             "gpu_hz": [
               1548000000,
@@ -4682,25 +4861,20 @@
               3200000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 567
-          }
+          "tied_candidate_ids": [
+            "eedfaf2260c652afd3596eadc13a2bb47bb9ca42f052fd8f18692d29e3d0f93a"
+          ]
         },
         "full": {
           "status": "tied",
           "cohort": "adaptive-invocation-full-lt-130400",
           "candidate_id": "429c488c8b34d1b3bcab957d3c4ba8e26fdd67ae4baf87e87fef1cf49c3411c3",
           "p50_ms": 0.3399359881877899,
-          "tied_candidate_ids": [
-            "001b6392c194cfb83bcaa13f666005fff9752c3608bd2bd41616c33792a7b86d",
-            "5c32d17df431f9b838ea87d4bc39db00dd6354d33fd08564d3cf30bd49ed2e3f",
-            "7456cb02fe23da94b083679e3d2b93e5def8232dc2caed324a1fa511ba87bea3",
-            "949772f0086eb2dbe4ac3aa80b847414fb63b5a6215e1492b40dc8980e65e413",
-            "9c1b28b50035b4424e8a6f16461ce4a6917de1d8be6884537d7733627ec7e64e",
-            "c844b934bd37f2700dae8fb2b485b9747ff6af60e4160da0d53e0425e2ef1af7"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1388
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -4709,10 +4883,14 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1388
-          }
+          "tied_candidate_ids": [
+            "001b6392c194cfb83bcaa13f666005fff9752c3608bd2bd41616c33792a7b86d",
+            "5c32d17df431f9b838ea87d4bc39db00dd6354d33fd08564d3cf30bd49ed2e3f",
+            "7456cb02fe23da94b083679e3d2b93e5def8232dc2caed324a1fa511ba87bea3",
+            "949772f0086eb2dbe4ac3aa80b847414fb63b5a6215e1492b40dc8980e65e413",
+            "9c1b28b50035b4424e8a6f16461ce4a6917de1d8be6884537d7733627ec7e64e",
+            "c844b934bd37f2700dae8fb2b485b9747ff6af60e4160da0d53e0425e2ef1af7"
+          ]
         }
       },
       "selection_outcome": "cross_backend_tie",
@@ -4734,6 +4912,7 @@
         "m": 2048,
         "n": 14336,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -4825,14 +5004,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1643
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1305
       },
       "measurements": [
@@ -4842,7 +5021,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 39509
           },
           "frequency": null,
@@ -4879,7 +5058,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 13747
           },
           "frequency": null,
@@ -4916,7 +5095,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1305
           },
           "frequency": null,
@@ -5018,6 +5197,7 @@
         "m": 2048,
         "n": 14336,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -5109,14 +5289,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1578
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1233
       },
       "measurements": [
@@ -5126,7 +5306,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 40037
           },
           "frequency": null,
@@ -5163,7 +5343,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 14275
           },
           "frequency": null,
@@ -5200,7 +5380,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1233
           },
           "frequency": null,
@@ -5302,6 +5482,7 @@
         "m": 2048,
         "n": 4096,
         "k": 14336,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -5393,14 +5574,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 514
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 428
       },
       "measurements": [
@@ -5410,7 +5591,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 40738
           },
           "frequency": null,
@@ -5447,7 +5628,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 63947
           },
           "frequency": null,
@@ -5484,7 +5665,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 14976
           },
           "frequency": null,
@@ -5521,7 +5702,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 67305
           },
           "frequency": null,
@@ -5558,7 +5739,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 640
           },
           "frequency": null,
@@ -5603,7 +5784,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 129
           },
           "frequency": {
@@ -5655,7 +5836,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 428
           },
           "frequency": {
@@ -5732,12 +5913,11 @@
           "cohort": "adaptive-paced-full-lt-130400",
           "candidate_id": "de5a8494589c2cb154e81370d487482fc0435011e9f7caa4e6e7e83b41949b21",
           "p50_ms": 2.2465920448303223,
-          "tied_candidate_ids": [
-            "1ba4c47d470440d92dea771c3d5ce4e2629c03e4399286023c5db5b1e1f1fa43",
-            "2c0910ab0cb37d5b9ebbc57feba6c71d2be12804a0df8261e63bd132395c626b",
-            "df42826fd9a952b7ca0c6790e8b87c085f08d6815dc763aff0de6345d7845794"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 428
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -5746,10 +5926,11 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 428
-          }
+          "tied_candidate_ids": [
+            "1ba4c47d470440d92dea771c3d5ce4e2629c03e4399286023c5db5b1e1f1fa43",
+            "2c0910ab0cb37d5b9ebbc57feba6c71d2be12804a0df8261e63bd132395c626b",
+            "df42826fd9a952b7ca0c6790e8b87c085f08d6815dc763aff0de6345d7845794"
+          ]
         }
       },
       "selection_outcome": "cross_backend_tie",
@@ -5771,6 +5952,7 @@
         "m": 1,
         "n": 128256,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -5862,14 +6044,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1648
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1344
       },
       "measurements": [
@@ -5879,7 +6061,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 41402
           },
           "frequency": null,
@@ -5916,7 +6098,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 15650
           },
           "frequency": null,
@@ -5953,7 +6135,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1344
           },
           "frequency": null,
@@ -6067,6 +6249,7 @@
         "m": 64,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -6157,14 +6340,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1553
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 483
       },
       "measurements": [
@@ -6174,7 +6357,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 42132
           },
           "frequency": null,
@@ -6211,7 +6394,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 16407
           },
           "frequency": null,
@@ -6248,7 +6431,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 483
           },
           "frequency": null,
@@ -6344,6 +6527,7 @@
         "m": 64,
         "n": 1024,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -6437,14 +6621,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1623
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 919
       },
       "measurements": [
@@ -6454,7 +6638,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 42811
           },
           "frequency": null,
@@ -6491,7 +6675,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 17110
           },
           "frequency": null,
@@ -6528,7 +6712,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 919
           },
           "frequency": null,
@@ -6642,6 +6826,7 @@
         "m": 64,
         "n": 1024,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -6735,14 +6920,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1638
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1036
       },
       "measurements": [
@@ -6752,7 +6937,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 43542
           },
           "frequency": null,
@@ -6789,7 +6974,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 17843
           },
           "frequency": null,
@@ -6826,7 +7011,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1036
           },
           "frequency": null,
@@ -6940,6 +7125,7 @@
         "m": 64,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -7031,14 +7217,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1543
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 405
       },
       "measurements": [
@@ -7048,7 +7234,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 44293
           },
           "frequency": null,
@@ -7085,7 +7271,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 18646
           },
           "frequency": null,
@@ -7122,7 +7308,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 405
           },
           "frequency": null,
@@ -7218,6 +7404,7 @@
         "m": 64,
         "n": 14336,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -7309,14 +7496,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1533
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 327
       },
       "measurements": [
@@ -7326,7 +7513,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 45048
           },
           "frequency": null,
@@ -7363,7 +7550,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 19364
           },
           "frequency": null,
@@ -7400,7 +7587,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 327
           },
           "frequency": null,
@@ -7514,6 +7701,7 @@
         "m": 64,
         "n": 14336,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -7604,14 +7792,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1558
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 522
       },
       "measurements": [
@@ -7621,7 +7809,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 45821
           },
           "frequency": null,
@@ -7658,7 +7846,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 20084
           },
           "frequency": null,
@@ -7695,7 +7883,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 522
           },
           "frequency": null,
@@ -7809,6 +7997,7 @@
         "m": 64,
         "n": 4096,
         "k": 14336,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -7902,14 +8091,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1528
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 288
       },
       "measurements": [
@@ -7919,7 +8108,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 46707
           },
           "frequency": null,
@@ -7956,7 +8145,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 20788
           },
           "frequency": null,
@@ -7995,7 +8184,7 @@
             0
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 288
           },
           "frequency": null,
@@ -8096,7 +8285,7 @@
             0
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1757
           },
           "frequency": null,
@@ -8156,6 +8345,7 @@
         "m": 64,
         "n": 128256,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -8247,14 +8437,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1618
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 880
       },
       "measurements": [
@@ -8264,7 +8454,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 47340
           },
           "frequency": null,
@@ -8301,7 +8491,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 21426
           },
           "frequency": null,
@@ -8338,7 +8528,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 880
           },
           "frequency": null,
@@ -8428,6 +8618,7 @@
         "m": 2,
         "n": 128256,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -8517,14 +8708,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1568
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 600
       },
       "measurements": [
@@ -8534,7 +8725,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 48002
           },
           "frequency": null,
@@ -8571,7 +8762,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 22055
           },
           "frequency": null,
@@ -8608,7 +8799,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 600
           },
           "frequency": null,
@@ -8722,6 +8913,7 @@
         "m": 1,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -8816,14 +9008,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56555
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 48270
       },
       "measurements": [
@@ -8833,7 +9025,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 48270
           },
           "frequency": null,
@@ -8898,7 +9090,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 22294
           },
           "frequency": null,
@@ -8942,6 +9134,7 @@
         "m": 1,
         "n": 1024,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -9036,14 +9229,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 30521
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 22508
       },
       "measurements": [
@@ -9053,7 +9246,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 48489
           },
           "frequency": null,
@@ -9082,7 +9275,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 22508
           },
           "frequency": null,
@@ -9204,6 +9397,7 @@
         "m": 1,
         "n": 1024,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -9298,14 +9492,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 30527
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 22723
       },
       "measurements": [
@@ -9315,7 +9509,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 48705
           },
           "frequency": null,
@@ -9344,7 +9538,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 22723
           },
           "frequency": null,
@@ -9435,6 +9629,7 @@
         "m": 1,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -9529,14 +9724,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56573
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 48928
       },
       "measurements": [
@@ -9546,7 +9741,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 48928
           },
           "frequency": null,
@@ -9604,7 +9799,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 22936
           },
           "frequency": null,
@@ -9648,6 +9843,7 @@
         "m": 1,
         "n": 14336,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -9742,14 +9938,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56579
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 49191
       },
       "measurements": [
@@ -9759,7 +9955,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 49191
           },
           "frequency": null,
@@ -10052,7 +10248,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 23180
           },
           "frequency": null,
@@ -10096,6 +10292,7 @@
         "m": 1,
         "n": 14336,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -10189,14 +10386,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56585
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 49444
       },
       "measurements": [
@@ -10206,7 +10403,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 49444
           },
           "frequency": null,
@@ -10535,7 +10732,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 23402
           },
           "frequency": null,
@@ -10579,6 +10776,7 @@
         "m": 1,
         "n": 4096,
         "k": 14336,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -10673,14 +10871,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 30551
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 23649
       },
       "measurements": [
@@ -10690,7 +10888,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 49684
           },
           "frequency": null,
@@ -10719,7 +10917,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 23649
           },
           "frequency": null,
@@ -10967,6 +11165,7 @@
         "m": 1,
         "n": 128256,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -11061,14 +11260,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56597
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 49918
       },
       "measurements": [
@@ -11078,7 +11277,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 49918
           },
           "frequency": null,
@@ -11317,7 +11516,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 23932
           },
           "frequency": null,
@@ -11361,6 +11560,7 @@
         "m": 2048,
         "n": 6144,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -11459,14 +11659,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 1342
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 1246
       },
       "measurements": [
@@ -11476,7 +11676,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 50127
           },
           "frequency": null,
@@ -11505,7 +11705,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 24141
           },
           "frequency": null,
@@ -11534,7 +11734,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 174
           },
           "frequency": null,
@@ -11571,7 +11771,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1246
           },
           "frequency": {
@@ -11635,7 +11835,7 @@
             7
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 609
           },
           "frequency": {
@@ -11681,7 +11881,7 @@
             14
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 917
           },
           "frequency": {
@@ -11732,7 +11932,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 194
           },
           "frequency": {
@@ -11748,11 +11948,11 @@
           "cohort": "adaptive-invocation-full-lt-130100",
           "candidate_id": "6ce2a5ba4135f324de9e9ef8df9ee7efcd5fef0df57bc73840eb3f891f679194",
           "p50_ms": 0.2733120024204254,
-          "tied_candidate_ids": [
-            "5e070e1612cf44086805c72d5d0b4802a627fff89177dfaedc11409cdfa5197b",
-            "b4939dfed6b962fed7d3c141205e7c9df5861240393ee9c79ebe8659039ed8c6"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1246
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -11761,10 +11961,10 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1246
-          }
+          "tied_candidate_ids": [
+            "5e070e1612cf44086805c72d5d0b4802a627fff89177dfaedc11409cdfa5197b",
+            "b4939dfed6b962fed7d3c141205e7c9df5861240393ee9c79ebe8659039ed8c6"
+          ]
         }
       },
       "selection_outcome": "cross_backend_tie",
@@ -11786,6 +11986,7 @@
         "m": 2048,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -11880,14 +12081,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 1791
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 1772
       },
       "measurements": [
@@ -11897,7 +12098,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 50420
           },
           "frequency": null,
@@ -11926,7 +12127,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 64241
           },
           "frequency": null,
@@ -11955,7 +12156,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 24434
           },
           "frequency": null,
@@ -11984,7 +12185,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 67599
           },
           "frequency": null,
@@ -12015,7 +12216,7 @@
             14
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 248
           },
           "frequency": null,
@@ -12054,7 +12255,7 @@
             0
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1717
           },
           "frequency": null,
@@ -12091,7 +12292,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1724
           },
           "frequency": {
@@ -12144,7 +12345,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1772
           },
           "frequency": {
@@ -12200,7 +12401,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1467
           },
           "frequency": {
@@ -12258,7 +12459,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1627
           },
           "frequency": {
@@ -12275,7 +12476,7 @@
             7
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1266
           },
           "frequency": {
@@ -12321,7 +12522,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 645
           },
           "frequency": {
@@ -12338,7 +12539,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 953
           },
           "frequency": {
@@ -12355,7 +12556,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 255
           },
           "frequency": {
@@ -12371,10 +12572,11 @@
           "cohort": "adaptive-dynamic-settled-dynamic_maxn-lt-130100",
           "candidate_id": "d091e86af1b258f40e27ae34225b9d98233d126ae44d7fe04f686fa48604f41d",
           "p50_ms": 0.18876799941062927,
-          "tied_candidate_ids": [
-            "6ce2a5ba4135f324de9e9ef8df9ee7efcd5fef0df57bc73840eb3f891f679194"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1772
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -12384,10 +12586,9 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1772
-          }
+          "tied_candidate_ids": [
+            "6ce2a5ba4135f324de9e9ef8df9ee7efcd5fef0df57bc73840eb3f891f679194"
+          ]
         }
       },
       "selection_outcome": "same_backend_tie",
@@ -12399,7 +12600,7 @@
       "precision": "FP8",
       "cache": "hot",
       "scope": "prepacked_gemm_only",
-      "stability": "tied",
+      "stability": "unstable_comparison",
       "selection_source": "adaptive",
       "reference_warning": null,
       "workload": {
@@ -12409,6 +12610,7 @@
         "m": 2048,
         "n": 28672,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -12517,14 +12719,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 298
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 216
       },
       "measurements": [
@@ -12534,7 +12736,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 50628
           },
           "frequency": null,
@@ -12563,7 +12765,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 24642
           },
           "frequency": null,
@@ -12592,7 +12794,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 141
           },
           "frequency": null,
@@ -12629,7 +12831,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 216
           },
           "frequency": {
@@ -12667,50 +12869,48 @@
             }
           },
           "near_optimal": {
-            "cross_backend": [
-              {
-                "backend": "cutlass_evt",
-                "candidate_id": "6ce2a5ba4135f324de9e9ef8df9ee7efcd5fef0df57bc73840eb3f891f679194",
-                "p50_ms": 1.7945599555969238,
-                "paired_saved_percent_median": 5.478544277501442
-              },
-              {
-                "backend": "cutlass_evt",
-                "candidate_id": "3e4dcc4cd82bb3d7c6aa13a61ddac3be77438a20259eaecaf7de731d30c403c6",
-                "p50_ms": 2.552799940109253,
-                "paired_saved_percent_median": 21.47246902172874
-              }
-            ],
-            "same_backend": [
-              {
-                "backend": "tvm",
-                "candidate_id": "6f2bd1846a387db7668af7651e73358b22aa6af4ae341a5a0f86007fea437203",
-                "p50_ms": 1.6394879817962646,
-                "paired_saved_percent_median": 1.99037264811872
-              },
-              {
-                "backend": "tvm",
-                "candidate_id": "805facc70de2cf5c2131d8385bfb47840c25f398835aaa59924ff3bb52101442",
-                "p50_ms": 1.6411839723587036,
-                "paired_saved_percent_median": -1.465996884651084
-              }
-            ]
-          }
+            "cross_backend": [],
+            "same_backend": []
+          },
+          "excluded_unstable": [
+            {
+              "backend": "cutlass_evt",
+              "candidate_id": "6ce2a5ba4135f324de9e9ef8df9ee7efcd5fef0df57bc73840eb3f891f679194",
+              "p50_ms": 1.7945599555969238,
+              "paired_saved_percent_median": 5.478544277501442
+            },
+            {
+              "backend": "cutlass_evt",
+              "candidate_id": "3e4dcc4cd82bb3d7c6aa13a61ddac3be77438a20259eaecaf7de731d30c403c6",
+              "p50_ms": 2.552799940109253,
+              "paired_saved_percent_median": 21.47246902172874
+            },
+            {
+              "backend": "tvm",
+              "candidate_id": "6f2bd1846a387db7668af7651e73358b22aa6af4ae341a5a0f86007fea437203",
+              "p50_ms": 1.6394879817962646,
+              "paired_saved_percent_median": 1.99037264811872
+            },
+            {
+              "backend": "tvm",
+              "candidate_id": "805facc70de2cf5c2131d8385bfb47840c25f398835aaa59924ff3bb52101442",
+              "p50_ms": 1.6411839723587036,
+              "paired_saved_percent_median": -1.465996884651084
+            }
+          ]
         }
       ],
       "rank_by_frequency": {
         "full": {
-          "status": "tied",
+          "status": "unstable_comparison",
           "cohort": "adaptive-paced-full-lt-130100",
           "candidate_id": "22a19fcdf5356860eb429c768d362e79bb259a58e3cc178603b62dc4f420009f",
           "p50_ms": 1.65174400806427,
-          "tied_candidate_ids": [
-            "3e4dcc4cd82bb3d7c6aa13a61ddac3be77438a20259eaecaf7de731d30c403c6",
-            "6ce2a5ba4135f324de9e9ef8df9ee7efcd5fef0df57bc73840eb3f891f679194",
-            "6f2bd1846a387db7668af7651e73358b22aa6af4ae341a5a0f86007fea437203",
-            "805facc70de2cf5c2131d8385bfb47840c25f398835aaa59924ff3bb52101442"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 216
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -12719,13 +12919,10 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 216
-          }
+          "tied_candidate_ids": []
         }
       },
-      "selection_outcome": "cross_backend_tie",
+      "selection_outcome": "unstable_comparison",
       "reasons": []
     },
     {
@@ -12744,6 +12941,7 @@
         "m": 2048,
         "n": 4096,
         "k": 14336,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -12838,14 +13036,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 1034
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 936
       },
       "measurements": [
@@ -12855,7 +13053,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 50838
           },
           "frequency": null,
@@ -12884,7 +13082,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 24848
           },
           "frequency": null,
@@ -12913,7 +13111,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 108
           },
           "frequency": null,
@@ -12952,7 +13150,7 @@
             14
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 630
           },
           "frequency": {
@@ -12998,7 +13196,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 936
           },
           "frequency": {
@@ -13053,7 +13251,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 237
           },
           "frequency": {
@@ -13098,10 +13296,11 @@
           "cohort": "adaptive-paced-emc4266_observed-lt-130100",
           "candidate_id": "a5b15cb7556687e37d662d1c6abbec421372f9f12ad4b701fa0d3ac54cb7e4fa",
           "p50_ms": 0.9995200037956238,
-          "tied_candidate_ids": [
-            "086248879555adc22a7d44a4b37735cbae255acd5e6d47821d698246de25cc71"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 936
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -13110,10 +13309,9 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 936
-          }
+          "tied_candidate_ids": [
+            "086248879555adc22a7d44a4b37735cbae255acd5e6d47821d698246de25cc71"
+          ]
         }
       },
       "selection_outcome": "same_backend_tie",
@@ -13135,6 +13333,7 @@
         "m": 1,
         "n": 128256,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -13229,14 +13428,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56627
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 51113
       },
       "measurements": [
@@ -13246,7 +13445,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 51113
           },
           "frequency": null,
@@ -13695,7 +13894,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 25100
           },
           "frequency": null,
@@ -13739,6 +13938,7 @@
         "m": 64,
         "n": 6144,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -13837,14 +14037,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56633
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 51366
       },
       "measurements": [
@@ -13854,7 +14054,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 51366
           },
           "frequency": null,
@@ -14075,7 +14275,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 25346
           },
           "frequency": null,
@@ -14119,6 +14319,7 @@
         "m": 64,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -14213,14 +14414,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 30599
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 25574
       },
       "measurements": [
@@ -14230,7 +14431,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 51582
           },
           "frequency": null,
@@ -14259,7 +14460,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 25574
           },
           "frequency": null,
@@ -14405,6 +14606,7 @@
         "m": 64,
         "n": 28672,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -14502,14 +14704,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56645
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 51840
       },
       "measurements": [
@@ -14519,7 +14721,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 51840
           },
           "frequency": null,
@@ -14890,7 +15092,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 25814
           },
           "frequency": null,
@@ -14934,6 +15136,7 @@
         "m": 64,
         "n": 4096,
         "k": 14336,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -15028,14 +15231,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56651
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 52066
       },
       "measurements": [
@@ -15045,7 +15248,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52066
           },
           "frequency": null,
@@ -15158,7 +15361,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26047
           },
           "frequency": null,
@@ -15202,6 +15405,7 @@
         "m": 64,
         "n": 128256,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -15296,14 +15500,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56657
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 52329
       },
       "measurements": [
@@ -15313,7 +15517,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52329
           },
           "frequency": null,
@@ -15666,7 +15870,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26282
           },
           "frequency": null,
@@ -15710,6 +15914,7 @@
         "m": 2,
         "n": 128256,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "FP8",
         "scale_layout": null,
@@ -15804,14 +16009,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 30623
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 26544
       },
       "measurements": [
@@ -15821,7 +16026,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52588
           },
           "frequency": null,
@@ -15850,7 +16055,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26544
           },
           "frequency": null,
@@ -16248,6 +16453,7 @@
         "m": 1,
         "n": 4096,
         "k": 4096,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -16341,14 +16547,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62153
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 59620
       },
       "measurements": [
@@ -16358,7 +16564,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52613
           },
           "frequency": null,
@@ -16370,7 +16576,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57202
           },
           "frequency": null,
@@ -16391,7 +16597,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26569
           },
           "frequency": null,
@@ -16405,7 +16611,7 @@
             0
           ],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59620
           },
           "frequency": null,
@@ -16518,6 +16724,7 @@
         "m": 1,
         "n": 1024,
         "k": 4096,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -16611,14 +16818,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62159
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 59667
       },
       "measurements": [
@@ -16628,7 +16835,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52637
           },
           "frequency": null,
@@ -16640,7 +16847,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57252
           },
           "frequency": null,
@@ -16661,7 +16868,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26593
           },
           "frequency": null,
@@ -16673,7 +16880,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59667
           },
           "frequency": null,
@@ -16732,6 +16939,7 @@
         "m": 1,
         "n": 1024,
         "k": 4096,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -16825,14 +17033,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 59436
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 57307
       },
       "measurements": [
@@ -16842,7 +17050,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52661
           },
           "frequency": null,
@@ -16854,7 +17062,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57307
           },
           "frequency": null,
@@ -16922,7 +17130,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26617
           },
           "frequency": null,
@@ -16934,7 +17142,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59714
           },
           "frequency": null,
@@ -16970,6 +17178,7 @@
         "m": 1,
         "n": 4096,
         "k": 4096,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -17063,14 +17272,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62171
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 59765
       },
       "measurements": [
@@ -17080,7 +17289,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52685
           },
           "frequency": null,
@@ -17092,7 +17301,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57362
           },
           "frequency": null,
@@ -17113,7 +17322,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26641
           },
           "frequency": null,
@@ -17125,7 +17334,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59765
           },
           "frequency": null,
@@ -17214,6 +17423,7 @@
         "m": 1,
         "n": 14336,
         "k": 4096,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -17307,14 +17517,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62177
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 59812
       },
       "measurements": [
@@ -17324,7 +17534,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52709
           },
           "frequency": null,
@@ -17336,7 +17546,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57414
           },
           "frequency": null,
@@ -17357,7 +17567,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26665
           },
           "frequency": null,
@@ -17369,7 +17579,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59812
           },
           "frequency": null,
@@ -17428,6 +17638,7 @@
         "m": 1,
         "n": 14336,
         "k": 4096,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -17521,14 +17732,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62183
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 59860
       },
       "measurements": [
@@ -17538,7 +17749,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52733
           },
           "frequency": null,
@@ -17550,7 +17761,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57462
           },
           "frequency": null,
@@ -17571,7 +17782,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26689
           },
           "frequency": null,
@@ -17583,7 +17794,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59860
           },
           "frequency": null,
@@ -17654,6 +17865,7 @@
         "m": 1,
         "n": 4096,
         "k": 14336,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -17747,14 +17959,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62189
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 59919
       },
       "measurements": [
@@ -17764,7 +17976,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52757
           },
           "frequency": null,
@@ -17776,7 +17988,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57521
           },
           "frequency": null,
@@ -17797,7 +18009,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26713
           },
           "frequency": null,
@@ -17809,7 +18021,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59919
           },
           "frequency": null,
@@ -17892,6 +18104,7 @@
         "m": 1,
         "n": 128256,
         "k": 4096,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -17985,14 +18198,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62195
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 59977
       },
       "measurements": [
@@ -18002,7 +18215,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52781
           },
           "frequency": null,
@@ -18014,7 +18227,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57579
           },
           "frequency": null,
@@ -18035,7 +18248,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26737
           },
           "frequency": null,
@@ -18047,7 +18260,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59977
           },
           "frequency": null,
@@ -18160,6 +18373,7 @@
         "m": 2048,
         "n": 6144,
         "k": 4096,
+        "variant": "captured-segmented",
         "accumulator": "FP32",
         "scale_mode": "segmented",
         "scale_layout": "K16_UE4M3_128x4",
@@ -18257,14 +18471,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62201
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 60036
       },
       "measurements": [
@@ -18274,7 +18488,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 52805
           },
           "frequency": null,
@@ -18286,7 +18500,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57638
           },
           "frequency": null,
@@ -18307,7 +18521,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26761
           },
           "frequency": null,
@@ -18319,7 +18533,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60036
           },
           "frequency": null,
@@ -18359,6 +18573,7 @@
         "m": 2048,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "single_alpha",
         "scale_layout": "K16_UE4M3_128x4",
@@ -18448,14 +18663,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 1543
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 1507
       },
       "measurements": [
@@ -18465,7 +18680,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53039
           },
           "frequency": null,
@@ -18494,7 +18709,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57892
           },
           "frequency": null,
@@ -18531,7 +18746,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 26996
           },
           "frequency": null,
@@ -18560,7 +18775,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60291
           },
           "frequency": null,
@@ -18600,7 +18815,7 @@
             14
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 723
           },
           "frequency": null,
@@ -18648,7 +18863,7 @@
             14
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1839
           },
           "frequency": null,
@@ -18693,7 +18908,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1507
           },
           "frequency": {
@@ -18788,7 +19003,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1309
           },
           "frequency": {
@@ -18805,7 +19020,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 707
           },
           "frequency": {
@@ -18822,7 +19037,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 842
           },
           "frequency": {
@@ -18839,7 +19054,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1020
           },
           "frequency": {
@@ -18854,7 +19069,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1162
           },
           "frequency": {
@@ -18898,7 +19113,50 @@
                 "median_ms": 0.11264000087976456
               }
             }
-          }
+          },
+          "near_optimal": {
+            "cross_backend": [
+              {
+                "backend": "tvm",
+                "candidate_id": "2724cd27e6146499fdd7d9b67d0d08cfaeba20ece96b16d9bf260e0c8e25cb8d",
+                "p50_ms": 0.11264000087976456,
+                "paired_saved_percent_median": 3.5082717637054475
+              },
+              {
+                "backend": "cublaslt",
+                "candidate_id": "48838a800aebc08adbcc1e7bb092e44d77f015af7d62b7d95a9bceec6d7ec523",
+                "p50_ms": 0.11264000087976456,
+                "paired_saved_percent_median": 0.6926459518848934
+              },
+              {
+                "backend": "tvm",
+                "candidate_id": "da6aabc68eacac0d9cdbcf6c10ab9c0fb22e3b001553b11ceb6b4ac64464c057",
+                "p50_ms": 0.11468800157308578,
+                "paired_saved_percent_median": 3.4384765373008714
+              }
+            ],
+            "same_backend": []
+          },
+          "excluded_unstable": [
+            {
+              "backend": "tvm",
+              "candidate_id": "628b34869373d53ce0c4ece61731f8613e37eb8aa42d8f3b68104c73510df2ea",
+              "p50_ms": 0.12086399644613266,
+              "paired_saved_percent_median": 8.645303185873093
+            },
+            {
+              "backend": "triton",
+              "candidate_id": "91ca0777eacdbd9bd8de7f814fba57b06be67d6342ff54022626ba846285b9f0",
+              "p50_ms": 0.21532799303531647,
+              "paired_saved_percent_median": 40.11329525225793
+            },
+            {
+              "backend": "cutlass",
+              "candidate_id": "6fd5d661747116d3beb9688711a9bb2b866c4d6e54aadea6fa2d2135a6c090ca",
+              "p50_ms": 0.11062400043010712,
+              "paired_saved_percent_median": 0.9563505886311922
+            }
+          ]
         },
         {
           "cohort": "adaptive-paced-full-lt-130100",
@@ -18908,7 +19166,7 @@
             14
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 177
           },
           "frequency": {
@@ -18962,7 +19220,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 469
           },
           "frequency": {
@@ -18978,13 +19236,11 @@
           "cohort": "adaptive-invocation-emc3200-lt-130100",
           "candidate_id": "b8320c3828ccc37f5a55cab18d8653b4b3230f3081691f08fe6aa4d759cc4d1c",
           "p50_ms": 0.11244799941778183,
-          "tied_candidate_ids": [
-            "2724cd27e6146499fdd7d9b67d0d08cfaeba20ece96b16d9bf260e0c8e25cb8d",
-            "6fd5d661747116d3beb9688711a9bb2b866c4d6e54aadea6fa2d2135a6c090ca",
-            "c15326da2d444f207a269b132b07de63d34e65774dce5cb34c78c221d81904bc",
-            "da6aabc68eacac0d9cdbcf6c10ab9c0fb22e3b001553b11ceb6b4ac64464c057"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1507
+          },
           "frequency": {
             "gpu_hz": [
               1404000000,
@@ -19005,25 +19261,23 @@
               3200000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1507
-          }
+          "tied_candidate_ids": [
+            "2724cd27e6146499fdd7d9b67d0d08cfaeba20ece96b16d9bf260e0c8e25cb8d",
+            "6fd5d661747116d3beb9688711a9bb2b866c4d6e54aadea6fa2d2135a6c090ca",
+            "c15326da2d444f207a269b132b07de63d34e65774dce5cb34c78c221d81904bc",
+            "da6aabc68eacac0d9cdbcf6c10ab9c0fb22e3b001553b11ceb6b4ac64464c057"
+          ]
         },
         "emc4266_observed": {
           "status": "tied",
           "cohort": "adaptive-paced-emc4266_observed-lt-130400",
           "candidate_id": "c15326da2d444f207a269b132b07de63d34e65774dce5cb34c78c221d81904bc",
           "p50_ms": 0.11011199653148651,
-          "tied_candidate_ids": [
-            "2724cd27e6146499fdd7d9b67d0d08cfaeba20ece96b16d9bf260e0c8e25cb8d",
-            "48838a800aebc08adbcc1e7bb092e44d77f015af7d62b7d95a9bceec6d7ec523",
-            "628b34869373d53ce0c4ece61731f8613e37eb8aa42d8f3b68104c73510df2ea",
-            "6fd5d661747116d3beb9688711a9bb2b866c4d6e54aadea6fa2d2135a6c090ca",
-            "91ca0777eacdbd9bd8de7f814fba57b06be67d6342ff54022626ba846285b9f0",
-            "da6aabc68eacac0d9cdbcf6c10ab9c0fb22e3b001553b11ceb6b4ac64464c057"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1162
+          },
           "frequency": {
             "gpu_hz": [
               1575000000
@@ -19032,10 +19286,11 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1162
-          }
+          "tied_candidate_ids": [
+            "2724cd27e6146499fdd7d9b67d0d08cfaeba20ece96b16d9bf260e0c8e25cb8d",
+            "48838a800aebc08adbcc1e7bb092e44d77f015af7d62b7d95a9bceec6d7ec523",
+            "da6aabc68eacac0d9cdbcf6c10ab9c0fb22e3b001553b11ceb6b4ac64464c057"
+          ]
         }
       },
       "selection_outcome": "cross_backend_tie",
@@ -19057,6 +19312,7 @@
         "m": 2048,
         "n": 4096,
         "k": 14336,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "single_alpha",
         "scale_layout": "K16_UE4M3_128x4",
@@ -19147,14 +19403,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 1691
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 1674
       },
       "measurements": [
@@ -19164,7 +19420,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53376
           },
           "frequency": null,
@@ -19193,7 +19449,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58261
           },
           "frequency": null,
@@ -19230,7 +19486,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27333
           },
           "frequency": null,
@@ -19259,7 +19515,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60660
           },
           "frequency": null,
@@ -19298,7 +19554,7 @@
             0
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 681
           },
           "frequency": null,
@@ -19345,7 +19601,7 @@
             0
           ],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1797
           },
           "frequency": null,
@@ -19392,7 +19648,7 @@
             14
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1591
           },
           "frequency": {
@@ -19448,7 +19704,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1674
           },
           "frequency": {
@@ -19509,16 +19765,18 @@
                 "candidate_id": "c15326da2d444f207a269b132b07de63d34e65774dce5cb34c78c221d81904bc",
                 "p50_ms": 0.3766399919986725,
                 "paired_saved_percent_median": 0.6977299370345804
-              },
-              {
-                "backend": "cutlass",
-                "candidate_id": "148f3805181eb5bbc306063e2f78a3f4b9140172650d1c20a9e8b71caa03738f",
-                "p50_ms": 0.382752001285553,
-                "paired_saved_percent_median": 2.5297865147771272
               }
             ],
             "same_backend": []
-          }
+          },
+          "excluded_unstable": [
+            {
+              "backend": "cutlass",
+              "candidate_id": "148f3805181eb5bbc306063e2f78a3f4b9140172650d1c20a9e8b71caa03738f",
+              "p50_ms": 0.382752001285553,
+              "paired_saved_percent_median": 2.5297865147771272
+            }
+          ]
         },
         {
           "cohort": "adaptive-invocation-full-lt-130400",
@@ -19528,7 +19786,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1428
           },
           "frequency": {
@@ -19545,7 +19803,7 @@
             14
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 689
           },
           "frequency": {
@@ -19599,7 +19857,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 823
           },
           "frequency": {
@@ -19614,7 +19872,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1000
           },
           "frequency": {
@@ -19668,7 +19926,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1138
           },
           "frequency": {
@@ -19685,7 +19943,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 149
           },
           "frequency": {
@@ -19700,7 +19958,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 449
           },
           "frequency": {
@@ -19753,11 +20011,11 @@
           "cohort": "adaptive-invocation-emc4266_observed-lt-130400",
           "candidate_id": "ea2379d1ee8295fa656a13567744bb8b0c610842872a5fa4821bf310b667c77c",
           "p50_ms": 0.3721599876880646,
-          "tied_candidate_ids": [
-            "148f3805181eb5bbc306063e2f78a3f4b9140172650d1c20a9e8b71caa03738f",
-            "c15326da2d444f207a269b132b07de63d34e65774dce5cb34c78c221d81904bc"
-          ],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1674
+          },
           "frequency": {
             "gpu_hz": [
               1458000000,
@@ -19775,10 +20033,9 @@
               4266000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1674
-          }
+          "tied_candidate_ids": [
+            "c15326da2d444f207a269b132b07de63d34e65774dce5cb34c78c221d81904bc"
+          ]
         }
       },
       "selection_outcome": "cross_backend_tie",
@@ -19800,6 +20057,7 @@
         "m": 1,
         "n": 128256,
         "k": 4096,
+        "variant": "captured-two_scales",
         "accumulator": "FP32",
         "scale_mode": "two_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -19893,14 +20151,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 59491
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 58310
       },
       "measurements": [
@@ -19910,7 +20168,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53400
           },
           "frequency": null,
@@ -19922,7 +20180,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58310
           },
           "frequency": null,
@@ -19978,7 +20236,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27357
           },
           "frequency": null,
@@ -19990,7 +20248,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60717
           },
           "frequency": null,
@@ -20026,6 +20284,7 @@
         "m": 64,
         "n": 4096,
         "k": 4096,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -20119,14 +20378,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62226
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 60764
       },
       "measurements": [
@@ -20136,7 +20395,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53424
           },
           "frequency": null,
@@ -20148,7 +20407,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58368
           },
           "frequency": null,
@@ -20169,7 +20428,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27381
           },
           "frequency": null,
@@ -20181,7 +20440,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60764
           },
           "frequency": null,
@@ -20246,6 +20505,7 @@
         "m": 64,
         "n": 1024,
         "k": 4096,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -20339,14 +20599,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62232
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 60810
       },
       "measurements": [
@@ -20356,7 +20616,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53448
           },
           "frequency": null,
@@ -20368,7 +20628,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58425
           },
           "frequency": null,
@@ -20389,7 +20649,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27405
           },
           "frequency": null,
@@ -20401,7 +20661,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60810
           },
           "frequency": null,
@@ -20454,6 +20714,7 @@
         "m": 64,
         "n": 1024,
         "k": 4096,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -20547,14 +20808,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62238
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 60859
       },
       "measurements": [
@@ -20564,7 +20825,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53472
           },
           "frequency": null,
@@ -20576,7 +20837,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58472
           },
           "frequency": null,
@@ -20597,7 +20858,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27429
           },
           "frequency": null,
@@ -20609,7 +20870,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60859
           },
           "frequency": null,
@@ -20680,6 +20941,7 @@
         "m": 64,
         "n": 4096,
         "k": 4096,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -20773,14 +21035,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 59515
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 58527
       },
       "measurements": [
@@ -20790,7 +21052,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53496
           },
           "frequency": null,
@@ -20802,7 +21064,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58527
           },
           "frequency": null,
@@ -20858,7 +21120,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27453
           },
           "frequency": null,
@@ -20870,7 +21132,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60912
           },
           "frequency": null,
@@ -20906,6 +21168,7 @@
         "m": 64,
         "n": 14336,
         "k": 4096,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -20999,14 +21262,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62250
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 60964
       },
       "measurements": [
@@ -21016,7 +21279,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53520
           },
           "frequency": null,
@@ -21028,7 +21291,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58581
           },
           "frequency": null,
@@ -21049,7 +21312,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27477
           },
           "frequency": null,
@@ -21061,7 +21324,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 60964
           },
           "frequency": null,
@@ -21132,6 +21395,7 @@
         "m": 64,
         "n": 14336,
         "k": 4096,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -21225,14 +21489,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 59527
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 58631
       },
       "measurements": [
@@ -21242,7 +21506,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53544
           },
           "frequency": null,
@@ -21254,7 +21518,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58631
           },
           "frequency": null,
@@ -21286,7 +21550,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27501
           },
           "frequency": null,
@@ -21298,7 +21562,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 61021
           },
           "frequency": null,
@@ -21334,6 +21598,7 @@
         "m": 64,
         "n": 4096,
         "k": 14336,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -21427,14 +21692,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62262
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 61080
       },
       "measurements": [
@@ -21444,7 +21709,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53568
           },
           "frequency": null,
@@ -21456,7 +21721,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58690
           },
           "frequency": null,
@@ -21477,7 +21742,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27525
           },
           "frequency": null,
@@ -21489,7 +21754,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 61080
           },
           "frequency": null,
@@ -21572,6 +21837,7 @@
         "m": 64,
         "n": 128256,
         "k": 4096,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -21665,14 +21931,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62268
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 61128
       },
       "measurements": [
@@ -21682,7 +21948,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53592
           },
           "frequency": null,
@@ -21694,7 +21960,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 58740
           },
           "frequency": null,
@@ -21715,7 +21981,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27549
           },
           "frequency": null,
@@ -21727,7 +21993,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 61128
           },
           "frequency": null,
@@ -21792,6 +22058,7 @@
         "m": 1024,
         "n": 4096,
         "k": 4096,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "single_alpha",
         "scale_layout": "K16_UE4M3_128x4",
@@ -21881,14 +22148,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1683
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1155
       },
       "measurements": [
@@ -21898,7 +22165,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53825
           },
           "frequency": null,
@@ -21927,7 +22194,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59002
           },
           "frequency": null,
@@ -21964,7 +22231,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27783
           },
           "frequency": null,
@@ -21993,7 +22260,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 61381
           },
           "frequency": null,
@@ -22030,7 +22297,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1155
           },
           "frequency": null,
@@ -22094,6 +22361,7 @@
         "m": 2048,
         "n": 4096,
         "k": 14336,
+        "variant": "n4096-k14336-a14336-b14336-d4096-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -22129,8 +22397,7 @@
       "rank_by_frequency": {},
       "selection_outcome": "unresolved",
       "reasons": [
-        "No instruction-boundary codes, scales and layout for this observed invocation in the selected input ledger",
-        "The old substitute trace labels this invocation request_scales; the new instrumented substitute captures a single FP32 alpha at the same B64 Down shape. The frozen production runtime needed to verify the old contract is missing."
+        "B64 Down required per-request scales. Only a single alpha was captured."
       ]
     },
     {
@@ -22149,6 +22416,7 @@
         "m": 2,
         "n": 128256,
         "k": 4096,
+        "variant": "captured-request_scales",
         "accumulator": "FP32",
         "scale_mode": "request_scales",
         "scale_layout": "K16_UE4M3_128x4",
@@ -22242,14 +22510,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62280
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 61437
       },
       "measurements": [
@@ -22259,7 +22527,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 53849
           },
           "frequency": null,
@@ -22271,7 +22539,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59061
           },
           "frequency": null,
@@ -22292,7 +22560,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 27807
           },
           "frequency": null,
@@ -22304,7 +22572,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 61437
           },
           "frequency": null,
@@ -22423,6 +22691,7 @@
         "m": 2048,
         "n": 4096,
         "k": 4096,
+        "variant": "constructed_tensor",
         "accumulator": "FP32",
         "scale_mode": "fp8_tensor",
         "scale_layout": null,
@@ -22528,14 +22797,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+              "batch": "A",
               "line": 1609
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+        "batch": "A",
         "line": 1568
       },
       "measurements": [
@@ -22545,7 +22814,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 55546
           },
           "frequency": null,
@@ -22582,7 +22851,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 65617
           },
           "frequency": null,
@@ -22619,7 +22888,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 29501
           },
           "frequency": null,
@@ -22656,7 +22925,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 68972
           },
           "frequency": null,
@@ -22693,7 +22962,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 214
           },
           "frequency": null,
@@ -22740,7 +23009,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1485
           },
           "frequency": {
@@ -22755,7 +23024,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1568
           },
           "frequency": {
@@ -22821,7 +23090,7 @@
             7
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1650
           },
           "frequency": {
@@ -22873,7 +23142,7 @@
           "accepted_blocks": 3,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1288
           },
           "frequency": {
@@ -22927,7 +23196,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1409
           },
           "frequency": {
@@ -22944,7 +23213,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 665
           },
           "frequency": {
@@ -22961,7 +23230,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 804
           },
           "frequency": {
@@ -22978,7 +23247,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 973
           },
           "frequency": {
@@ -22995,7 +23264,7 @@
             14
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 1119
           },
           "frequency": {
@@ -23049,7 +23318,7 @@
             7
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 277
           },
           "frequency": {
@@ -23103,7 +23372,7 @@
             0
           ],
           "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
+            "batch": "A",
             "line": 490
           },
           "frequency": {
@@ -23119,8 +23388,11 @@
           "cohort": "adaptive-invocation-emc3200-lt-130400",
           "candidate_id": "bb13be7b0df8c9da196daf72fcbcb05a8dfbe4be26424e83c314d8c8a10b4b6c",
           "p50_ms": 0.20131200551986694,
-          "tied_candidate_ids": [],
           "absolute_latency_variable": false,
+          "source": {
+            "batch": "A",
+            "line": 1568
+          },
           "frequency": {
             "gpu_hz": [
               1413000000,
@@ -23137,10 +23409,7 @@
               3200000000
             ]
           },
-          "source": {
-            "file": "20261212T062227Z_thor_l1_adaptive/results.jsonl",
-            "line": 1568
-          }
+          "tied_candidate_ids": []
         }
       },
       "selection_outcome": "stable_winner",
@@ -23162,6 +23431,7 @@
         "m": 64,
         "n": 4096,
         "k": 14336,
+        "variant": "constructed_tensor",
         "accumulator": "FP32",
         "scale_mode": "fp8_tensor",
         "scale_layout": null,
@@ -23255,14 +23525,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 30669
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 29878
       },
       "measurements": [
@@ -23272,7 +23542,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 55918
           },
           "frequency": null,
@@ -23309,7 +23579,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 29878
           },
           "frequency": null,
@@ -23619,6 +23889,7 @@
         "m": 80,
         "n": 4096,
         "k": 4096,
+        "variant": "n4096-k4096-a4096-b4096-d4096-BF16",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -23709,14 +23980,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1673
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1076
       },
       "measurements": [
@@ -23726,7 +23997,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 54802
           },
           "frequency": null,
@@ -23763,7 +24034,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 65194
           },
           "frequency": null,
@@ -23800,7 +24071,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 28760
           },
           "frequency": null,
@@ -23837,7 +24108,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 68552
           },
           "frequency": null,
@@ -23874,7 +24145,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1076
           },
           "frequency": null,
@@ -23988,6 +24259,7 @@
         "m": 80,
         "n": 4096,
         "k": 4096,
+        "variant": "n4096-k4096-a4096-b4096-d4096-single_alpha",
         "accumulator": "FP32",
         "scale_mode": "single_alpha",
         "scale_layout": "K16_UE4M3_128x4",
@@ -24078,14 +24350,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 62286
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 61790
       },
       "measurements": [
@@ -24095,7 +24367,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 55123
           },
           "frequency": null,
@@ -24124,7 +24396,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 57116
           },
           "frequency": null,
@@ -24161,7 +24433,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 29081
           },
           "frequency": null,
@@ -24190,7 +24462,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 61790
           },
           "frequency": null,
@@ -24253,6 +24525,7 @@
         "m": 80,
         "n": 4096,
         "k": 4096,
+        "variant": "n4096-k4096-a4096-b4096-d4096-fp8_tensor",
         "accumulator": "FP32",
         "scale_mode": "fp8_tensor",
         "scale_layout": null,
@@ -24343,14 +24616,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 30675
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 30357
       },
       "measurements": [
@@ -24360,7 +24633,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 56397
           },
           "frequency": null,
@@ -24397,7 +24670,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 30357
           },
           "frequency": null,
@@ -24529,18 +24802,18 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 3171
             },
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69070
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69016
       },
       "measurements": [
@@ -24550,7 +24823,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69016
           },
           "frequency": null,
@@ -24656,18 +24929,18 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56755
             },
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69072
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69021
       },
       "measurements": [
@@ -24677,7 +24950,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69021
           },
           "frequency": null,
@@ -24783,22 +25056,22 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 3175
             },
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56757
             },
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69074
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69026
       },
       "measurements": [
@@ -24808,7 +25081,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69026
           },
           "frequency": null,
@@ -24899,14 +25172,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69076
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69031
       },
       "measurements": [
@@ -24916,7 +25189,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69031
           },
           "frequency": null,
@@ -25022,18 +25295,18 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56761
             },
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69078
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69036
       },
       "measurements": [
@@ -25043,7 +25316,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69036
           },
           "frequency": null,
@@ -25149,18 +25422,18 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 56763
             },
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69080
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69041
       },
       "measurements": [
@@ -25170,7 +25443,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69041
           },
           "frequency": null,
@@ -25276,18 +25549,18 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69082
             },
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69120
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69118
       },
       "measurements": [
@@ -25297,7 +25570,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69118
           },
           "frequency": null,
@@ -25352,6 +25625,7 @@
         "m": 2048,
         "n": 4096,
         "k": 14336,
+        "variant": "captured-single_alpha",
         "accumulator": "FP32",
         "scale_mode": "single_alpha",
         "scale_layout": "K16_UE4M3_128x4",
@@ -25457,14 +25731,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1678
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1116
       },
       "measurements": [
@@ -25474,7 +25748,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 59417
           },
           "frequency": null,
@@ -25511,7 +25785,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 62146
           },
           "frequency": null,
@@ -25548,7 +25822,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1116
           },
           "frequency": null,
@@ -25684,18 +25958,18 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 57150
             },
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69084
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69057
       },
       "measurements": [
@@ -25705,7 +25979,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69057
           },
           "frequency": null,
@@ -25811,14 +26085,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+              "batch": "S",
               "line": 69086
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+        "batch": "S",
         "line": 69068
       },
       "measurements": [
@@ -25828,7 +26102,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261211T134921Z_thor_l1_study/results.jsonl",
+            "batch": "S",
             "line": 69068
           },
           "frequency": null,
@@ -25919,6 +26193,7 @@
         "m": 2048,
         "n": 6144,
         "k": 4096,
+        "variant": "n6144-k4096-a4096-b4096-d6144-request_segmented",
         "accumulator": "FP32",
         "scale_mode": "request_segmented",
         "scale_layout": "K16_UE4M3_128x4",
@@ -25958,7 +26233,7 @@
       "rank_by_frequency": {},
       "selection_outcome": "unresolved",
       "reasons": [
-        "The earlier B64 parity trace labels QKV as request_segmented. The new B64 instruction-boundary capture has one FP32 activation global scale for both requests and a separate 6144-column weight-scale vector. The old per-request contract was not recovered."
+        "B64 QKV required per-request segment scales. Only a shared activation scale and per-column weight scales were captured."
       ]
     },
     {
@@ -25977,6 +26252,7 @@
         "m": 1024,
         "n": 4096,
         "k": 14336,
+        "variant": "default",
         "accumulator": "FP32",
         "scale_mode": "single_alpha",
         "scale_layout": "K16_UE4M3_128x4",
@@ -26082,14 +26358,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1583
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1266
       },
       "measurements": [
@@ -26099,7 +26375,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1266
           },
           "frequency": null,
@@ -26187,6 +26463,7 @@
         "m": 2,
         "n": 128256,
         "k": 4096,
+        "variant": "last_strided",
         "accumulator": "FP32",
         "scale_mode": "BF16",
         "scale_layout": null,
@@ -26278,14 +26555,14 @@
           "independent": true,
           "evidence": [
             {
-              "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+              "batch": "J",
               "line": 1653
             }
           ]
         }
       },
       "selected_measurement": {
-        "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+        "batch": "J",
         "line": 1376
       },
       "measurements": [
@@ -26295,7 +26572,7 @@
           "accepted_blocks": null,
           "unstable_reference_blocks": [],
           "source": {
-            "file": "20261212T051036Z_thor_l1_joint/results.jsonl",
+            "batch": "J",
             "line": 1376
           },
           "frequency": null,
