@@ -855,24 +855,21 @@
           1
         ],
         "ai": 2221.5593220338983,
-        "tflops": 633.6548847108488,
-        "p50_tflops": 634.8809688392614,
-        "max_tflops": 636.8575346366492,
-        "p50_ms": 0.10823999717831612,
-        "backend": "cutlass",
-        "kernel": "cutlass3x_sm100_bstensorop_gemm_ue4m3xf4_ue4m3xf4_f32_bf16_bf16_256x256x256_0x0x1_0_tnt_align32_o_vs16_2sm",
+        "tflops": 591.3982922880214,
+        "p50_tflops": 590.4546757319393,
+        "max_tflops": 599.3535090985754,
+        "p50_ms": 0.11638399958610535,
+        "backend": "cublaslt",
+        "kernel": "cuBLASLt Algo 66",
         "parameters": {
-          "tile": [
-            256,
-            256,
-            256
-          ],
-          "stages": 4,
-          "swizzle": 1,
-          "cluster": "2x1x1",
+          "swizzle": 0,
           "split_k": 1,
-          "raster": "n",
-          "workspace_bytes": 0
+          "algo_id": 66,
+          "lt_version": 130400,
+          "workspace_bytes": 0,
+          "tile_id": 24,
+          "stages_id": 37,
+          "cluster_shape_id": 5
         },
         "frequency_profile": "recorded_session",
         "frequency": {
@@ -880,12 +877,12 @@
             1575000000
           ],
           "memory_hz": [
-            3200000000
+            4266000000
           ]
         },
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "S#26996"
+        "source": "S#60291"
       },
       {
         "id": "nvfp4/prefill/gate_up/2048/default",

@@ -735,7 +735,7 @@ def publication_points(lookup, context):
     for row in lookup["operator_table"]:
         if row["kind"] != "gemm" or row["coverage"] != "b1" or row["winner"] is None:
             continue
-        w, winner = row["workload"], row["winner"]
+        w, winner = row["workload"], row.get("dashboard_measurement", row["winner"])
         precision, phase, op = (w[key] for key in ("precision", "phase", "op"))
         if (phase, op) != ("decode", "q") and (phase != "prefill" or op not in defaults[precision]):
             continue

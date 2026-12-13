@@ -8446,7 +8446,98 @@
         }
       },
       "coverage": "b1",
-      "aliases": []
+      "aliases": [],
+      "dashboard_measurement": {
+        "backend": "cublaslt",
+        "implementation": "cublaslt",
+        "candidate_id": "2d140243531d7c490c72f02c2b4f58227cfa798cbc60d3e55be2d8c414cc6c07",
+        "config": {
+          "algo_id": 66,
+          "algo_token": "42000000180000002500000001000000000000000000000003000000000005000100000060fd010021000000210000000e000e00440000000000000000000000",
+          "cluster_shape_id": 5,
+          "cta_swizzle": 0,
+          "custom_option": 3,
+          "heuristic_rank": 2,
+          "inner_shape_id": 0,
+          "lt_version": 130400,
+          "reduction_scheme": 0,
+          "scheduler": "unknown",
+          "split_k": 1,
+          "stages_id": 37,
+          "tile_id": 24,
+          "workspace": 0
+        },
+        "parameters": {
+          "swizzle": 0,
+          "split_k": 1,
+          "algo_id": 66,
+          "lt_version": 130400,
+          "workspace_bytes": 0,
+          "tile_id": 24,
+          "stages_id": 37,
+          "cluster_shape_id": 5
+        },
+        "timing": {
+          "median_ms": 0.11638399958610535,
+          "p10_ms": 0.1153823971748352,
+          "p90_ms": 0.11656640097498894,
+          "count": 14,
+          "min_ms": 0.114656001329422,
+          "mean_ms": 0.11620114264743668,
+          "max_ms": 0.11657600104808807
+        },
+        "throughput_tflops": {
+          "mean": 591.3982922880214,
+          "p50": 590.4546757319393,
+          "max": 599.3535090985754
+        },
+        "numeric": [
+          {
+            "passed": true,
+            "finite": true,
+            "relative_l2": 0.0,
+            "normalized_peak": 0.0,
+            "samples": 512
+          }
+        ],
+        "binding": {
+          "tool": {
+            "version": 130400,
+            "sha256": "b7aa42c190c2e7490abd6ea987883e05678e26222b7f9f1c9b96374fcbddbf04",
+            "host_bridge_sha256": "4185a9c6ae161156856f7f78cb643d45aa211121828c5ae516d7dfe224262342"
+          }
+        },
+        "source": {
+          "batch": "S",
+          "line": 60291
+        },
+        "replay": {
+          "independent_numeric_passed": null,
+          "same_process_numeric_passed": true,
+          "source": null
+        },
+        "measurement": {
+          "protocol": "formal_cuda_events",
+          "cohort": "lt-130400-t39",
+          "frequency_profile": "recorded_session",
+          "frequency": {
+            "gpu_hz": [
+              1575000000
+            ],
+            "memory_hz": [
+              4266000000
+            ]
+          },
+          "operand_lines": [
+            103
+          ],
+          "workspace_limit_bytes": 33554432,
+          "software": {
+            "cuda": "13.0",
+            "torch": "2.10.0+cu130"
+          }
+        }
+      }
     },
     {
       "id": "nvfp4/prefill/down/2048/default",

@@ -61,12 +61,14 @@ The dashboard shows nine readings per precision. The static lookup holds the com
 | Square 4096³ | 191.61 / 193.88 · 0.71402 · CUTLASS | 418.38 / 427.32 · 0.32592 · CUTLASS | 649.82 / 661.27 · 0.21014 · cuBLASLt |
 | Square 8192³ | 162.09 / 165.26 · 6.77101 · CUTLASS | 342.71 / 374.84 · 3.18877 · CUTLASS | 563.57 / 628.29 · 1.95482 · CUTLASS |
 | Prefill Q / QKV | 196.38 / 211.83 · 0.32749 · TVM TIRx | 374.70 / 378.92 · 0.27331 · CUTLASS EVT | 347.06 / 356.84 · 0.29472 · Triton |
-| Prefill O | 204.39 / 214.58 · 0.32125 · TVM TIRx | 367.42 / 372.57 · 0.18621 · CUTLASS EVT | 633.65 / 636.86 · 0.10824 · CUTLASS |
+| Prefill O | 204.39 / 214.58 · 0.32125 · TVM TIRx | 367.42 / 372.57 · 0.18621 · CUTLASS EVT | 591.40 / 599.35 · 0.11638 · cuBLASLt |
 | Prefill Gate / GateUp | 176.99 / 216.89 · 1.33987 · TVM TIRx | 309.91 / 343.54 · 1.53822 · CUTLASS EVT | 374.70 / 390.17 · 1.28602 · Triton |
 | Prefill Down | 106.17 / 108.19 · 2.22691 · TVM TIRx | 317.84 / 327.06 · 0.75006 · CUTLASS EVT | 673.60 / 683.41 · 0.35403 · cuBLASLt |
 | Decode Q | 0.1859 / 0.2375 · 0.18619 · Triton | 0.3476 / 0.4310 · 0.09518 · Triton | 0.6389 / 0.6578 · 0.05240 · Triton |
 | Prefill Linear Core | 131.56 / 132.33 · 217.30090 · Linear Core | 284.05 / 286.54 · 99.83290 · Linear Core | 492.10 / 494.60 · 58.12912 · Linear Core |
 | Decode Linear Core | 0.2457 / 0.2459 · 61.05201 · Linear Core | 0.4906 / 0.4909 · 30.59643 · Linear Core | 0.8444 / 0.8449 · 17.77900 · Linear Core |
+
+NVFP4 Prefill O 的图点使用查找表中 dashboard_measurement 的 cuBLASLt 实测（S#60291）。winner 保留原始 L1 选型。
 
 ### 查询与离线构建 / Query and rebuild
 
