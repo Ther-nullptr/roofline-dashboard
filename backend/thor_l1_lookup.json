@@ -10973,6 +10973,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "FP8",
       "aliases": []
     },
     {
@@ -11043,6 +11044,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "FP8",
       "aliases": []
     },
     {
@@ -11113,6 +11115,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "FP8",
       "aliases": []
     },
     {
@@ -11183,6 +11186,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "FP8",
       "aliases": []
     },
     {
@@ -11253,6 +11257,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "NVFP4",
       "aliases": []
     },
     {
@@ -11323,6 +11328,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "NVFP4",
       "aliases": []
     },
     {
@@ -11393,6 +11399,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "NVFP4",
       "aliases": []
     },
     {
@@ -11466,6 +11473,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "FP8",
       "aliases": []
     },
     {
@@ -11539,6 +11547,7 @@
         }
       },
       "coverage": "standalone",
+      "target_format": "FP8",
       "aliases": []
     },
     {
