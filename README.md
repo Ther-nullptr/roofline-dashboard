@@ -42,7 +42,9 @@ Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，�
 
 SM87，16 SM，JetPack 6.2.1，CUDA 12.6.68。Meta-Llama-3-8B 和 WikiText-2 的 B1 主榜使用 2048 token Prefill 和真实 KV 缓存的两步 Decode。整数投影从预打包 W8A8 / W4A4 输入计至 BF16 写回。整数方阵按 INT32 输出单独计量。NVIDIA 公布该型号带宽为 204.8 GB/s，GPU Tensor Core 的 INT8 峰值为 85 TOPS（稠密）和 170 TOPS（稀疏），FP16 峰值约为 43 TFLOP/s（稠密）和 85 TFLOP/s（稀疏）。本图使用稠密 INT8 峰值。[NVIDIA Jetson Orin 规格](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)。
 
-SM87 支持 BF16 与 INT4 Tensor Core 指令。产品规格未单列这两种精度的峰值，图中保留理论带宽线。[CUDA 支持矩阵](https://docs.nvidia.com/cuda/archive/13.1.1/cuda-programming-guide/05-appendices/compute-capabilities.html#input-data-types-supported-by-tensor-core-acceleration-per-compute-capability)。
+BF16 的 **42.6 TFLOP/s** 为推算理论上限，采用 Orin 的 64 个 Tensor Core、1.3 GHz 及 BF16 与 FP16 同速的假设。INT4 的 **170.4 TOPS** 为推算参考线，假设原生稠密 W4A4 的每周期吞吐为 INT8 的两倍。这两项是架构推算，INT4 参考线的每周期速率尚未在 Orin 上独立标定。[Orin Tensor Core 运算率](https://forums.developer.nvidia.com/t/the-tensor-core-performance-detail-of-jetson-agx-orin-32gb/253499/14) · [Ampere 白皮书](https://images.nvidia.com/aem-dam/en-zz/Solutions/geforce/ampere/pdf/NVIDIA-ampere-GA102-GPU-Architecture-Whitepaper-V1.pdf#page=15)。
+
+达成率为实测平均吞吐除以该点的 Roofline 值。分母取峰值算力与算术强度乘以 204.8 GB/s 两者中的较小值。INT4 标为相对参考线达成率。
 
 ### 自动调优
 

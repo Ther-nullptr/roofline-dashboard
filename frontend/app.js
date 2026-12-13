@@ -123,6 +123,12 @@ function mountApp(devices) {
     }
   }
 
+  function peakLabel(config) {
+    if (config?.peak_kind === "derived_ceiling") return tr("推算理论上限", "Derived theoretical ceiling");
+    if (config?.peak_kind === "derived_reference") return tr("推算参考线", "Estimated reference");
+    return tr("理论上限", "Theoretical ceiling");
+  }
+
   function updateSummary() {
     const oc = officialCeiling();
     const op = precisionRoof(oc, precision);
@@ -138,13 +144,14 @@ function mountApp(devices) {
     document.querySelector("#summary-precision").textContent = precision;
     const key = document.querySelector(".official-key");
     key.hidden = !oc?.bandwidth_gbs;
+    key.classList.toggle("reference-key", op?.peak_kind === "derived_reference");
     const bandwidth = oc?.bandwidth_gbs ? oc.bandwidth_gbs + " GB/s" : tr("未提供", "Unavailable");
     const compute = op?.roof_tflops ? op.roof_tflops + " " + unit.throughput : tr("未单列", "Not specified");
     key.textContent = op?.roof_tflops
-      ? tr("理论上限 · ", "Theoretical ceiling · ") + compute + " · " + bandwidth
+      ? peakLabel(op) + " · " + compute + " · " + bandwidth
       : tr("仅理论带宽 · ", "Bandwidth bound only · ") + bandwidth + tr(" · 算力峰值未单列", " · Compute peak unspecified");
     const items = [
-      [tr("理论算力", "Theoretical compute"), compute],
+      [op?.peak_kind ? peakLabel(op) : tr("理论算力", "Theoretical compute"), compute],
       [tr("理论带宽", "Theoretical bandwidth"), bandwidth],
       [tr("理论拐点", "Theoretical ridge"), op?.ridge_ai ? Number(op.ridge_ai.toFixed(2)) + " " + unit.intensity : "—"]
     ];
@@ -165,6 +172,10 @@ function mountApp(devices) {
     const config = precisionRoof(ceiling, precision);
     const value = row.querySelector(".ceiling-value");
     const attainment = row.querySelector(".attainment-value");
+    row.querySelector("dt").textContent = peakLabel(config);
+    attainment.parentElement.querySelector("dt").textContent = config?.peak_kind === "derived_reference"
+      ? tr("相对参考线达成率", "Attainment versus reference")
+      : tr("达成率", "Attainment");
     attainment.parentElement.hidden = !config?.roof_tflops;
     if (!config?.roof_tflops) {
       value.textContent = tr("未提供", "Unavailable");
@@ -332,7 +343,8 @@ function mountApp(devices) {
 
     if (op?.roof_tflops) {
       area.append(svgEl("path", {
-        class: "roof-line roof-official", d: buildCurve(oc, op)
+        class: op.peak_kind === "derived_reference" ? "roof-line roof-official roof-reference" : "roof-line roof-official",
+        d: buildCurve(oc, op)
       }));
     } else if (oc?.bandwidth_gbs) {
       // No validated compute peak. Show the sloped bandwidth bound only.

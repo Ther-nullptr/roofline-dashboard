@@ -430,7 +430,10 @@
           "weight_bytes": 2,
           "throughput_unit": "TFLOP/s",
           "intensity_unit": "FLOP/Byte",
-          "bandwidth_only": true
+          "roof_tflops": 42.6,
+          "ridge_ai": 208.0078125,
+          "ridge_m": 208.0078125,
+          "peak_kind": "derived_ceiling"
         },
         "INT8": {
           "weight_bytes": 1,
@@ -444,7 +447,10 @@
           "weight_bytes": 0.5,
           "throughput_unit": "TOPS",
           "intensity_unit": "OP/Byte",
-          "bandwidth_only": true
+          "roof_tflops": 170.4,
+          "ridge_ai": 832.03125,
+          "ridge_m": 208.0078125,
+          "peak_kind": "derived_reference"
         }
       }
     }
@@ -498,7 +504,9 @@
           "path": "single_kernel",
           "initialize_workspace_per_call": false
         },
-        "lookup_id": "square-4096/BF16/bf16"
+        "lookup_id": "square-4096/BF16/bf16",
+        "attainment": 0.7060842769602854,
+        "above_roof": false
       },
       {
         "m": 8192,
@@ -542,7 +550,9 @@
           "source": "heuristic",
           "path": "single_kernel"
         },
-        "lookup_id": "square-8192/BF16/bf16"
+        "lookup_id": "square-8192/BF16/bf16",
+        "attainment": 0.7816705969877383,
+        "above_roof": false
       },
       {
         "m": 2048,
@@ -591,7 +601,9 @@
           "source": "heuristic",
           "path": "single_kernel"
         },
-        "lookup_id": "35bd00badd56d631e2939e02/BF16/bf16"
+        "lookup_id": "35bd00badd56d631e2939e02/BF16/bf16",
+        "attainment": 0.8830786255321957,
+        "above_roof": false
       },
       {
         "m": 2048,
@@ -640,7 +652,9 @@
           "source": "heuristic",
           "path": "single_kernel"
         },
-        "lookup_id": "a7d97ff4f111c4b2ea81172d/BF16/bf16"
+        "lookup_id": "a7d97ff4f111c4b2ea81172d/BF16/bf16",
+        "attainment": 0.8597236645780476,
+        "above_roof": false
       },
       {
         "m": 2048,
@@ -690,7 +704,9 @@
           "binding": "bf16",
           "path": "single_kernel"
         },
-        "lookup_id": "83c76407122bfef40a85de63/BF16/bf16"
+        "lookup_id": "83c76407122bfef40a85de63/BF16/bf16",
+        "attainment": 0.7339807231482689,
+        "above_roof": false
       },
       {
         "m": 2048,
@@ -739,7 +755,9 @@
           "source": "capability_expansion",
           "path": "single_kernel"
         },
-        "lookup_id": "774fa2cc34fdcc48eff5320c/BF16/bf16"
+        "lookup_id": "774fa2cc34fdcc48eff5320c/BF16/bf16",
+        "attainment": 0.7314665596770572,
+        "above_roof": false
       },
       {
         "m": 1,
@@ -788,7 +806,9 @@
           "binary": "fb3cf93c1446f71ca9c1123f704f1592414edc6cd9ea45ee32a432992c240ae8",
           "split": 1
         },
-        "lookup_id": "05c2374dcb3b50332256b15a/BF16/bf16"
+        "lookup_id": "05c2374dcb3b50332256b15a/BF16/bf16",
+        "attainment": 0.7866960404129208,
+        "above_roof": false
       },
       {
         "id": "BF16-bf16-prefill-linear",
@@ -825,7 +845,9 @@
         "backend": "mixed",
         "config": {
           "policy": "per_signature_runner_up"
-        }
+        },
+        "attainment": 0.6678493994891869,
+        "above_roof": false
       },
       {
         "id": "BF16-bf16-decode-linear",
@@ -862,7 +884,9 @@
         "backend": "mixed",
         "config": {
           "policy": "measured_frozen_projection_set"
-        }
+        },
+        "attainment": 0.7352483001136914,
+        "above_roof": false
       }
     ],
     "INT8": [
@@ -1350,7 +1374,9 @@
           "path": "single_kernel",
           "initialize_workspace_per_call": false
         },
-        "lookup_id": "square-4096/INT4/square_pure_int32"
+        "lookup_id": "square-4096/INT4/square_pure_int32",
+        "attainment": 0.6898361766149234,
+        "above_roof": false
       },
       {
         "m": 8192,
@@ -1394,7 +1420,9 @@
           "split": 1,
           "path": "single_kernel"
         },
-        "lookup_id": "square-8192/INT4/square_pure_int32"
+        "lookup_id": "square-8192/INT4/square_pure_int32",
+        "attainment": 0.5751944558719095,
+        "above_roof": false
       },
       {
         "m": 2048,
@@ -1443,7 +1471,9 @@
           "split": 1,
           "path": "evt_bf16"
         },
-        "lookup_id": "ac156276d087c3a3504fad8a/INT4/row_col"
+        "lookup_id": "ac156276d087c3a3504fad8a/INT4/row_col",
+        "attainment": 0.6840898932715743,
+        "above_roof": false
       },
       {
         "m": 2048,
@@ -1492,7 +1522,9 @@
           "split": 1,
           "path": "evt_bf16"
         },
-        "lookup_id": "e470646d14da615cb14ea34c/INT4/row_col"
+        "lookup_id": "e470646d14da615cb14ea34c/INT4/row_col",
+        "attainment": 0.6896051060024416,
+        "above_roof": false
       },
       {
         "m": 2048,
@@ -1549,7 +1581,9 @@
           "binary": "35ec4c909c98d835f14a5c7c34ef58939e953bbdb32f095c838334bf78aeb3ac",
           "index": 12117
         },
-        "lookup_id": "25c0798151fc2b42e29e76c7/INT4/row_col"
+        "lookup_id": "25c0798151fc2b42e29e76c7/INT4/row_col",
+        "attainment": 0.7367904683386919,
+        "above_roof": false
       },
       {
         "m": 2048,
@@ -1598,7 +1632,9 @@
           "split": 1,
           "path": "evt_bf16"
         },
-        "lookup_id": "3afba29f9df1d1473e7839c0/INT4/row_col"
+        "lookup_id": "3afba29f9df1d1473e7839c0/INT4/row_col",
+        "attainment": 0.7151514175306104,
+        "above_roof": false
       },
       {
         "m": 1,
@@ -1647,7 +1683,9 @@
           "split": 1,
           "path": "evt_bf16"
         },
-        "lookup_id": "9489245fb3003120d5a1ea5f/INT4/row_col"
+        "lookup_id": "9489245fb3003120d5a1ea5f/INT4/row_col",
+        "attainment": 0.555411694976793,
+        "above_roof": false
       },
       {
         "id": "INT4-row_col-prefill-linear",
@@ -1684,7 +1722,9 @@
         "backend": "mixed",
         "config": {
           "policy": "per_signature_runner_up"
-        }
+        },
+        "attainment": 0.6466165203351463,
+        "above_roof": false
       },
       {
         "id": "INT4-row_col-decode-linear",
@@ -1721,7 +1761,9 @@
         "backend": "mixed",
         "config": {
           "policy": "measured_frozen_projection_set"
-        }
+        },
+        "attainment": 0.5274594524344477,
+        "above_roof": false
       }
     ]
   }
