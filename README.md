@@ -36,60 +36,75 @@ git push -u origin data/add-device
 - 本地预览命令是 `python3 backend/server.py --port 8001`（主看板在 `/`、优化专栏在 `/blog.html`）。也可用 `mkdir -p dist` 和 `python3 backend/build_standalone.py --output dist/index.html --blog-output dist/blog.html` 生成离线单文件。生成目录已在 `.gitignore` 中排除。
 - 若增量更新或新增博客文章，直接修改或新增纯 Markdown 文件到 `blogs/`（无需 YAML Front Matter，也无需改动 `blog.html` 或前端代码）。本地预览刷新即生效；推送到 `main` 后，GitHub Pages 会通过 `_config.yml` 与 `blog.html` 自动发现并加载所有 `blogs/*.md`（支持 `03b-`、`03.5-`、`09-` 等自然插入排序，并在文首通过 `> **所属原则**：...` 或 `> **分类**：无损优化` 自动归类）。
 
-Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。
+Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。 [NVIDIA Thor 规格（稠密 FP4、FP8 及带宽）](https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/)
 
-## Jetson AGX Orin 64 GB 最终 L1 数据
+## Thor L1 自动调优 / Thor L1 autotuning
 
-SM87，16 SM，JetPack 6.2.1，CUDA 12.6.68。Meta-Llama-3-8B 和 WikiText-2 的 B1 主榜使用 2048 token Prefill 和真实 KV 缓存的两步 Decode。整数投影从预打包 W8A8 / W4A4 输入计至 BF16 写回。整数方阵按 INT32 输出单独计量。NVIDIA 公布该型号带宽为 204.8 GB/s，GPU Tensor Core 的 INT8 峰值为 85 TOPS（稠密）和 170 TOPS（稀疏），FP16 峰值约为 43 TFLOP/s（稠密）和 85 TFLOP/s（稀疏）。本图使用稠密 INT8 峰值。[NVIDIA Jetson Orin 规格](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)。
+[静态查找表 / Static lookup](backend/thor_l1_lookup.json)
 
-BF16 的 **42.6 TFLOP/s** 为推算理论上限，采用 Orin 的 64 个 Tensor Core、1.3 GHz 及 BF16 与 FP16 同速的假设。INT4 的 **170.4 TOPS** 为推算参考线，假设原生稠密 W4A4 的每周期吞吐为 INT8 的两倍。这两项是架构推算，INT4 参考线的每周期速率尚未在 Orin 上独立标定。[Orin Tensor Core 运算率](https://forums.developer.nvidia.com/t/the-tensor-core-performance-detail-of-jetson-agx-orin-32gb/253499/14) · [Ampere 白皮书](https://images.nvidia.com/aem-dam/en-zz/Solutions/geforce/ampere/pdf/NVIDIA-ampere-GA102-GPU-Architecture-Whitepaper-V1.pdf#page=15)。
+Jetson Thor T5000（sm_110a、20 SM）使用 WikiText-2 真实输入测量 Llama-3-8B 的 BF16、FP8 和 NVFP4。预打包 GEMM 从设备输入就绪计到 BF16 输出可用。Prefill 用热缓存，Decode 用冷缓存。用 Triton Autotuner、CUTLASS Profiler / EVT、cuBLASLt Heuristic 和 TVM TIRx 搜索模板支持的分块、流水线和调度配置，按硬件的 SM 数量、共享内存上限及工具合法性剪枝。
 
-达成率为实测平均吞吐除以该点的 Roofline 值。分母取峰值算力与算术强度乘以 204.8 GB/s 两者中的较小值。INT4 标为相对参考线达成率。
+图上以选定配置的有效样本吞吐算术均值为纵坐标，Max 和 P50 时延使用同批样本。B1 Decode 的图上 P50 来自两步的合并样本，静态选核继续采用两步 P50 等权平均。方阵是独立校准。Linear Core 为模型内各 Linear Core CUDA Event 的累计实测，覆盖 Prefill 1 步或 Decode 32 步，调用内融合计入，独立 pack 和 producer 单列。
 
-### 自动调优
+每格为 **Mean / Max TFLOP/s**。图点显示实际形状。QKV、GateUp 的计算合同与实现配置见静态查找表。NVFP4 Prefill-O 按指定的 cuBLASLt 实测（S#60291）展示，执行查找仍使用原冻结 `winner`。
 
-汇总 CUTLASS Profiler、CUTLASS 上游 GEMV / EVT / Stream-K 适配、cuBLASLt Heuristic 和 Triton 官方 `triton.autotune`。搜索按 SM 数、共享内存、寄存器、对齐和 32 MiB 工作区约束裁剪。归档按同合同正式 21 轮的最低有效 P50 选一个配置。TVM 缺少已验证的 SM87 高性能上游模板。现有 Triton 和 cuBLASLt 适配不支持 packed INT4。
+| Operator | BF16 | FP8 | NVFP4 |
+| --- | ---: | ---: | ---: |
+| Square 4096³ | 191.61 / 193.88 | 418.38 / 427.32 | 649.82 / 661.27 |
+| Square 8192³ | 162.09 / 165.26 | 342.71 / 374.84 | 563.57 / 628.29 |
+| Prefill-Q | 196.38 / 211.83 | 374.70 / 378.92 | 347.06 / 356.84 |
+| Prefill-O | 204.39 / 214.58 | 367.42 / 372.57 | 591.40 / 599.35 |
+| Prefill-Gate | 176.99 / 216.89 | 309.91 / 343.54 | 374.70 / 390.17 |
+| Prefill-Down | 106.17 / 108.19 | 317.84 / 327.06 | 673.60 / 683.41 |
+| Decode-Q | 0.1859 / 0.2375 | 0.3476 / 0.4310 | 0.6389 / 0.6578 |
+| Prefill Linear Core | 131.56 / 132.33 | 284.05 / 286.54 | 492.10 / 494.60 |
+| Decode Linear Core | 0.2457 / 0.2459 | 0.4906 / 0.4909 | 0.8444 / 0.8449 |
 
-### 最终性能
+### 查询与离线构建
 
-每精度展示 9 点，共 27 点。图中 Mean 为逐样本吞吐的算术平均，GEMM 与 GEMV 使用有效 2MNK。Linear Core 使用实测完整策略的 225 个投影事件时长，Decode 取两步均值。
-
-| 默认点 | 精度 | Mean | Max | P50（ms） | 实现 |
-| --- | --- | ---: | ---: | ---: | --- |
-| Square 4096³ | BF16 | 30.079 TFLOP/s | 33.502 TFLOP/s | 4.201376 | cutlass_profiler |
-| Square 8192³ | BF16 | 33.299 TFLOP/s | 33.373 TFLOP/s | 33.014977 | cublaslt |
-| Prefill-Q | BF16 | 37.619 TFLOP/s | 38.589 TFLOP/s | 1.828000 | cublaslt |
-| Prefill-O | BF16 | 36.624 TFLOP/s | 38.395 TFLOP/s | 1.823360 | cublaslt |
-| Prefill-Gate | BF16 | 31.268 TFLOP/s | 33.273 TFLOP/s | 7.335424 | triton |
-| Prefill-Down | BF16 | 31.160 TFLOP/s | 31.190 TFLOP/s | 7.717504 | cublaslt |
-| Decode-Q | BF16 | 0.161 TFLOP/s | 0.162 TFLOP/s | 0.207936 | gemv |
-| Prefill Linear Core | BF16 | 28.450 TFLOP/s | 32.507 TFLOP/s | 1072.698850 | Linear Core |
-| Decode Linear Core | BF16 | 0.151 TFLOP/s | 0.165 TFLOP/s | 92.426656 | Linear Core |
-| Square 4096³ | INT8 | 52.440 TOPS | 62.652 TOPS | 2.241056 | cutlass_profiler |
-| Square 8192³ | INT8 | 57.908 TOPS | 63.049 TOPS | 17.561024 | cutlass_profiler |
-| Prefill-Q | INT8 | 62.623 TOPS | 64.722 TOPS | 1.107968 | cutlass |
-| Prefill-O | INT8 | 61.668 TOPS | 64.160 TOPS | 1.115424 | cutlass |
-| Prefill-Gate | INT8 | 64.010 TOPS | 64.358 TOPS | 3.758240 | cutlass |
-| Prefill-Down | INT8 | 68.322 TOPS | 68.467 TOPS | 3.518464 | cublaslt |
-| Decode-Q | INT8 | 0.282 TOPS | 0.287 TOPS | 0.119168 | gemv |
-| Prefill Linear Core | INT8 | 53.171 TOPS | 60.815 TOPS | 556.214176 | Linear Core |
-| Decode Linear Core | INT8 | 0.262 TOPS | 0.272 TOPS | 55.678112 | Linear Core |
-| Square 4096³ | INT4 | 117.548 TOPS | 121.443 TOPS | 1.170912 | cutlass_profiler |
-| Square 8192³ | INT4 | 98.013 TOPS | 113.902 TOPS | 10.346560 | cutlass |
-| Prefill-Q | INT4 | 116.569 TOPS | 124.132 TOPS | 0.593824 | cutlass |
-| Prefill-O | INT4 | 117.509 TOPS | 124.492 TOPS | 0.589440 | cutlass |
-| Prefill-Gate | INT4 | 125.549 TOPS | 125.817 TOPS | 1.915616 | evt |
-| Prefill-Down | INT4 | 121.862 TOPS | 127.766 TOPS | 1.922656 | cutlass |
-| Decode-Q | INT4 | 0.454 TOPS | 0.459 TOPS | 0.073824 | cutlass |
-| Prefill Linear Core | INT4 | 110.183 TOPS | 122.634 TOPS | 249.934399 | Linear Core |
-| Decode Linear Core | INT4 | 0.431 TOPS | 0.462 TOPS | 34.682768 | Linear Core |
-
-### 静态查询
-
-[AGX L1 静态查找表](backend/agx_l1_lookup.json) 包含 182 个 GEMM / GEMV 合同和 6 个实测 Linear Core 组合。用 `lookup_id` 从图点定位查找表。其余 B1 投影、B64、双标量和纯核诊断可通过查找表查询。
+查找表通过 `operator_table` 查询 `id` 或形状和缩放合同。读取 `winner.config` 和 `winner.binding` 定位执行配置，`source.batch` 和 `source.line` 定位公开来源索引。全表含 229 个有效选型（42 个真实 B1 投影、25 个 B64 合同、153 个扩展合同、9 个独立量化与打包）及两个保留的 NVFP4 B64 缺口。
 
 ```bash
-jq '.operators[] | select(.phase == "decode" and .precision == "INT8" and .batch == 1 and .scale == "row_col" and (.operator | endswith(".k_proj")))' backend/agx_l1_lookup.json
+python3 - <<'PYQ'
+import json
+with open("backend/thor_l1_lookup.json", encoding="utf-8") as stream:
+    lookup = json.load(stream)
+point = next(p for p in lookup["operator_table"] if p["id"] == "fp8/prefill/qkv/2048/default")
+print(point["workload"]["contract"], point["winner"]["config"], point["winner"]["timing"]["median_ms"])
+PYQ
+
+mkdir -p dist
+python3 backend/build_roofline_data.py --output dist/roofline.json
+cmp backend/roofline.json dist/roofline.json
+python3 backend/build_standalone.py --report dist/roofline.json --output dist/index.html
 ```
 
-冻结库和 cubin 用相对实验路径及 SHA-256 定位，参数沿用后端 ABI。表内只发布配置、汇总统计和来源行号。
+### 公共 JSON 格式
+
+每个设备在 `operators` 中按精度提供点数组。常用字段为 `id`、`name`、`phase`、`shape`、适用时的 `m,n,k`、`ai`、`tflops`（Mean）、`max_tflops`、`p50_ms`、`samples`、`backend`、`parameters`、`source`。兼容旧字段 `max_throughput`、`sample_count`、`config`。缺失的 Max 一栏显示空值。精度、带宽和有据可查的理论峰值来自各设备报告，默认只绘制理论屋顶。浮点使用 TFLOP/s 与 FLOP/Byte，INT8、INT4 使用 TOPS 与 OP/Byte。
+
+## AGX Orin L1 自动调优 / AGX Orin L1 autotuning
+
+[静态查找表 / Static lookup](backend/agx_l1_lookup.json)
+
+Jetson AGX Orin 64GB（sm_87、16 SM、JetPack 6.2.1、CUDA 12.6.68）用 WikiText-2 实际输入测量 Llama-3-8B。B1 Prefill 为 2048 token，Decode 为 M=1。Triton Autotuner、CUTLASS Profiler 和上游模板、cuBLASLt Heuristic 按 SM 数量、共享内存、布局约束及 32 MiB 工作区剪枝。整数投影采用 row-col 缩放，时延计至 BF16 输出。整数方阵沿用独立校准的 INT32 输出合同。Linear Core 为实际 225 次调用的 CUDA Event 累计，Decode 每轮取实测两步的平均时延。
+
+NVIDIA 规格给出 204.8 GB/s 和稠密 INT8 GPU 峰值 85 TOPS。BF16 的 42.6 TFLOP/s 基于 16 SM、1.3 GHz 和与 FP16 同速的假设。INT4 的 170.4 TOPS 是假定每周期吞吐为 INT8 两倍的参考值。达成率用 Mean 除以对应算术强度处的理论上限。[NVIDIA Jetson Orin 规格](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)
+
+每格为 **Mean / Max**。BF16 单位为 TFLOP/s，INT8、INT4 单位为 TOPS。
+
+| Operator | BF16 | INT8 | INT4 |
+| --- | ---: | ---: | ---: |
+| Square 4096³ | 30.08 / 33.50 | 52.44 / 62.65 | 117.55 / 121.44 |
+| Square 8192³ | 33.30 / 33.37 | 57.91 / 63.05 | 98.01 / 113.90 |
+| Prefill-Q | 36.16 / 38.32 | 61.22 / 63.35 | 116.18 / 123.86 |
+| Prefill-O | 36.62 / 38.39 | 60.95 / 61.30 | 115.72 / 122.80 |
+| Prefill-Gate | 27.25 / 32.73 | 62.49 / 64.20 | 125.55 / 125.82 |
+| Prefill-Down | 26.68 / 31.25 | 67.25 / 67.49 | 120.15 / 126.58 |
+| Decode-Q | 0.1600 / 0.1649 | 0.2824 / 0.2869 | 0.4536 / 0.4587 |
+| Prefill Linear Core | 28.45 / 32.51 | 53.17 / 60.82 | 110.18 / 122.63 |
+| Decode Linear Core | 0.1505 / 0.1653 | 0.2552 / 0.2696 | 0.4310 / 0.4616 |
+
+查找表包含 182 个矩阵合同（含全部 48 个 B1 投影）和 6 个已实测的 Linear Core 组合。按 `operators` 中的 ID 或 `operator`、`phase`、`precision`、`shape`、`scale` 查询。读取 `config`、`workspace_bytes`、`execution` 定位原环境中的冻结实现，`measurement.source` 指向原实验计时行。
+
+INT8 Square 4096³ 曾出现参考核 P50 从 9.73 升至 77.41 µs，目标核正式和独立回放 P50 为 2.2411、2.2436 ms。INT4 Prefill-Q 早期参考核从 9.31 升至 79.30 µs，本表采用收口配置的后续正式和独立回放，P50 为 0.5955、0.5876 ms。两项均通过验数，发布统计保留完整的 21 个正式样本。INT8 Decode K 采用收口确认的 cuBLASLt Algorithm 21。

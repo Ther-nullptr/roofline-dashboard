@@ -38,13 +38,13 @@
       <header id="overview">
         <h1 id="report-title" data-en="Hardware performance">硬件性能分析</h1>
         <div class="report-meta">
-          <label class="hardware-picker"><span data-en="Hardware">硬件</span>
+          <label class="hardware-picker"><span data-en="Device">设备</span>
             <select id="hardware-select" disabled></select>
           </label>
           <span id="report-subtitle"></span>
         </div>
         <details class="baseline">
-          <summary><span data-en="Theoretical ceilings">理论上限</span> <strong id="summary-precision"></strong></summary>
+          <summary><span data-en="Reference ceilings">基准上限</span> <strong id="summary-precision"></strong></summary>
           <dl id="summary-strip"></dl>
         </details>
       </header>
@@ -55,6 +55,7 @@
         </header>
         <div class="chart-tools">
           <div class="line-key">
+            <span class="measured-key" data-en="Measured ceiling">实测上限</span>
             <span class="official-key" data-en="Theoretical ceiling">理论上限</span>
           </div>
         </div>
@@ -67,14 +68,19 @@
                 <span id="reading-hint" data-en="Select an operator for readings. Drag to zoom.">点选算子查看读数，拖框放大。</span>
                 <div id="reading-detail" hidden>
                   <dl class="reading-primary">
-                    <div><dt data-en="Throughput">算子吞吐</dt> <dd id="reading-measured"></dd></div>
+                    <div><dt data-en="Mean">平均吞吐</dt> <dd id="reading-throughput"></dd></div>
+                    <div><dt data-en="Max">最高吞吐</dt> <dd id="reading-throughput-max"></dd></div>
+                    <div><dt data-en="P50 latency">P50 时延</dt> <dd id="reading-latency"></dd></div>
                     <div><dt id="reading-axis"></dt> <dd id="reading-coordinate"></dd></div>
+                  </dl>
+                  <dl class="reading-reference" id="measured-reference">
+                    <div><dt data-en="Measured ceiling">实测上限</dt> <dd class="ceiling-value"></dd></div>
+                    <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
                   </dl>
                   <dl class="reading-reference" id="theoretical-reference">
                     <div><dt data-en="Theoretical ceiling">理论上限</dt> <dd class="ceiling-value"></dd></div>
                     <div><dt data-en="Attainment">达成率</dt> <dd class="attainment-value"></dd></div>
                   </dl>
-                  <p id="reading-metadata" hidden></p>
                 </div>
               </div>
               <button type="button" id="reset-zoom" aria-disabled="true" aria-controls="roofline-plot" data-en="Reset zoom">恢复全图</button>

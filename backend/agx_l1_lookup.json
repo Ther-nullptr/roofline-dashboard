@@ -39,11 +39,14 @@
     }
   },
   "selection": {
-    "statistic": "minimum eligible formal P50",
+    "statistic": "certified closeout for captured B1 projections; minimum eligible formal P50 for remaining matrix contracts",
     "rounds": 21,
     "reference_drift_in_winning_field": [
+      "83c76407122bfef40a85de63/BF16/bf16",
+      "774fa2cc34fdcc48eff5320c/BF16/bf16",
+      "f5ce93c27beae057fd3b794e/INT8/row_col",
       "1e64bec1efb292540f2ce9a0/INT8/row_col",
-      "ac156276d087c3a3504fad8a/INT4/row_col",
+      "09dffcb5a5482a5a676c33ec/INT4/row_col",
       "df0a1ce6f097d13be923e48c/INT4/row_col",
       "29e068bd711ae2d93ac53ade/INT4/row_col",
       "e5a3ba2b1d6d2726fa94d0d4/INT4/tensor_scalar",
@@ -77,13 +80,13 @@
       "kernel": "agx_lt_launch",
       "config": {
         "algorithm": 6,
-        "tile_id": 24,
+        "tile_id": 23,
         "stages_id": 15,
         "split": 1,
         "reduction_scheme": 0,
         "swizzle": 1,
         "custom": 0,
-        "rank": 5,
+        "rank": 6,
         "waves": 16.0,
         "source": "heuristic",
         "path": "single_kernel"
@@ -100,9 +103,9 @@
         "release": "agx_lt_destroy"
       },
       "measurement": {
-        "p50_ms": 1.8279999494552612,
-        "mean_throughput": 37.61914944767154,
-        "max_throughput": 38.5891045134,
+        "p50_ms": 1.8289599418640137,
+        "mean_throughput": 36.16490411926733,
+        "max_throughput": 38.32055034738621,
         "samples": 21,
         "ops": 68719476736,
         "bytes": {
@@ -118,10 +121,14 @@
         "ai": 1024.0,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T060145Z_agx_orin_l1",
-          "formal_line": 1702871,
-          "numerics_line": 1702134
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 291,
+          "numerics_line": 192,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5268,
+          "replay_numerics_line": 5252
+        },
+        "independent_replay_p50_ms": 1.8297920227050781
       }
     },
     "61749b00ff82dd88335f309c/BF16/bf16": {
@@ -193,8 +200,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 411,
-          "numerics_line": 340
-        }
+          "numerics_line": 340,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5287,
+          "replay_numerics_line": 5273
+        },
+        "independent_replay_p50_ms": 0.4940800070762634
       }
     },
     "af2a05977e56c1f745260fbf/BF16/bf16": {
@@ -223,15 +234,15 @@
       "kernel": "agx_lt_launch",
       "config": {
         "algorithm": 6,
-        "tile_id": 24,
+        "tile_id": 23,
         "stages_id": 15,
         "split": 1,
         "reduction_scheme": 0,
-        "swizzle": 0,
+        "swizzle": 1,
         "custom": 0,
-        "rank": 90,
+        "rank": 7,
         "waves": 4.0,
-        "source": "capability_expansion",
+        "source": "heuristic",
         "path": "single_kernel"
       },
       "workspace_bytes": 0,
@@ -246,9 +257,9 @@
         "release": "agx_lt_destroy"
       },
       "measurement": {
-        "p50_ms": 0.49750399589538574,
-        "mean_throughput": 34.480846852770256,
-        "max_throughput": 34.877600769756796,
+        "p50_ms": 0.4975360035896301,
+        "mean_throughput": 34.540892008903356,
+        "max_throughput": 34.97302478918588,
         "samples": 21,
         "ops": 17179869184,
         "bytes": {
@@ -266,8 +277,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 485,
-          "numerics_line": 417
-        }
+          "numerics_line": 414,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5306,
+          "replay_numerics_line": 5292
+        },
+        "independent_replay_p50_ms": 0.49696001410484314
       }
     },
     "a7d97ff4f111c4b2ea81172d/BF16/bf16": {
@@ -339,8 +354,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 589,
-          "numerics_line": 488
-        }
+          "numerics_line": 488,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5324,
+          "replay_numerics_line": 5311
+        },
+        "independent_replay_p50_ms": 1.8254400491714478
       }
     },
     "83c76407122bfef40a85de63/BF16/bf16": {
@@ -385,11 +404,11 @@
       "execution": {
         "kernel": "matrix",
         "artifact": {
-          "path": "20261212T060145Z_agx_orin_l1/build/triton/VNPNJAZKCKINA7YLDKEVGFKFD5HBAPOZ7X5FWRNZR43BA57KJ2WQ/matrix.cubin",
-          "sha256": "a8aa9644935905ac687550fd6bfb044a2ba6ab3e74c58c936dec8efe8f4b61ea"
+          "path": "20261212T144255Z_agx_27/build/triton/CHJRIMEWTVPMNS3C2INJ3J4CGD5UD77QITMD6BSD2MQIWWALGK2Q/matrix.cubin",
+          "sha256": "586aa2582d15ce5e2afa8ec037b8c3ffec0f4382025ea07a82598da4f3e76ddc"
         },
         "launch": {
-          "device_code_sha256": "a8aa9644935905ac687550fd6bfb044a2ba6ab3e74c58c936dec8efe8f4b61ea",
+          "device_code_sha256": "586aa2582d15ce5e2afa8ec037b8c3ffec0f4382025ea07a82598da4f3e76ddc",
           "launch_grid": [
             1792
           ],
@@ -403,9 +422,9 @@
         ]
       },
       "measurement": {
-        "p50_ms": 7.335423946380615,
-        "mean_throughput": 31.267578806116255,
-        "max_throughput": 33.2729484288687,
+        "p50_ms": 10.487968444824219,
+        "mean_throughput": 27.248527969536557,
+        "max_throughput": 32.73332296733733,
         "samples": 21,
         "ops": 240518168576,
         "bytes": {
@@ -421,10 +440,14 @@
         "ai": 1246.608695652174,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T060145Z_agx_orin_l1",
-          "formal_line": 1706435,
-          "numerics_line": 1706104
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 738,
+          "numerics_line": 635,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5343,
+          "replay_numerics_line": 5326
+        },
+        "independent_replay_p50_ms": 7.385119915008545
       }
     },
     "9f628e498ca57ad18ce41485/BF16/bf16": {
@@ -476,9 +499,9 @@
         "release": "agx_lt_destroy"
       },
       "measurement": {
-        "p50_ms": 7.21120023727417,
-        "mean_throughput": 33.13562805011116,
-        "max_throughput": 34.09693759944566,
+        "p50_ms": 7.462207794189453,
+        "mean_throughput": 32.65121758928429,
+        "max_throughput": 34.09585663346457,
         "samples": 21,
         "ops": 240518168576,
         "bytes": {
@@ -494,10 +517,14 @@
         "ai": 1246.608695652174,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T060145Z_agx_orin_l1",
-          "formal_line": 1783299,
-          "numerics_line": 1783285
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 845,
+          "numerics_line": 741,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5362,
+          "replay_numerics_line": 5350
+        },
+        "independent_replay_p50_ms": 7.372735977172852
       }
     },
     "774fa2cc34fdcc48eff5320c/BF16/bf16": {
@@ -549,9 +576,9 @@
         "release": "agx_lt_destroy"
       },
       "measurement": {
-        "p50_ms": 7.717504024505615,
-        "mean_throughput": 31.16047544224264,
-        "max_throughput": 31.19036878271107,
+        "p50_ms": 8.150591850280762,
+        "mean_throughput": 26.680077530560908,
+        "max_throughput": 31.245605851879755,
         "samples": 21,
         "ops": 240518168576,
         "bytes": {
@@ -567,10 +594,14 @@
         "ai": 1246.608695652174,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 2085,
-          "numerics_line": 2065
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 1000,
+          "numerics_line": 894,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5381,
+          "replay_numerics_line": 5367
+        },
+        "independent_replay_p50_ms": 11.199711799621582
       }
     },
     "b83b050cbd066f5a0fa8c031/BF16/bf16": {
@@ -595,47 +626,41 @@
       "output": "BF16",
       "cache": "warm_common_anchor",
       "boundary": "prepacked_gemm_only",
-      "backend": "triton",
-      "kernel": "matrix",
+      "backend": "cutlass_profiler",
+      "kernel": "cutlass_tensorop_bf16_s16816gemm_bf16_64x128_32x6_tn_align8",
       "config": {
+        "kernel": "cutlass_tensorop_bf16_s16816gemm_bf16_64x128_32x6_tn_align8",
+        "index": 4,
         "tile": [
-          32,
-          32,
-          64
+          64,
+          128,
+          32
         ],
-        "stages": 2,
-        "warps": 8,
-        "group": 1,
-        "scheduler": "plain_grouped",
-        "persistent_sms": 0,
-        "binding": "bf16",
-        "path": "single_kernel"
+        "stages": 6,
+        "align_a": 8,
+        "align_b": 8,
+        "swizzle": "template_bound",
+        "transposed_problem": true,
+        "split": 1,
+        "scheduler": "plain",
+        "path": "single_kernel",
+        "initialize_workspace_per_call": false
       },
       "workspace_bytes": 0,
       "execution": {
-        "kernel": "matrix",
+        "kernel": "cutlass_tensorop_bf16_s16816gemm_bf16_64x128_32x6_tn_align8",
         "artifact": {
-          "path": "20261212T060145Z_agx_orin_l1/build/triton/IYV22STT7NCBNRE3DBOYIOVFXBDWE3GD3HRR2IJNXQ3P2SHVBTPQ/matrix.cubin",
-          "sha256": "5e69e2f44dd24bd3a65a2edc4fc61e697980c6ca61b78e1dd84c44204543b80d"
+          "path": "20261212T060145Z_agx_orin_l1/build/libagx_l1_profiler.so",
+          "sha256": "4a39cab3299a8b154fdaff2860008002eb84fa9d1aac3a658df3c958fd639d05"
         },
-        "launch": {
-          "device_code_sha256": "5e69e2f44dd24bd3a65a2edc4fc61e697980c6ca61b78e1dd84c44204543b80d",
-          "launch_grid": [
-            4008
-          ],
-          "warps": 8,
-          "shared_bytes": 8192
-        },
-        "loader": "FrozenTriton",
-        "requires": [
-          "CUDA 12.6.68",
-          "Triton 3.8.0"
-        ]
+        "symbol": "agx_profiler_launch",
+        "initialize": "agx_profiler_create",
+        "release": "agx_profiler_destroy"
       },
       "measurement": {
-        "p50_ms": 5.849055767059326,
-        "mean_throughput": 0.16057056074224832,
-        "max_throughput": 0.1797974757820106,
+        "p50_ms": 5.891295909881592,
+        "mean_throughput": 0.17836375723049164,
+        "max_throughput": 0.1785994114125091,
         "samples": 21,
         "ops": 1050673152,
         "bytes": {
@@ -651,10 +676,14 @@
         "ai": 0.9997481259253449,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T060145Z_agx_orin_l1",
-          "formal_line": 1708238,
-          "numerics_line": 1707992
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 1165,
+          "numerics_line": 1056,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5398,
+          "replay_numerics_line": 5384
+        },
+        "independent_replay_p50_ms": 5.890495777130127
       }
     },
     "05c2374dcb3b50332256b15a/BF16/bf16": {
@@ -705,9 +734,9 @@
         "slot": 1
       },
       "measurement": {
-        "p50_ms": 0.20793600380420685,
-        "mean_throughput": 0.16103671786667037,
-        "max_throughput": 0.16189222926475472,
+        "p50_ms": 0.21004800498485565,
+        "mean_throughput": 0.15995163947404756,
+        "max_throughput": 0.16492230302137478,
         "samples": 21,
         "ops": 33554432,
         "bytes": {
@@ -723,10 +752,14 @@
         "ai": 0.9995119570522206,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 2491,
-          "numerics_line": 2450
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 1332,
+          "numerics_line": 1225,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5413,
+          "replay_numerics_line": 5404
+        },
+        "independent_replay_p50_ms": 0.20608000457286835
       }
     },
     "46a8fc85c96f92e680ca4c73/BF16/bf16": {
@@ -777,9 +810,9 @@
         "slot": 5
       },
       "measurement": {
-        "p50_ms": 0.06723199784755707,
-        "mean_throughput": 0.1244248643965764,
-        "max_throughput": 0.1270077590864447,
+        "p50_ms": 0.06911999732255936,
+        "mean_throughput": 0.12155136311625431,
+        "max_throughput": 0.1248304806414755,
         "samples": 21,
         "ops": 8388608,
         "bytes": {
@@ -795,10 +828,14 @@
         "ai": 0.9987807851743478,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 2664,
-          "numerics_line": 2605
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 1594,
+          "numerics_line": 1516,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5426,
+          "replay_numerics_line": 5419
+        },
+        "independent_replay_p50_ms": 0.06857600063085556
       }
     },
     "168e4bfbced58f3fbbce9ec5/BF16/bf16": {
@@ -827,14 +864,14 @@
       "kernel": "gemv",
       "config": {
         "family": "gemv",
-        "lanes": 32,
+        "lanes": 16,
         "vector": 8,
         "threads": 128,
         "path": "single_kernel",
         "reduction": "xor_shuffle",
         "instruction": "SIMT",
         "lib": "0vec",
-        "slot": 5,
+        "slot": 3,
         "binary": "fb3cf93c1446f71ca9c1123f704f1592414edc6cd9ea45ee32a432992c240ae8",
         "split": 1
       },
@@ -846,12 +883,12 @@
           "sha256": "fb3cf93c1446f71ca9c1123f704f1592414edc6cd9ea45ee32a432992c240ae8"
         },
         "symbol": "m1_call",
-        "slot": 5
+        "slot": 3
       },
       "measurement": {
-        "p50_ms": 0.06726399809122086,
-        "mean_throughput": 0.1238827846860303,
-        "max_throughput": 0.12806253133234224,
+        "p50_ms": 0.06880000233650208,
+        "mean_throughput": 0.12234588087697672,
+        "max_throughput": 0.1254277462866437,
         "samples": 21,
         "ops": 8388608,
         "bytes": {
@@ -867,10 +904,14 @@
         "ai": 0.9987807851743478,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 2754,
-          "numerics_line": 2695
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 1685,
+          "numerics_line": 1614,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5444,
+          "replay_numerics_line": 5433
+        },
+        "independent_replay_p50_ms": 0.06854400038719177
       }
     },
     "22b05d6a5d4691ea26a1ff8b/BF16/bf16": {
@@ -921,9 +962,9 @@
         "slot": 5
       },
       "measurement": {
-        "p50_ms": 0.20960000157356262,
-        "mean_throughput": 0.15999189637582423,
-        "max_throughput": 0.16124496574423158,
+        "p50_ms": 0.21030400693416595,
+        "mean_throughput": 0.15965791780027896,
+        "max_throughput": 0.16164267488178635,
         "samples": 21,
         "ops": 33554432,
         "bytes": {
@@ -939,10 +980,14 @@
         "ai": 0.9995119570522206,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 2818,
-          "numerics_line": 2785
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 1797,
+          "numerics_line": 1703,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5458,
+          "replay_numerics_line": 5454
+        },
+        "independent_replay_p50_ms": 0.21014399826526642
       }
     },
     "be26c9b4e0b6b58ca8752a5c/BF16/bf16": {
@@ -973,13 +1018,13 @@
         "tile": [
           16,
           128,
-          64
+          32
         ],
-        "stages": 2,
+        "stages": 3,
         "warps": 8,
         "group": 1,
-        "scheduler": "static_persistent",
-        "persistent_sms": 16,
+        "scheduler": "plain_grouped",
+        "persistent_sms": 0,
         "binding": "bf16",
         "path": "single_kernel"
       },
@@ -987,13 +1032,13 @@
       "execution": {
         "kernel": "matrix",
         "artifact": {
-          "path": "20261212T144255Z_agx_27/build/triton/QENQFKW6LWWXUSBPHM7YP6IS7XEKY26IW3BFGYIZNKZ37YRKURDA/matrix.cubin",
-          "sha256": "7c2f1e95c9c42c3f7e334287266da6a18dba71dd6e51af8f906ca6564fbfb504"
+          "path": "20261212T144255Z_agx_27/build/triton/FICOQ3EVSUKNM5WC76C6RPKXM4HOKPBTKHC7MJCI6ZO7NQS3AHAA/matrix.cubin",
+          "sha256": "553589fd349911992ecdffa5d0b4ecc0bc1facaeada80e71e48dbe4e5b46baf3"
         },
         "launch": {
-          "device_code_sha256": "7c2f1e95c9c42c3f7e334287266da6a18dba71dd6e51af8f906ca6564fbfb504",
+          "device_code_sha256": "553589fd349911992ecdffa5d0b4ecc0bc1facaeada80e71e48dbe4e5b46baf3",
           "launch_grid": [
-            16
+            112
           ],
           "warps": 8,
           "shared_bytes": 18432
@@ -1005,9 +1050,9 @@
         ]
       },
       "measurement": {
-        "p50_ms": 0.6704319715499878,
-        "mean_throughput": 0.17520908379633363,
-        "max_throughput": 0.17559044914910973,
+        "p50_ms": 0.6745920181274414,
+        "mean_throughput": 0.17411109501526778,
+        "max_throughput": 0.17467116809368916,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -1023,10 +1068,14 @@
         "ai": 0.999686203409923,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 2460,
-          "numerics_line": 2442
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 1957,
+          "numerics_line": 1855,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5473,
+          "replay_numerics_line": 5463
+        },
+        "independent_replay_p50_ms": 0.6743680238723755
       }
     },
     "5931dd7fa82f73f98c86b457/BF16/bf16": {
@@ -1057,13 +1106,13 @@
         "tile": [
           16,
           128,
-          64
+          32
         ],
-        "stages": 2,
+        "stages": 3,
         "warps": 8,
         "group": 1,
-        "scheduler": "static_persistent",
-        "persistent_sms": 16,
+        "scheduler": "plain_grouped",
+        "persistent_sms": 0,
         "binding": "bf16",
         "path": "single_kernel"
       },
@@ -1071,13 +1120,13 @@
       "execution": {
         "kernel": "matrix",
         "artifact": {
-          "path": "20261212T144255Z_agx_27/build/triton/QENQFKW6LWWXUSBPHM7YP6IS7XEKY26IW3BFGYIZNKZ37YRKURDA/matrix.cubin",
-          "sha256": "7c2f1e95c9c42c3f7e334287266da6a18dba71dd6e51af8f906ca6564fbfb504"
+          "path": "20261212T144255Z_agx_27/build/triton/FICOQ3EVSUKNM5WC76C6RPKXM4HOKPBTKHC7MJCI6ZO7NQS3AHAA/matrix.cubin",
+          "sha256": "553589fd349911992ecdffa5d0b4ecc0bc1facaeada80e71e48dbe4e5b46baf3"
         },
         "launch": {
-          "device_code_sha256": "7c2f1e95c9c42c3f7e334287266da6a18dba71dd6e51af8f906ca6564fbfb504",
+          "device_code_sha256": "553589fd349911992ecdffa5d0b4ecc0bc1facaeada80e71e48dbe4e5b46baf3",
           "launch_grid": [
-            16
+            112
           ],
           "warps": 8,
           "shared_bytes": 18432
@@ -1089,9 +1138,9 @@
         ]
       },
       "measurement": {
-        "p50_ms": 0.6710720062255859,
-        "mean_throughput": 0.1750201145524112,
-        "max_throughput": 0.17540582277804068,
+        "p50_ms": 0.6749439835548401,
+        "mean_throughput": 0.17405488828420052,
+        "max_throughput": 0.17441383482480602,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -1107,10 +1156,14 @@
         "ai": 0.999686203409923,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 2495,
-          "numerics_line": 2478
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 2062,
+          "numerics_line": 1959,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5490,
+          "replay_numerics_line": 5478
+        },
+        "independent_replay_p50_ms": 0.6756160259246826
       }
     },
     "8ebbf0e051deade51dede8e8/BF16/bf16": {
@@ -1173,9 +1226,9 @@
         ]
       },
       "measurement": {
-        "p50_ms": 0.6768640279769897,
-        "mean_throughput": 0.1734234070904156,
-        "max_throughput": 0.17386848911172278,
+        "p50_ms": 0.6815680265426636,
+        "mean_throughput": 0.17226059967150345,
+        "max_throughput": 0.17316297230979355,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -1191,10 +1244,14 @@
         "ai": 0.999686203409923,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 2551,
-          "numerics_line": 2536
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 2235,
+          "numerics_line": 2120,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5508,
+          "replay_numerics_line": 5493
+        },
+        "independent_replay_p50_ms": 0.6785920262336731
       }
     },
     "ccf176522b8897a3f9188af2/BF16/bf16": {
@@ -1223,12 +1280,12 @@
       "kernel": "matrix",
       "config": {
         "tile": [
+          16,
           32,
-          32,
-          64
+          32
         ],
-        "stages": 2,
-        "warps": 8,
+        "stages": 4,
+        "warps": 4,
         "group": 1,
         "scheduler": "plain_grouped",
         "persistent_sms": 0,
@@ -1239,16 +1296,16 @@
       "execution": {
         "kernel": "matrix",
         "artifact": {
-          "path": "20261212T060145Z_agx_orin_l1/build/triton/IYV22STT7NCBNRE3DBOYIOVFXBDWE3GD3HRR2IJNXQ3P2SHVBTPQ/matrix.cubin",
-          "sha256": "5e69e2f44dd24bd3a65a2edc4fc61e697980c6ca61b78e1dd84c44204543b80d"
+          "path": "20261212T144255Z_agx_27/build/triton/MKYTGMYAGCL3B6U6GBH2XFBKIMPQW3MDFZS65V55DN3J776FNUKQ/matrix.cubin",
+          "sha256": "4fb8119667486a8c123178cfce5cce47fcfa54f7829ba821c388de7989cfabba"
         },
         "launch": {
-          "device_code_sha256": "5e69e2f44dd24bd3a65a2edc4fc61e697980c6ca61b78e1dd84c44204543b80d",
+          "device_code_sha256": "4fb8119667486a8c123178cfce5cce47fcfa54f7829ba821c388de7989cfabba",
           "launch_grid": [
             4008
           ],
-          "warps": 8,
-          "shared_bytes": 8192
+          "warps": 4,
+          "shared_bytes": 9216
         },
         "loader": "FrozenTriton",
         "requires": [
@@ -1257,9 +1314,9 @@
         ]
       },
       "measurement": {
-        "p50_ms": 5.821887969970703,
-        "mean_throughput": 0.17445889696545142,
-        "max_throughput": 0.18065816213893654,
+        "p50_ms": 5.8548479080200195,
+        "mean_throughput": 0.17553764211339395,
+        "max_throughput": 0.17955952862070898,
         "samples": 21,
         "ops": 1050673152,
         "bytes": {
@@ -1275,10 +1332,14 @@
         "ai": 0.9997481259253449,
         "throughput_unit": "TFLOP/s",
         "source": {
-          "run": "20261212T060145Z_agx_orin_l1",
-          "formal_line": 1712918,
-          "numerics_line": 1712665
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 2386,
+          "numerics_line": 2291,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5525,
+          "replay_numerics_line": 5510
+        },
+        "independent_replay_p50_ms": 6.303199768066406
       }
     },
     "887275c400a49237dc850b05/BF16/bf16": {
@@ -2512,9 +2573,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 1.1079679727554321,
-        "mean_throughput": 62.623177267683246,
-        "max_throughput": 64.72223483110933,
+        "p50_ms": 1.1250879764556885,
+        "mean_throughput": 61.2202099306049,
+        "max_throughput": 63.35133838714243,
         "samples": 21,
         "ops": 68719476736,
         "bytes": {
@@ -2530,10 +2591,14 @@
         "ai": 1637.4405621706032,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 3432,
-          "numerics_line": 3380
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 2531,
+          "numerics_line": 2475,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5540,
+          "replay_numerics_line": 5529
+        },
+        "independent_replay_p50_ms": 1.1158080101013184
       }
     },
     "2d4ac72f23aca1dc91e5a6a1/INT8/row_col": {
@@ -2603,8 +2668,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 2660,
-          "numerics_line": 2571
-        }
+          "numerics_line": 2571,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5555,
+          "replay_numerics_line": 5542
+        },
+        "independent_replay_p50_ms": 0.313728004693985
       }
     },
     "f58e7699fb9317bba58958dc/INT8/row_col": {
@@ -2674,8 +2743,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 2752,
-          "numerics_line": 2662
-        }
+          "numerics_line": 2662,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5570,
+          "replay_numerics_line": 5557
+        },
+        "independent_replay_p50_ms": 0.31251201033592224
       }
     },
     "f5ce93c27beae057fd3b794e/INT8/row_col": {
@@ -2725,9 +2798,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 1.1154240369796753,
-        "mean_throughput": 61.668229572539005,
-        "max_throughput": 64.15953163396276,
+        "p50_ms": 1.1277439594268799,
+        "mean_throughput": 60.94983067403205,
+        "max_throughput": 61.295381586637006,
         "samples": 21,
         "ops": 68719476736,
         "bytes": {
@@ -2743,10 +2816,14 @@
         "ai": 1637.4405621706032,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 3673,
-          "numerics_line": 3624
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 2811,
+          "numerics_line": 2754,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5584,
+          "replay_numerics_line": 5572
+        },
+        "independent_replay_p50_ms": 1.1138880252838135
       }
     },
     "4f447c5a77c25b3ceb0c428d/INT8/row_col": {
@@ -2796,9 +2873,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 3.758239984512329,
-        "mean_throughput": 64.01028109282062,
-        "max_throughput": 64.35812780590501,
+        "p50_ms": 3.7607998847961426,
+        "mean_throughput": 62.486095932035035,
+        "max_throughput": 64.20364881224891,
         "samples": 21,
         "ops": 240518168576,
         "bytes": {
@@ -2814,10 +2891,14 @@
         "ai": 1910.4716293597085,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 3715,
-          "numerics_line": 3683
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 2851,
+          "numerics_line": 2820,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5593,
+          "replay_numerics_line": 5587
+        },
+        "independent_replay_p50_ms": 3.8032000064849854
       }
     },
     "f7eba91c23c48e1787bbe3af/INT8/row_col": {
@@ -2845,14 +2926,14 @@
       "backend": "cutlass",
       "kernel": "agx_compare",
       "config": {
-        "index": 7,
+        "index": 8,
         "tile": [
           128,
           128,
           64
         ],
         "stages": 3,
-        "swizzle": 4,
+        "swizzle": 8,
         "scheduler": "plain",
         "split": 1,
         "path": "evt_bf16"
@@ -2867,9 +2948,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 3.723072052001953,
-        "mean_throughput": 61.68319188802954,
-        "max_throughput": 65.35649461074621,
+        "p50_ms": 3.820159912109375,
+        "mean_throughput": 57.239430300038066,
+        "max_throughput": 63.93984599587405,
         "samples": 21,
         "ops": 240518168576,
         "bytes": {
@@ -2885,10 +2966,14 @@
         "ai": 1910.4716293597085,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 3757,
-          "numerics_line": 3725
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 2882,
+          "numerics_line": 2854,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5602,
+          "replay_numerics_line": 5596
+        },
+        "independent_replay_p50_ms": 3.9270401000976562
       }
     },
     "22b06e8cdfccdb7aa02c28c0/INT8/row_col": {
@@ -2941,9 +3026,9 @@
         "epilogue": "agx_integer_epilogue"
       },
       "measurement": {
-        "p50_ms": 3.5184640884399414,
-        "mean_throughput": 68.32208975173491,
-        "max_throughput": 68.46658057253877,
+        "p50_ms": 3.5750720500946045,
+        "mean_throughput": 67.25462033281764,
+        "max_throughput": 67.49030344963683,
         "samples": 21,
         "ops": 240518168576,
         "bytes": {
@@ -2959,10 +3044,14 @@
         "ai": 1398.434293879495,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 3876,
-          "numerics_line": 3835
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 3025,
+          "numerics_line": 2971,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5618,
+          "replay_numerics_line": 5605
+        },
+        "independent_replay_p50_ms": 3.519007921218872
       }
     },
     "2ad73c87d82c717c95c0f1a1/INT8/row_col": {
@@ -2987,36 +3076,34 @@
       "output": "BF16",
       "cache": "warm_common_anchor",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "gemv",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "gemv",
-        "lanes": 8,
-        "vector": 8,
-        "threads": 128,
-        "path": "multi_kernel_epilogue",
-        "reduction": "xor_shuffle",
-        "instruction": "SIMT",
-        "lib": "1vec",
-        "slot": 0,
-        "binary": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318",
-        "split": 1
+        "index": 12,
+        "tile": [
+          64,
+          128,
+          64
+        ],
+        "stages": 4,
+        "swizzle": 2,
+        "scheduler": "plain",
+        "split": 1,
+        "path": "evt_bf16"
       },
-      "workspace_bytes": 513024,
+      "workspace_bytes": 0,
       "execution": {
-        "kernel": "gemv",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/1vec.so",
-          "sha256": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 0,
-        "epilogue": "agx_integer_epilogue"
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 2.9528961181640625,
-        "mean_throughput": 0.35579979821535596,
-        "max_throughput": 0.3563130673510899,
+        "p50_ms": 2.9631359577178955,
+        "mean_throughput": 0.33688311105855745,
+        "max_throughput": 0.3591622576608295,
         "samples": 21,
         "ops": 1050673152,
         "bytes": {
@@ -3025,17 +3112,21 @@
           "output": 256512,
           "scales": 513028,
           "logical_padding": 0,
-          "intermediate_read_write": 1026048,
+          "intermediate_read_write": 0,
           "split_k_reduction": 0
         },
-        "total_bytes": 527136260,
-        "ai": 1.9931718451695961,
+        "total_bytes": 526110212,
+        "ai": 1.9970590344670975,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 2387,
-          "numerics_line": 2336
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 3157,
+          "numerics_line": 3083,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5632,
+          "replay_numerics_line": 5621
+        },
+        "independent_replay_p50_ms": 2.9606080055236816
       }
     },
     "cf3d5b1d501be63fd2b1480c/INT8/row_col": {
@@ -3107,8 +3198,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 3292,
-          "numerics_line": 3212
-        }
+          "numerics_line": 3212,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5645,
+          "replay_numerics_line": 5634
+        },
+        "independent_replay_p50_ms": 0.12067200243473053
       }
     },
     "bd0885049ea5e9611f765e1b/INT8/row_col": {
@@ -3133,36 +3228,37 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "gemv",
+      "backend": "cublaslt",
+      "kernel": "agx_lt_launch",
       "config": {
-        "family": "gemv",
-        "lanes": 16,
-        "vector": 16,
-        "threads": 128,
-        "path": "multi_kernel_epilogue",
-        "reduction": "xor_shuffle",
-        "instruction": "SIMT",
-        "lib": "1vec",
-        "slot": 3,
-        "binary": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318",
-        "split": 1
+        "algorithm": 21,
+        "tile_id": 15,
+        "stages_id": 23,
+        "split": 1,
+        "reduction_scheme": 0,
+        "swizzle": 0,
+        "custom": 0,
+        "rank": 33,
+        "waves": 0.5,
+        "source": "capability_expansion",
+        "path": "multi_kernel_epilogue"
       },
       "workspace_bytes": 4096,
       "execution": {
-        "kernel": "gemv",
+        "kernel": "agx_lt_launch",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/1vec.so",
-          "sha256": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318"
+          "path": "20261212T060145Z_agx_orin_l1/build/libagx_l1_lt_frozen.so",
+          "sha256": "3327efa0b4544c4276e5bbae334899d7ef89b8833aa9f2da1ace6244d069fc6e"
         },
-        "symbol": "m1_call",
-        "slot": 3,
+        "symbol": "agx_lt_launch",
+        "initialize": "agx_lt_create_frozen",
+        "release": "agx_lt_destroy",
         "epilogue": "agx_integer_epilogue"
       },
       "measurement": {
-        "p50_ms": 0.045632001012563705,
-        "mean_throughput": 0.18258240970879436,
-        "max_throughput": 0.2033700485950638,
+        "p50_ms": 0.04972799867391586,
+        "mean_throughput": 0.1682228591311226,
+        "max_throughput": 0.1707778449655303,
         "samples": 21,
         "ops": 8388608,
         "bytes": {
@@ -3178,10 +3274,14 @@
         "ai": 1.99124750162602,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 1501,
-          "numerics_line": 1430
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 3554,
+          "numerics_line": 3474,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5661,
+          "replay_numerics_line": 5648
+        },
+        "independent_replay_p50_ms": 0.05132799968123436
       }
     },
     "ea271624973d0026c5018dba/INT8/row_col": {
@@ -3233,9 +3333,9 @@
         "epilogue": "agx_integer_epilogue"
       },
       "measurement": {
-        "p50_ms": 0.04841599985957146,
-        "mean_throughput": 0.17274320099419022,
-        "max_throughput": 0.17906011274515987,
+        "p50_ms": 0.049984000623226166,
+        "mean_throughput": 0.16749288519525254,
+        "max_throughput": 0.17257669050219207,
         "samples": 21,
         "ops": 8388608,
         "bytes": {
@@ -3251,10 +3351,14 @@
         "ai": 1.99124750162602,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 1623,
-          "numerics_line": 1554
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 3641,
+          "numerics_line": 3558,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5678,
+          "replay_numerics_line": 5667
+        },
+        "independent_replay_p50_ms": 0.04992000013589859
       }
     },
     "ecc5ab7adea028b67c7515de/INT8/row_col": {
@@ -3326,8 +3430,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 3727,
-          "numerics_line": 3657
-        }
+          "numerics_line": 3657,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5693,
+          "replay_numerics_line": 5680
+        },
+        "independent_replay_p50_ms": 0.11897599697113037
       }
     },
     "2f54d07c95cf20a574e13510/INT8/row_col": {
@@ -3352,36 +3460,34 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "gemv",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "gemv",
-        "lanes": 8,
-        "vector": 16,
-        "threads": 128,
-        "path": "multi_kernel_epilogue",
-        "reduction": "xor_shuffle",
-        "instruction": "SIMT",
-        "lib": "1vec",
-        "slot": 1,
-        "binary": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318",
-        "split": 1
+        "index": 16,
+        "tile": [
+          32,
+          64,
+          64
+        ],
+        "stages": 3,
+        "swizzle": 1,
+        "scheduler": "plain",
+        "split": 1,
+        "path": "evt_bf16"
       },
-      "workspace_bytes": 57344,
+      "workspace_bytes": 0,
       "execution": {
-        "kernel": "gemv",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/1vec.so",
-          "sha256": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 1,
-        "epilogue": "agx_integer_epilogue"
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.35094401240348816,
-        "mean_throughput": 0.33431065434694357,
-        "max_throughput": 0.33552898355814476,
+        "p50_ms": 0.3540480136871338,
+        "mean_throughput": 0.33190161046435085,
+        "max_throughput": 0.3340021887902413,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -3390,17 +3496,21 @@
           "output": 28672,
           "scales": 57348,
           "logical_padding": 0,
-          "intermediate_read_write": 114688,
+          "intermediate_read_write": 0,
           "split_k_reduction": 0
         },
-        "total_bytes": 58925060,
-        "ai": 1.9930486621481591,
+        "total_bytes": 58810372,
+        "ai": 1.9969353705159356,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 1849,
-          "numerics_line": 1794
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 3857,
+          "numerics_line": 3781,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5706,
+          "replay_numerics_line": 5697
+        },
+        "independent_replay_p50_ms": 0.35385599732398987
       }
     },
     "70b777fc7b752fd6f4dff431/INT8/row_col": {
@@ -3425,36 +3535,34 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "gemv",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "gemv",
-        "lanes": 32,
-        "vector": 16,
-        "threads": 128,
-        "path": "multi_kernel_epilogue",
-        "reduction": "xor_shuffle",
-        "instruction": "SIMT",
-        "lib": "1vec",
-        "slot": 5,
-        "binary": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318",
-        "split": 1
+        "index": 16,
+        "tile": [
+          32,
+          64,
+          64
+        ],
+        "stages": 3,
+        "swizzle": 1,
+        "scheduler": "plain",
+        "split": 1,
+        "path": "evt_bf16"
       },
-      "workspace_bytes": 57344,
+      "workspace_bytes": 0,
       "execution": {
-        "kernel": "gemv",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/1vec.so",
-          "sha256": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 5,
-        "epilogue": "agx_integer_epilogue"
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.3527039885520935,
-        "mean_throughput": 0.3331603972681919,
-        "max_throughput": 0.33574384428664866,
+        "p50_ms": 0.35465601086616516,
+        "mean_throughput": 0.33123243712644923,
+        "max_throughput": 0.3329718852404027,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -3463,17 +3571,21 @@
           "output": 28672,
           "scales": 57348,
           "logical_padding": 0,
-          "intermediate_read_write": 114688,
+          "intermediate_read_write": 0,
           "split_k_reduction": 0
         },
-        "total_bytes": 58925060,
-        "ai": 1.9930486621481591,
+        "total_bytes": 58810372,
+        "ai": 1.9969353705159356,
         "throughput_unit": "TOPS",
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 3938,
-          "numerics_line": 3878
-        }
+          "numerics_line": 3859,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5719,
+          "replay_numerics_line": 5709
+        },
+        "independent_replay_p50_ms": 0.3544960021972656
       }
     },
     "f5ef67402827cd0073ed6e5d/INT8/row_col": {
@@ -3498,43 +3610,48 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "evt",
+      "backend": "triton",
+      "kernel": "matrix",
       "config": {
-        "family": "evt",
         "tile": [
-          32,
+          16,
           64,
-          64
+          128
         ],
-        "warp": [
-          32,
-          32,
-          64
-        ],
-        "stages": 4,
-        "swizzle": 1,
-        "path": "evt_bf16",
-        "split": 1,
-        "lib": "1q",
-        "slot": 5,
-        "binary": "c666834b59d71e996ef321a70efaa8de5583b23aa5c470e6c7d6a0edb7f41553",
-        "index": 105
+        "stages": 3,
+        "warps": 4,
+        "group": 1,
+        "scheduler": "plain_grouped",
+        "persistent_sms": 0,
+        "binding": "s8",
+        "path": "multi_kernel_epilogue"
       },
-      "workspace_bytes": 0,
+      "workspace_bytes": 16384,
       "execution": {
-        "kernel": "evt",
+        "kernel": "matrix",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/1q.so",
-          "sha256": "c666834b59d71e996ef321a70efaa8de5583b23aa5c470e6c7d6a0edb7f41553"
+          "path": "20261212T144255Z_agx_27/build/triton/MQDJ5SW4UGW5TQQJDQ3AOLF2O3WQBWRKT7DQ7F3CKVRWO4V26SOQ/matrix.cubin",
+          "sha256": "f140a3e0fe727d4e36ea80f310ba6df4ef3fe25e5ebc42e1eaa414d674c7682f"
         },
-        "symbol": "m1_call",
-        "slot": 5
+        "launch": {
+          "device_code_sha256": "f140a3e0fe727d4e36ea80f310ba6df4ef3fe25e5ebc42e1eaa414d674c7682f",
+          "launch_grid": [
+            64
+          ],
+          "warps": 4,
+          "shared_bytes": 20480
+        },
+        "loader": "FrozenTriton",
+        "requires": [
+          "CUDA 12.6.68",
+          "Triton 3.8.0"
+        ],
+        "epilogue": "agx_integer_epilogue"
       },
       "measurement": {
-        "p50_ms": 0.35580798983573914,
-        "mean_throughput": 0.33018773647970934,
-        "max_throughput": 0.3327303806677004,
+        "p50_ms": 0.3564479947090149,
+        "mean_throughput": 0.32940613521242,
+        "max_throughput": 0.3301561744818269,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -3543,17 +3660,21 @@
           "output": 8192,
           "scales": 16388,
           "logical_padding": 0,
-          "intermediate_read_write": 0,
+          "intermediate_read_write": 32768,
           "split_k_reduction": 0
         },
-        "total_bytes": 58759172,
-        "ai": 1.998675406794364,
+        "total_bytes": 58791940,
+        "ai": 1.9975614344415238,
         "throughput_unit": "TOPS",
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4079,
-          "numerics_line": 4009
-        }
+          "numerics_line": 3992,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5734,
+          "replay_numerics_line": 5722
+        },
+        "independent_replay_p50_ms": 0.35817599296569824
       }
     },
     "458c450e12fe19729767d476/INT8/row_col": {
@@ -3578,36 +3699,34 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "gemv",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "gemv",
-        "lanes": 8,
-        "vector": 8,
-        "threads": 128,
-        "path": "multi_kernel_epilogue",
-        "reduction": "xor_shuffle",
-        "instruction": "SIMT",
-        "lib": "1vec",
-        "slot": 0,
-        "binary": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318",
-        "split": 1
+        "index": 16,
+        "tile": [
+          32,
+          64,
+          64
+        ],
+        "stages": 3,
+        "swizzle": 1,
+        "scheduler": "plain",
+        "split": 1,
+        "path": "evt_bf16"
       },
-      "workspace_bytes": 513024,
+      "workspace_bytes": 0,
       "execution": {
-        "kernel": "gemv",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/1vec.so",
-          "sha256": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 0,
-        "epilogue": "agx_integer_epilogue"
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 2.9325759410858154,
-        "mean_throughput": 0.32967619703770096,
-        "max_throughput": 0.35883646228892324,
+        "p50_ms": 2.936448097229004,
+        "mean_throughput": 0.3360106887126728,
+        "max_throughput": 0.35832343883473705,
         "samples": 21,
         "ops": 1050673152,
         "bytes": {
@@ -3616,17 +3735,21 @@
           "output": 256512,
           "scales": 513028,
           "logical_padding": 0,
-          "intermediate_read_write": 1026048,
+          "intermediate_read_write": 0,
           "split_k_reduction": 0
         },
-        "total_bytes": 527136260,
-        "ai": 1.9931718451695961,
+        "total_bytes": 526110212,
+        "ai": 1.9970590344670975,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 2239,
-          "numerics_line": 2194
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 4210,
+          "numerics_line": 4136,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5747,
+          "replay_numerics_line": 5736
+        },
+        "independent_replay_p50_ms": 2.9318079948425293
       }
     },
     "baef5930d1ac4ea13fd9ec99/INT8/row_col": {
@@ -7147,9 +7270,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.593824028968811,
-        "mean_throughput": 116.56891781347626,
-        "max_throughput": 124.1319998021986,
+        "p50_ms": 0.5954560041427612,
+        "mean_throughput": 116.17944178855913,
+        "max_throughput": 123.85993877774544,
         "samples": 21,
         "ops": 68719476736,
         "bytes": {
@@ -7165,9 +7288,22 @@
         "ai": 2338.613883468079,
         "throughput_unit": "TOPS",
         "source": {
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 4284,
+          "numerics_line": 4246,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5754,
+          "replay_numerics_line": 5750
+        },
+        "independent_replay_p50_ms": 0.5876160264015198,
+        "historical_reference_drift": {
           "run": "20261212T144255Z_agx_27",
           "formal_line": 5398,
-          "numerics_line": 5368
+          "replay_line": 8372,
+          "anchor_before_ms": 0.009312000125646591,
+          "anchor_after_ms": 0.07929600030183792,
+          "formal_p50_ms": 0.593824028968811,
+          "replay_p50_ms": 0.5985280275344849
         }
       }
     },
@@ -7238,8 +7374,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4356,
-          "numerics_line": 4292
-        }
+          "numerics_line": 4292,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5761,
+          "replay_numerics_line": 5756
+        },
+        "independent_replay_p50_ms": 0.18835200369358063
       }
     },
     "2d86963238bd9c983ba18559/INT4/row_col": {
@@ -7289,9 +7429,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.19036799669265747,
-        "mean_throughput": 89.78882761629639,
-        "max_throughput": 92.05605218782526,
+        "p50_ms": 0.19126400351524353,
+        "mean_throughput": 91.0806997831197,
+        "max_throughput": 113.47937419756569,
         "samples": 21,
         "ops": 17179869184,
         "bytes": {
@@ -7307,10 +7447,14 @@
         "ai": 1636.4822473663676,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 8444,
-          "numerics_line": 8440
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 4417,
+          "numerics_line": 4358,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5768,
+          "replay_numerics_line": 5764
+        },
+        "independent_replay_p50_ms": 0.18723200261592865
       }
     },
     "e470646d14da615cb14ea34c/INT4/row_col": {
@@ -7338,14 +7482,14 @@
       "backend": "cutlass",
       "kernel": "agx_compare",
       "config": {
-        "index": 10,
+        "index": 8,
         "tile": [
           128,
           128,
           128
         ],
-        "stages": 4,
-        "swizzle": 4,
+        "stages": 3,
+        "swizzle": 8,
         "scheduler": "plain",
         "split": 1,
         "path": "evt_bf16"
@@ -7360,9 +7504,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.5894399881362915,
-        "mean_throughput": 117.50871006281605,
-        "max_throughput": 124.49180879983204,
+        "p50_ms": 0.5968000292778015,
+        "mean_throughput": 115.72256003395698,
+        "max_throughput": 122.79754893110898,
         "samples": 21,
         "ops": 68719476736,
         "bytes": {
@@ -7380,8 +7524,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4458,
-          "numerics_line": 4423
-        }
+          "numerics_line": 4419,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5775,
+          "replay_numerics_line": 5771
+        },
+        "independent_replay_p50_ms": 0.5946239829063416
       }
     },
     "25c0798151fc2b42e29e76c7/INT4/row_col": {
@@ -7460,8 +7608,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4498,
-          "numerics_line": 4495
-        }
+          "numerics_line": 4495,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5784,
+          "replay_numerics_line": 5777
+        },
+        "independent_replay_p50_ms": 1.9009920358657837
       }
     },
     "9928c4264aab7e1d12ec066d/INT4/row_col": {
@@ -7540,8 +7692,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4532,
-          "numerics_line": 4529
-        }
+          "numerics_line": 4529,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5792,
+          "replay_numerics_line": 5786
+        },
+        "independent_replay_p50_ms": 1.892896056175232
       }
     },
     "3afba29f9df1d1473e7839c0/INT4/row_col": {
@@ -7569,14 +7725,14 @@
       "backend": "cutlass",
       "kernel": "agx_compare",
       "config": {
-        "index": 8,
+        "index": 7,
         "tile": [
           128,
           128,
           128
         ],
         "stages": 3,
-        "swizzle": 8,
+        "swizzle": 4,
         "scheduler": "plain",
         "split": 1,
         "path": "evt_bf16"
@@ -7591,9 +7747,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 1.9226560592651367,
-        "mean_throughput": 121.86180154721602,
-        "max_throughput": 127.76556691796706,
+        "p50_ms": 1.9515199661254883,
+        "mean_throughput": 120.14822012958352,
+        "max_throughput": 126.57998182130503,
         "samples": 21,
         "ops": 240518168576,
         "bytes": {
@@ -7611,8 +7767,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4605,
-          "numerics_line": 4571
-        }
+          "numerics_line": 4567,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5799,
+          "replay_numerics_line": 5795
+        },
+        "independent_replay_p50_ms": 1.9027199745178223
       }
     },
     "c4a29e1a387ee0f98e444618/INT4/row_col": {
@@ -7637,43 +7797,34 @@
       "output": "BF16",
       "cache": "warm_common_anchor",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "evt",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "evt",
+        "index": 11,
         "tile": [
-          32,
+          128,
           64,
           128
         ],
-        "warp": [
-          32,
-          32,
-          128
-        ],
         "stages": 3,
-        "swizzle": 1,
-        "path": "evt_bf16",
+        "swizzle": 2,
+        "scheduler": "plain",
         "split": 1,
-        "lib": "2q",
-        "slot": 7,
-        "binary": "9e516999a6a825aa6f2a705f3f30935f0c63c76aa2c891bcfca917331a0e9e57",
-        "index": 107
+        "path": "evt_bf16"
       },
       "workspace_bytes": 0,
       "execution": {
-        "kernel": "evt",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/2q.so",
-          "sha256": "9e516999a6a825aa6f2a705f3f30935f0c63c76aa2c891bcfca917331a0e9e57"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 7
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 1.5018559694290161,
-        "mean_throughput": 0.6991960927126964,
-        "max_throughput": 0.7016912212898536,
+        "p50_ms": 1.7030400037765503,
+        "mean_throughput": 0.6169085432302686,
+        "max_throughput": 0.6223187113046541,
         "samples": 21,
         "ops": 1050673152,
         "bytes": {
@@ -7691,8 +7842,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4676,
-          "numerics_line": 4619
-        }
+          "numerics_line": 4613,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5807,
+          "replay_numerics_line": 5804
+        },
+        "independent_replay_p50_ms": 1.499392032623291
       }
     },
     "9489245fb3003120d5a1ea5f/INT4/row_col": {
@@ -7762,8 +7917,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4751,
-          "numerics_line": 4684
-        }
+          "numerics_line": 4684,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5813,
+          "replay_numerics_line": 5809
+        },
+        "independent_replay_p50_ms": 0.0732479989528656
       }
     },
     "515493055503ba7e0cce6b00/INT4/row_col": {
@@ -7842,8 +8001,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4825,
-          "numerics_line": 4766
-        }
+          "numerics_line": 4766,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5819,
+          "replay_numerics_line": 5815
+        },
+        "independent_replay_p50_ms": 0.03407999873161316
       }
     },
     "ae4b94528b49420f496b8873/INT4/row_col": {
@@ -7868,43 +8031,34 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "evt",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "evt",
+        "index": 14,
         "tile": [
-          32,
           64,
-          128
-        ],
-        "warp": [
-          16,
-          32,
+          64,
           128
         ],
         "stages": 4,
         "swizzle": 1,
-        "path": "evt_bf16",
+        "scheduler": "plain",
         "split": 1,
-        "lib": "2q",
-        "slot": 5,
-        "binary": "9e516999a6a825aa6f2a705f3f30935f0c63c76aa2c891bcfca917331a0e9e57",
-        "index": 105
+        "path": "evt_bf16"
       },
       "workspace_bytes": 0,
       "execution": {
-        "kernel": "evt",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/2q.so",
-          "sha256": "9e516999a6a825aa6f2a705f3f30935f0c63c76aa2c891bcfca917331a0e9e57"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 5
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.03359999880194664,
-        "mean_throughput": 0.2482294054702948,
-        "max_throughput": 0.25475606507234416,
+        "p50_ms": 0.03404799848794937,
+        "mean_throughput": 0.24501577471994335,
+        "max_throughput": 0.24989896211521745,
         "samples": 21,
         "ops": 8388608,
         "bytes": {
@@ -7922,8 +8076,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 4893,
-          "numerics_line": 4834
-        }
+          "numerics_line": 4827,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5825,
+          "replay_numerics_line": 5823
+        },
+        "independent_replay_p50_ms": 0.034304000437259674
       }
     },
     "b60cb3ed56f68846210a72c5/INT4/row_col": {
@@ -7973,9 +8131,9 @@
         "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.07401599735021591,
-        "mean_throughput": 0.4539166942038613,
-        "max_throughput": 0.45869467431672156,
+        "p50_ms": 0.07417599856853485,
+        "mean_throughput": 0.45152038673461414,
+        "max_throughput": 0.45829371437342514,
         "samples": 21,
         "ops": 33554432,
         "bytes": {
@@ -7991,10 +8149,14 @@
         "ai": 3.9873429574642945,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T144255Z_agx_27",
-          "formal_line": 5853,
-          "numerics_line": 5830
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 4961,
+          "numerics_line": 4895,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5831,
+          "replay_numerics_line": 5827
+        },
+        "independent_replay_p50_ms": 0.07353600114583969
       }
     },
     "256790d09a1851688d9f924b/INT4/row_col": {
@@ -8019,43 +8181,34 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "evt",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "evt",
+        "index": 16,
         "tile": [
           32,
-          128,
-          128
-        ],
-        "warp": [
-          16,
           64,
           128
         ],
-        "stages": 4,
+        "stages": 3,
         "swizzle": 1,
-        "path": "evt_bf16",
+        "scheduler": "plain",
         "split": 1,
-        "lib": "2adj",
-        "slot": 2,
-        "binary": "b060b35dfb8339c6c0bc9194d00eabade2b375f70679d51ced4520a672b7072c",
-        "index": 302
+        "path": "evt_bf16"
       },
       "workspace_bytes": 0,
       "execution": {
-        "kernel": "evt",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/2adj.so",
-          "sha256": "b060b35dfb8339c6c0bc9194d00eabade2b375f70679d51ced4520a672b7072c"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 2
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.18873600661754608,
-        "mean_throughput": 0.6217096348262502,
-        "max_throughput": 0.6238341131212928,
+        "p50_ms": 0.19075199961662292,
+        "mean_throughput": 0.613666008810303,
+        "max_throughput": 0.6179518624216166,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -8071,10 +8224,14 @@
         "ai": 3.988037569432097,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 779,
-          "numerics_line": 770
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 5033,
+          "numerics_line": 4969,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5838,
+          "replay_numerics_line": 5835
+        },
+        "independent_replay_p50_ms": 0.19171200692653656
       }
     },
     "8e790b8b32d6e9d4fea4c289/INT4/row_col": {
@@ -8099,43 +8256,34 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "evt",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "evt",
+        "index": 16,
         "tile": [
           32,
-          128,
-          128
-        ],
-        "warp": [
-          16,
           64,
           128
         ],
-        "stages": 4,
+        "stages": 3,
         "swizzle": 1,
-        "path": "evt_bf16",
+        "scheduler": "plain",
         "split": 1,
-        "lib": "2adj",
-        "slot": 2,
-        "binary": "b060b35dfb8339c6c0bc9194d00eabade2b375f70679d51ced4520a672b7072c",
-        "index": 302
+        "path": "evt_bf16"
       },
       "workspace_bytes": 0,
       "execution": {
-        "kernel": "evt",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/2adj.so",
-          "sha256": "b060b35dfb8339c6c0bc9194d00eabade2b375f70679d51ced4520a672b7072c"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 2
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.1887039989233017,
-        "mean_throughput": 0.6217844272595043,
-        "max_throughput": 0.6243647441250165,
+        "p50_ms": 0.1908479928970337,
+        "mean_throughput": 0.6131742779093685,
+        "max_throughput": 0.6166021347579581,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -8151,10 +8299,14 @@
         "ai": 3.988037569432097,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 875,
-          "numerics_line": 866
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 5100,
+          "numerics_line": 5035,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5844,
+          "replay_numerics_line": 5842
+        },
+        "independent_replay_p50_ms": 0.18953600525856018
       }
     },
     "673732106157eba168b080f5/INT4/row_col": {
@@ -8179,43 +8331,34 @@
       "output": "BF16",
       "cache": "cold_sweep_64MiB",
       "boundary": "prepacked_gemm_only",
-      "backend": "cutlass_m1",
-      "kernel": "evt",
+      "backend": "cutlass",
+      "kernel": "agx_compare",
       "config": {
-        "family": "evt",
+        "index": 12,
         "tile": [
-          32,
           64,
-          128
-        ],
-        "warp": [
-          32,
-          32,
+          128,
           128
         ],
         "stages": 4,
-        "swizzle": 1,
-        "path": "evt_bf16",
+        "swizzle": 2,
+        "scheduler": "plain",
         "split": 1,
-        "lib": "2q",
-        "slot": 8,
-        "binary": "9e516999a6a825aa6f2a705f3f30935f0c63c76aa2c891bcfca917331a0e9e57",
-        "index": 108
+        "path": "evt_bf16"
       },
       "workspace_bytes": 0,
       "execution": {
-        "kernel": "evt",
+        "kernel": "agx_compare",
         "artifact": {
-          "path": "20261212T161340Z_agx_m1/build/2q.so",
-          "sha256": "9e516999a6a825aa6f2a705f3f30935f0c63c76aa2c891bcfca917331a0e9e57"
+          "path": "20261212T144255Z_agx_27/build/libcompare.so",
+          "sha256": "9c411f689cdf044b60b72a5a7f29d28076fde14bab2eab10a1b7ef223a99646a"
         },
-        "symbol": "m1_call",
-        "slot": 8
+        "symbol": "agx_compare"
       },
       "measurement": {
-        "p50_ms": 0.19193600118160248,
-        "mean_throughput": 0.6110123703307632,
-        "max_throughput": 0.6143314512192015,
+        "p50_ms": 0.19446399807929993,
+        "mean_throughput": 0.6035044075133779,
+        "max_throughput": 0.6089291496314398,
         "samples": 21,
         "ops": 117440512,
         "bytes": {
@@ -8231,10 +8374,14 @@
         "ai": 3.9956793503075474,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T161340Z_agx_m1",
-          "formal_line": 970,
-          "numerics_line": 957
-        }
+          "run": "20261212T181643Z_agx_incremental",
+          "formal_line": 5175,
+          "numerics_line": 5108,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5852,
+          "replay_numerics_line": 5849
+        },
+        "independent_replay_p50_ms": 0.1934400051832199
       }
     },
     "30eb38f3101c14563eb36aae/INT4/row_col": {
@@ -8304,8 +8451,12 @@
         "source": {
           "run": "20261212T181643Z_agx_incremental",
           "formal_line": 5244,
-          "numerics_line": 5183
-        }
+          "numerics_line": 5183,
+          "closeout": "20261213T032413Z_agx_closeout",
+          "replay_line": 5859,
+          "replay_numerics_line": 5854
+        },
+        "independent_replay_p50_ms": 1.476639986038208
       }
     },
     "b1af16df0d3dad89c7bb65a5/INT4/row_col": {
@@ -13136,7 +13287,18 @@
         "source": {
           "run": "20261212T144255Z_agx_27",
           "formal_line": 343,
-          "numerics_line": 267
+          "numerics_line": 267,
+          "replay_line": 897
+        },
+        "independent_replay_p50_ms": 2.2436161041259766,
+        "historical_reference_drift": {
+          "run": "20261212T144255Z_agx_27",
+          "formal_line": 343,
+          "replay_line": 897,
+          "anchor_before_ms": 0.009727999567985535,
+          "anchor_after_ms": 0.07740800082683563,
+          "formal_p50_ms": 2.241055965423584,
+          "replay_p50_ms": 2.2436161041259766
         }
       }
     },
@@ -14662,9 +14824,9 @@
         }
       },
       "measurement": {
-        "p50_ms": 55.67811195924878,
-        "mean_throughput": 0.26204057791662366,
-        "max_throughput": 0.2716908769282337,
+        "p50_ms": 57.235040029510856,
+        "mean_throughput": 0.25515278808088454,
+        "max_throughput": 0.26962043821004245,
         "samples": 21,
         "ops": 15009316864,
         "bytes": {
@@ -14680,8 +14842,8 @@
         "ai": 1.9972648463188098,
         "throughput_unit": "TOPS",
         "source": {
-          "run": "20261212T181643Z_agx_incremental",
-          "formal_line": 6288
+          "run": "20261213T032413Z_agx_closeout",
+          "formal_line": 101
         }
       }
     },
