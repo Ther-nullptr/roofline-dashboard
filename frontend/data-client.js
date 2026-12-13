@@ -3,8 +3,8 @@
 const legacyThorTitle = "NVIDIA Thor Roofline · 单算子吞吐分析";
 
 function reportPrecisions(report) {
-  return Object.keys(report.ceilings.measured.precisions).filter(key =>
-    key.trim() && report.ceilings.measured.precisions[key] != null);
+  const configs = (report.ceilings.measured ?? report.ceilings.official).precisions;
+  return Object.keys(configs).filter(key => key.trim() && configs[key] != null);
 }
 
 function precisionRoof(ceiling, precision) {
@@ -17,20 +17,26 @@ function normalizeRooflineData(input) {
   const official = input?.ceilings?.official;
   const positive = value => Number.isFinite(value) && value > 0;
   const validRoof = roof => roof && ["roof_tflops", "weight_bytes", "ridge_ai", "ridge_m"].every(key => positive(roof[key]));
-  if (!measured?.precisions || !positive(measured.bandwidth_gbs) || !input.operators) {
-    throw new ReportError("需要有效的实测上限、带宽和算子数据。", "Provide measured ceilings, bandwidth and operator data.");
+  const baseline = measured ?? official;
+  if (!baseline?.precisions || !positive(baseline.bandwidth_gbs) || !input.operators) {
+    throw new ReportError("需要有效的上限、带宽和算子数据。", "Provide ceilings, bandwidth and operator data.");
   }
   const available = reportPrecisions(input);
   if (!available.length) throw new ReportError("没有可显示的精度。", "No supported precision is available.");
   for (const p of available) {
     const reference = precisionRoof(official, p);
-    if (!validRoof(measured.precisions[p]) || (reference && (!validRoof(reference) || !positive(official.bandwidth_gbs)))) {
+    const validReference = reference?.bandwidth_only === true
+      ? positive(reference.weight_bytes) && reference.roof_tflops == null
+      : validRoof(reference);
+    if ((measured && !validRoof(measured.precisions[p])) ||
+        (reference && (!validReference || !positive(official.bandwidth_gbs)))) {
       throw new ReportError(p + " 的基准参数无效。", "Invalid reference parameters for " + p + ".");
     }
     const points = input.operators[p];
-    if (!Array.isArray(points)) throw new ReportError(p + " 缺少算子列表。", "Missing operator list for " + p + ".");
+    const extra = input.additional_operators?.[p] ?? [];
+    if (!Array.isArray(points) || !Array.isArray(extra)) throw new ReportError(p + " 缺少算子列表。", "Missing operator list for " + p + ".");
     const ids = new Set();
-    for (const point of points) {
+    for (const point of [...points, ...extra]) {
       if (!point || typeof point.name !== "string" || !point.name.trim() || typeof point.id !== "string" ||
           !point.id.trim() || ids.has(point.id) || (point.tflops != null &&
           (!Number.isFinite(point.tflops) || (point.tflops > 0 && (!positive(point.ai) || !positive(point.m)))))) {

@@ -519,7 +519,7 @@ def logical_intensity(workload):
     else:
         # K16 block scales are part of the logical inputs. Global/segment metadata,
         # storage padding and actual cache/DRAM traffic are outside this estimate.
-        read_bytes = (elements + 1) // 2 + (m + n) * ((k + 15) // 16)
+        read_bytes = (m + n) * ((k + 1) // 2 + (k + 15) // 16)
     return 2 * m * n * k / (read_bytes + 2 * m * n)
 
 
@@ -720,8 +720,96 @@ def kernel_label(winner):
     return config.get("template", winner["implementation"])
 
 
+def publication_points(lookup, context):
+    """Read the same static configuration for the chart and the public table."""
+    points = {}
+    defaults = {
+        "BF16": ("q", "o", "gate", "down"),
+        "FP8": ("qkv", "o", "gate_up", "down"),
+        "NVFP4": ("qkv", "o", "gate_up", "down"),
+    }
+    expected_b1 = {"BF16": 16, "FP8": 13, "NVFP4": 13}
+    order = {name: i for i, name in enumerate(
+        ("square_4096", "square_8192", "prefill_q", "prefill_qkv", "prefill_o",
+         "prefill_gate", "prefill_gate_up", "prefill_down", "decode_q", "prefill_core", "decode_m1"))}
+    seen = set()
+    for row in lookup["operator_table"]:
+        if row["kind"] != "gemm" or row["winner"] is None:
+            continue
+        w, winner = row["workload"], row["winner"]
+        precision, phase, op = (w[key] for key in ("precision", "phase", "op"))
+        name = {"gate_up": "GateUp", "head": "Head"}.get(op, op.upper())
+        mid = row["id"]
+        if mid in seen:
+            raise ValueError(f"Duplicate public L1 chart ID {mid}")
+        seen.add(mid)
+        rates = winner["throughput_tflops"]
+        default = row["coverage"] == "b1" and (
+            (phase == "prefill" and op in defaults[precision]) or (phase == "decode" and op == "q")
+        )
+        point = {
+            "id": mid, "name": f"{phase.title()}-{name}", "evidence_kind": "l1", "point_set": row["coverage"],
+            "default_point": default, "phase": phase, "projection": op, "scale_mode": w["scale_mode"],
+            "shape": "×".join(str(w[k]) for k in ("m", "n", "k")),
+            "m": w["m"], "n": w["n"], "k": w["k"], "variant": w["variant"],
+            "activation_stride": w["activation"]["element_stride"],
+            "ai": logical_intensity(w), "tflops": rates["mean"], "p50_tflops": rates["p50"], "max_tflops": rates["max"],
+            "p50_ms": winner["timing"]["median_ms"], "backend": winner["backend"],
+            "kernel": winner.get("kernel") or kernel_label(winner), "parameters": winner["parameters"],
+            "frequency_profile": winner["measurement"].get("frequency_profile"),
+            "frequency": winner["measurement"].get("frequency"),
+            "cache": row["cache"], "scope": row["scope"],
+            "source": "{batch}#{line}".format(**winner["source"]),
+        }
+        points.setdefault(precision, []).append(point)
+    for item in lookup["context_points"]:
+        precision = item["precision"]
+        point = {key: value for key, value in item.items() if key != "precision"}
+        if item["evidence_kind"] == "calibration":
+            point["ai"] = logical_intensity(item)
+        elif item["evidence_kind"] == "model_core":
+            point["ai"] = context[item["id"]]["ai"]
+        else:
+            raise ValueError(f"Unknown Thor context point {item['id']}")
+        point.update(default_point=True, point_set="context")
+        points[precision].append(point)
+
+    def sort_points(precision, point):
+        if point["evidence_kind"] == "l1":
+            name = f"{point['phase']}_{point['projection']}"
+        else:
+            name = point["id"].removeprefix(precision.lower() + "_")
+        return (not point["default_point"], order.get(name, len(order)), point["id"])
+
+    for precision, rows in points.items():
+        rows.sort(key=lambda point: sort_points(precision, point))
+        if sum(p["default_point"] for p in rows) != 9 or sum(p["point_set"] == "b1" for p in rows) != expected_b1[precision]:
+            raise ValueError(f"Incomplete default or B1 dashboard set for {precision}")
+    return points
+
+
+def with_l1_publication(report, lookup):
+    devices = report.get("devices", [report])
+    thors = [d for d in devices if d.get("hardware", {}).get("id") == "nvidia-thor"]
+    if len(thors) != 1:
+        raise ValueError("Expected exactly one NVIDIA Thor report")
+    thor = thors[0]
+    old = {row["id"]: row for rows in thor["operators"].values() for row in rows if row.get("evidence_kind") != "l1"}
+    operator_points = publication_points(lookup, old)
+    for precision, rows in operator_points.items():
+        included = {p["id"] for p in rows}
+        for identifier, diagnostic in old.items():
+            if identifier.startswith(precision.lower() + "_") and identifier not in included:
+                rows.append({**diagnostic, "point_set": "diagnostic", "default_point": False})
+    thor["operators"] = operator_points
+    thor["display"] = {"point_sets": True, "theoretical_only": True}
+    return report
+
+
 def with_l1_selection(base, lookup):
     """Project chart fields from the final or public Thor L1 lookup."""
+    if lookup.get("schema") == "thor-l1-public-v3":
+        return with_l1_publication(base, lookup)
     if lookup.get("schema") not in (PRIVATE_L1_SCHEMA, "thor-l1-public-v1", PUBLIC_L1_SCHEMA):
         raise ValueError("Expected the final Thor L1 lookup schema")
     reports = base.get("devices", [base])
