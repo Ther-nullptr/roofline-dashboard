@@ -51,7 +51,6 @@ function mountApp(devices) {
   const initial = devices.find(device => device.id === query.get("device")) ?? devices[0];
   let data = initial.report;
   let precision = query.get("precision") ?? reportPrecisions(data)[0];
-  let measurement = "comparison";
   let selectedId = null;
   let zoom = null;
   let drag = null;
@@ -66,8 +65,6 @@ function mountApp(devices) {
   const aggregateKey = document.querySelector("#aggregate-key");
   const hardwareSelect = document.querySelector("#hardware-select");
   const precisionSwitch = document.querySelector("#precision-switch");
-  const measurementPicker = document.querySelector("#measurement-picker");
-  const measurementSelect = document.querySelector("#measurement-select");
   const reading = {
     name: document.querySelector("#reading-name"),
     hint: document.querySelector("#reading-hint"),
@@ -86,25 +83,6 @@ function mountApp(devices) {
   function units() {
     const roof = precisionRoof(officialCeiling(), precision) ?? data.ceilings.measured.precisions[precision];
     return {throughput: roof.throughput_unit || "TFLOP/s", intensity: roof.intensity_unit || "FLOP/Byte"};
-  }
-
-  function selectedPoints() {
-    const points = data.operators[precision] || [];
-    if (data.additional_operators?.[precision]) {
-      if (measurement === "comparison") return points;
-      const all = [...points, ...data.additional_operators[precision]];
-      if (measurement === "b1") {
-        return all.filter(pt => pt.measurement === "main" && pt.batch === 1 &&
-          (!pt.scale || pt.scale === "row_col"));
-      }
-      if (measurement === "scalar") {
-        return all.filter(pt => pt.measurement === "calibration" ||
-          (pt.scale === "tensor_scalar" && (pt.representative || pt.measurement === "aggregate")));
-      }
-      return all.filter(pt => pt.measurement === measurement);
-    }
-    if (!points.some(point => point.measurement)) return points;
-    return points.filter(point => (point.measurement || "main") === measurement);
   }
 
   function pointDetails(point) {
@@ -148,7 +126,7 @@ function mountApp(devices) {
   function updateSummary() {
     const oc = officialCeiling();
     const op = precisionRoof(oc, precision);
-    const points = selectedPoints();
+    const points = data.operators[precision];
     const unit = units();
     const measured = points.filter(pt => pt.tflops > 0).length;
     const pending = points.length - measured;
@@ -276,7 +254,7 @@ function mountApp(devices) {
   function renderChart() {
     const oc = officialCeiling();
     const op = precisionRoof(oc, precision);
-    const allPts = selectedPoints();
+    const allPts = data.operators[precision];
     const unit = units();
     const activePts = allPts.filter(p => Number.isFinite(p.tflops) && p.tflops > 0);
 
@@ -394,22 +372,6 @@ function mountApp(devices) {
       marks.append(mark);
       positions.push({pt, px, py, el: mark});
     }
-    // Flag overlapping readings without displacing any measured coordinate.
-    if (allPts.length <= 9) {
-      const clusters = [];
-      for (const {px, py} of positions) {
-        const near = clusters.find(c => Math.hypot(c.x - px, c.y - py) < 10);
-        if (near) near.count += 1;
-        else clusters.push({x: px, y: py, count: 1});
-      }
-      for (const {x, y, count} of clusters) {
-        if (count === 1) continue;
-        const left = x > bounds.right - 38;
-        marks.append(svgEl("text", {class: "knee-label", "pointer-events": "none",
-          x: x + (left ? -10 : 10), y: y < bounds.top + 18 ? y + 18 : y - 9,
-          "text-anchor": left ? "end" : "start"}, "×" + count));
-      }
-    }
     svg.append(marks, svgEl("rect", {class: "zoom-box", visibility: "hidden"}));
 
     const pending = allPts.filter(pt => !(pt.tflops > 0));
@@ -427,12 +389,6 @@ function mountApp(devices) {
       item.append(label);
       const outside = hasValue && !visibleIds.has(pt.id);
       const caption = shape ? [grouped ? shape : name] : [];
-      if ((pt.representative || pt.policy || pt.replay_samples) && ["comparison", "scalar"].includes(measurement)) {
-        if (pt.measurement === "calibration") caption.push(pt.output_dtype);
-        if (pt.reported_status === "ranking_unstable") caption.push(tr("排名不稳", "Ranking unstable"));
-      } else {
-        caption.push(...pointDetails(pt));
-      }
       if (outside) caption.push(tr("图外", "Outside view"));
       if (!hasValue) caption.push(tr("待重测", "Pending retest"));
       if (caption.length) {
@@ -466,7 +422,7 @@ function mountApp(devices) {
     for (const row of document.querySelectorAll("button.legend-item")) {
       row.classList.toggle("hovered", row.dataset.id === pt?.id);
     }
-    setReading(pt ?? selectedPoints().find(p => p.id === selectedId));
+    setReading(pt ?? data.operators[precision].find(p => p.id === selectedId));
   }
 
   function selectPoint(id) {
@@ -480,22 +436,6 @@ function mountApp(devices) {
   }
 
   function refreshAll() {
-    const extra = data.additional_operators?.[precision];
-    const modes = new Set([...data.operators[precision], ...(extra ?? [])].map(pt => pt.measurement).filter(Boolean));
-    if (extra) {
-      modes.add("comparison");
-      if (data.comparison_id === "agx-orin-l1-final") modes.add("b1");
-      if (extra.some(pt => pt.measurement === "aggregate" && pt.scale === "tensor_scalar")) modes.add("scalar");
-    }
-    measurementPicker.hidden = modes.size === 0;
-    if (modes.size && !modes.has(measurement)) measurement = extra ? "comparison" : modes.has("main") ? "main" : modes.values().next().value;
-    measurementSelect.replaceChildren(...[
-      ["comparison", modes.has("scalar") ? tr("Thor 对齐 · 逐 token × 通道", "Thor view · Token × channel") : tr("Thor 对齐 · B1", "Thor view · B1")],
-      ["scalar", tr("Thor 对齐 · 双标量", "Thor view · Two scalars")],
-      ["b1", tr("B1 全部投影", "All B1 projections")],
-      ["main", tr("全部投影 · B1 和 B64", "All projections · B1 and B64")],
-      ["pure", tr("INT32 纯核诊断", "INT32 kernel diagnostics")], ["calibration", tr("方阵校准", "Square calibration")]]
-      .filter(([value]) => modes.has(value)).map(([value, label]) => new Option(label, value, false, measurement === value)));
     updateSummary();
     renderChart();
   }
@@ -503,12 +443,6 @@ function mountApp(devices) {
   // Controls
   const ac = new AbortController();
   const sig = {signal: ac.signal};
-  measurementSelect.addEventListener("change", () => {
-    measurement = measurementSelect.value;
-    selectedId = null;
-    zoom = null;
-    refreshAll();
-  }, sig);
   function setPrecisionOptions() {
     const available = reportPrecisions(data);
     if (!available.includes(precision)) precision = available[0];
@@ -531,7 +465,6 @@ function mountApp(devices) {
   setPrecisionOptions();
   hardwareSelect.addEventListener("change", () => {
     data = devices[hardwareSelect.selectedIndex].report;
-    measurement = "comparison";
     selectedId = zoom = drag = null;
     setPrecisionOptions();
     refreshAll();

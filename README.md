@@ -40,7 +40,9 @@ Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，�
 
 ## Jetson AGX Orin 64 GB 最终 L1 数据
 
-SM87，16 SM，JetPack 6.2.1，CUDA 12.6.68。Meta-Llama-3-8B 和 WikiText-2 的 B1 主榜使用 2048 token Prefill 和真实 KV 缓存的两步 Decode。整数投影从预打包 W8A8 / W4A4 输入计至 BF16 写回。整数方阵按 INT32 输出单独计量。理论带宽为 204.8 GB/s，INT8 稠密 GPU 理论峰值为 85 TOPS，BF16 和 INT4 显示理论带宽线。见 [NVIDIA Jetson Orin 规格](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)。
+SM87，16 SM，JetPack 6.2.1，CUDA 12.6.68。Meta-Llama-3-8B 和 WikiText-2 的 B1 主榜使用 2048 token Prefill 和真实 KV 缓存的两步 Decode。整数投影从预打包 W8A8 / W4A4 输入计至 BF16 写回。整数方阵按 INT32 输出单独计量。NVIDIA 公布该型号带宽为 204.8 GB/s，GPU Tensor Core 的 INT8 峰值为 85 TOPS（稠密）和 170 TOPS（稀疏），FP16 峰值约为 43 TFLOP/s（稠密）和 85 TFLOP/s（稀疏）。本图使用稠密 INT8 峰值。[NVIDIA Jetson Orin 规格](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)。
+
+SM87 支持 BF16 与 INT4 Tensor Core 指令。产品规格未单列这两种精度的峰值，图中保留理论带宽线。[CUDA 支持矩阵](https://docs.nvidia.com/cuda/archive/13.1.1/cuda-programming-guide/05-appendices/compute-capabilities.html#input-data-types-supported-by-tensor-core-acceleration-per-compute-capability)。
 
 ### 自动调优
 
@@ -48,7 +50,7 @@ SM87，16 SM，JetPack 6.2.1，CUDA 12.6.68。Meta-Llama-3-8B 和 WikiText-2 的
 
 ### 最终性能
 
-默认每精度 9 点。图中 Mean 为逐样本吞吐的算术平均，GEMM 与 GEMV 使用有效 2MNK。Linear Core 使用实测完整策略的 225 个投影事件时长，Decode 取两步均值。
+每精度展示 9 点，共 27 点。图中 Mean 为逐样本吞吐的算术平均，GEMM 与 GEMV 使用有效 2MNK。Linear Core 使用实测完整策略的 225 个投影事件时长，Decode 取两步均值。
 
 | 默认点 | 精度 | Mean | Max | P50（ms） | 实现 |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -82,7 +84,7 @@ SM87，16 SM，JetPack 6.2.1，CUDA 12.6.68。Meta-Llama-3-8B 和 WikiText-2 的
 
 ### 静态查询
 
-[AGX L1 静态查找表](backend/agx_l1_lookup.json) 包含 182 个 GEMM / GEMV 合同和 6 个实测 Linear Core 组合。用 `lookup_id` 从图点定位查找表。筛选「B1 全部投影」可查看 48 个真实投影，原有 B64、双标量和纯核诊断筛选继续可用。
+[AGX L1 静态查找表](backend/agx_l1_lookup.json) 包含 182 个 GEMM / GEMV 合同和 6 个实测 Linear Core 组合。用 `lookup_id` 从图点定位查找表。其余 B1 投影、B64、双标量和纯核诊断可通过查找表查询。
 
 ```bash
 jq '.operators[] | select(.phase == "decode" and .precision == "INT8" and .batch == 1 and .scale == "row_col" and (.operator | endswith(".k_proj")))' backend/agx_l1_lookup.json
