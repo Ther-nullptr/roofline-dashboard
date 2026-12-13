@@ -37,3 +37,55 @@ git push -u origin data/add-device
 - 若增量更新或新增博客文章，直接修改或新增纯 Markdown 文件到 `blogs/`（无需 YAML Front Matter，也无需改动 `blog.html` 或前端代码）。本地预览刷新即生效；推送到 `main` 后，GitHub Pages 会通过 `_config.yml` 与 `blog.html` 自动发现并加载所有 `blogs/*.md`（支持 `03b-`、`03.5-`、`09-` 等自然插入排序，并在文首通过 `> **所属原则**：...` 或 `> **分类**：无损优化` 自动归类）。
 
 Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。
+
+## Jetson AGX Orin 64 GB 最终 L1 数据
+
+SM87，16 SM，JetPack 6.2.1，CUDA 12.6.68。Meta-Llama-3-8B 和 WikiText-2 的 B1 主榜使用 2048 token Prefill 和真实 KV 缓存的两步 Decode。整数投影从预打包 W8A8 / W4A4 输入计至 BF16 写回。整数方阵按 INT32 输出单独计量。理论带宽为 204.8 GB/s，INT8 稠密 GPU 理论峰值为 85 TOPS，BF16 和 INT4 显示理论带宽线。见 [NVIDIA Jetson Orin 规格](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)。
+
+### 自动调优
+
+汇总 CUTLASS Profiler、CUTLASS 上游 GEMV / EVT / Stream-K 适配、cuBLASLt Heuristic 和 Triton 官方 `triton.autotune`。搜索按 SM 数、共享内存、寄存器、对齐和 32 MiB 工作区约束裁剪。归档按同合同正式 21 轮的最低有效 P50 选一个配置。TVM 缺少已验证的 SM87 高性能上游模板。现有 Triton 和 cuBLASLt 适配不支持 packed INT4。
+
+### 最终性能
+
+默认每精度 9 点。图中 Mean 为逐样本吞吐的算术平均，GEMM 与 GEMV 使用有效 2MNK。Linear Core 使用实测完整策略的 225 个投影事件时长，Decode 取两步均值。
+
+| 默认点 | 精度 | Mean | Max | P50（ms） | 实现 |
+| --- | --- | ---: | ---: | ---: | --- |
+| Square 4096³ | BF16 | 30.079 TFLOP/s | 33.502 TFLOP/s | 4.201376 | cutlass_profiler |
+| Square 8192³ | BF16 | 33.299 TFLOP/s | 33.373 TFLOP/s | 33.014977 | cublaslt |
+| Prefill-Q | BF16 | 37.619 TFLOP/s | 38.589 TFLOP/s | 1.828000 | cublaslt |
+| Prefill-O | BF16 | 36.624 TFLOP/s | 38.395 TFLOP/s | 1.823360 | cublaslt |
+| Prefill-Gate | BF16 | 31.268 TFLOP/s | 33.273 TFLOP/s | 7.335424 | triton |
+| Prefill-Down | BF16 | 31.160 TFLOP/s | 31.190 TFLOP/s | 7.717504 | cublaslt |
+| Decode-Q | BF16 | 0.161 TFLOP/s | 0.162 TFLOP/s | 0.207936 | gemv |
+| Prefill Linear Core | BF16 | 28.450 TFLOP/s | 32.507 TFLOP/s | 1072.698850 | Linear Core |
+| Decode Linear Core | BF16 | 0.151 TFLOP/s | 0.165 TFLOP/s | 92.426656 | Linear Core |
+| Square 4096³ | INT8 | 52.440 TOPS | 62.652 TOPS | 2.241056 | cutlass_profiler |
+| Square 8192³ | INT8 | 57.908 TOPS | 63.049 TOPS | 17.561024 | cutlass_profiler |
+| Prefill-Q | INT8 | 62.623 TOPS | 64.722 TOPS | 1.107968 | cutlass |
+| Prefill-O | INT8 | 61.668 TOPS | 64.160 TOPS | 1.115424 | cutlass |
+| Prefill-Gate | INT8 | 64.010 TOPS | 64.358 TOPS | 3.758240 | cutlass |
+| Prefill-Down | INT8 | 68.322 TOPS | 68.467 TOPS | 3.518464 | cublaslt |
+| Decode-Q | INT8 | 0.282 TOPS | 0.287 TOPS | 0.119168 | gemv |
+| Prefill Linear Core | INT8 | 53.171 TOPS | 60.815 TOPS | 556.214176 | Linear Core |
+| Decode Linear Core | INT8 | 0.262 TOPS | 0.272 TOPS | 55.678112 | Linear Core |
+| Square 4096³ | INT4 | 117.548 TOPS | 121.443 TOPS | 1.170912 | cutlass_profiler |
+| Square 8192³ | INT4 | 98.013 TOPS | 113.902 TOPS | 10.346560 | cutlass |
+| Prefill-Q | INT4 | 116.569 TOPS | 124.132 TOPS | 0.593824 | cutlass |
+| Prefill-O | INT4 | 117.509 TOPS | 124.492 TOPS | 0.589440 | cutlass |
+| Prefill-Gate | INT4 | 125.549 TOPS | 125.817 TOPS | 1.915616 | evt |
+| Prefill-Down | INT4 | 121.862 TOPS | 127.766 TOPS | 1.922656 | cutlass |
+| Decode-Q | INT4 | 0.454 TOPS | 0.459 TOPS | 0.073824 | cutlass |
+| Prefill Linear Core | INT4 | 110.183 TOPS | 122.634 TOPS | 249.934399 | Linear Core |
+| Decode Linear Core | INT4 | 0.431 TOPS | 0.462 TOPS | 34.682768 | Linear Core |
+
+### 静态查询
+
+[AGX L1 静态查找表](backend/agx_l1_lookup.json) 包含 182 个 GEMM / GEMV 合同和 6 个实测 Linear Core 组合。用 `lookup_id` 从图点定位查找表。筛选「B1 全部投影」可查看 48 个真实投影，原有 B64、双标量和纯核诊断筛选继续可用。
+
+```bash
+jq '.operators[] | select(.phase == "decode" and .precision == "INT8" and .batch == 1 and .scale == "row_col" and (.operator | endswith(".k_proj")))' backend/agx_l1_lookup.json
+```
+
+冻结库和 cubin 用相对实验路径及 SHA-256 定位，参数沿用后端 ABI。表内只发布配置、汇总统计和来源行号。

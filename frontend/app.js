@@ -93,6 +93,10 @@ function mountApp(devices) {
     if (data.additional_operators?.[precision]) {
       if (measurement === "comparison") return points;
       const all = [...points, ...data.additional_operators[precision]];
+      if (measurement === "b1") {
+        return all.filter(pt => pt.measurement === "main" && pt.batch === 1 &&
+          (!pt.scale || pt.scale === "row_col"));
+      }
       if (measurement === "scalar") {
         return all.filter(pt => pt.measurement === "calibration" ||
           (pt.scale === "tensor_scalar" && (pt.representative || pt.measurement === "aggregate")));
@@ -237,6 +241,14 @@ function mountApp(devices) {
       if (Number.isInteger(config.algorithm)) metadata.push("Algo " + config.algorithm + " / Tile ID " + config.tile_id + " / Stages ID " + config.stages_id);
       if (config.stages) metadata.push("Stages " + config.stages);
       if (config.warps) metadata.push("Warps " + config.warps);
+      if (pt.lookup_id) {
+        if (Array.isArray(config.warp)) metadata.push("Warp Tile " + config.warp.join("×"));
+        if (config.family) metadata.push(config.family.toUpperCase());
+        if (config.lanes) metadata.push(tr("每输出线程数 ", "Threads per output ") + config.lanes);
+        if (config.vector) metadata.push(tr("向量宽度 ", "Vector width ") + config.vector);
+        if (config.persistent_sms) metadata.push("Persistent SMs " + config.persistent_sms);
+        if (Number.isInteger(config.sms)) metadata.push("Available SMs " + config.sms);
+      }
       if (config.group) metadata.push("Group " + config.group);
       if (Number.isInteger(config.swizzle)) metadata.push("Swizzle " + config.swizzle);
       if (config.scheduler) metadata.push(config.scheduler);
@@ -472,6 +484,7 @@ function mountApp(devices) {
     const modes = new Set([...data.operators[precision], ...(extra ?? [])].map(pt => pt.measurement).filter(Boolean));
     if (extra) {
       modes.add("comparison");
+      if (data.comparison_id === "agx-orin-l1-final") modes.add("b1");
       if (extra.some(pt => pt.measurement === "aggregate" && pt.scale === "tensor_scalar")) modes.add("scalar");
     }
     measurementPicker.hidden = modes.size === 0;
@@ -479,6 +492,7 @@ function mountApp(devices) {
     measurementSelect.replaceChildren(...[
       ["comparison", modes.has("scalar") ? tr("Thor 对齐 · 逐 token × 通道", "Thor view · Token × channel") : tr("Thor 对齐 · B1", "Thor view · B1")],
       ["scalar", tr("Thor 对齐 · 双标量", "Thor view · Two scalars")],
+      ["b1", tr("B1 全部投影", "All B1 projections")],
       ["main", tr("全部投影 · B1 和 B64", "All projections · B1 and B64")],
       ["pure", tr("INT32 纯核诊断", "INT32 kernel diagnostics")], ["calibration", tr("方阵校准", "Square calibration")]]
       .filter(([value]) => modes.has(value)).map(([value, label]) => new Option(label, value, false, measurement === value)));
