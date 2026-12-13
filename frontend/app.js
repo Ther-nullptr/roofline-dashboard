@@ -26,50 +26,6 @@ function operatorShape(point) {
   return shape || (Number.isFinite(point.m) ? "M=" + point.m : "");
 }
 
-const evidenceLabels = {
-  l1: ["L1 独立微基准", "L1 microbenchmark"],
-  calibration: ["方阵校准", "Square calibration"],
-  model_projection: ["模型内投影", "In-model projection"],
-  model_core: ["整模 Linear Core", "Model Linear Core"],
-  fused: ["融合算子", "Fused operator"],
-  estimate: ["组合估算", "Composite estimate"],
-  multi_launch: ["多次发射实测", "Multi-launch measurement"],
-  historical_microbenchmark: ["历史独立测量", "Historical microbenchmark"]
-};
-const scalingLabels = {
-  BF16: ["BF16", "BF16"],
-  FP8: ["逐 token × 逐输出通道", "Per-token × per-output-channel"],
-  fp8_tensor: ["逐张量标量", "Per-tensor scalar"],
-  single_alpha: ["K16 块缩放 + 单 α", "K16 block scales + single α"],
-  two_scales: ["K16 块缩放 + 两次全局缩放", "K16 block scales + two global scales"],
-  request_scales: ["K16 块缩放 + 逐请求缩放", "K16 block scales + per-request scales"],
-  segmented: ["K16 块缩放 + 分段缩放", "K16 block scales + segment scales"]
-};
-const backendLabels = {cutlass: "CUTLASS", cutlass_evt: "CUTLASS EVT", cublaslt: "cuBLASLt",
-  triton: "Triton", tvm: "TVM TIRx", model: "Linear Core"};
-const parameterLabels = {tile: "Tile", stages: "Stages", scheduler: "Scheduler", swizzle: "Swizzle",
-  cluster: "Cluster", split_k: "Split-K", algo_id: "Algo ID", lt_version: "Lt", raster: "Raster",
-  warps: "Warps", group: "Group", workspace_bytes: "Workspace", tile_id: "Tile ID", stages_id: "Stages ID",
-  cluster_shape_id: "Cluster ID", tile_variant: "Tile variant", cta_swizzle: "CTA Swizzle",
-  reduction_scheme: "Reduction scheme", output_block: "Output block", k_block: "K block", sm_per_mma: "SM / MMA"};
-
-function translated(labels, code) {
-  return labels[code] ? tr(...labels[code]) : code;
-}
-
-function parameterText(parameters, backend) {
-  if (typeof parameters === "string") return parameters;
-  return Object.entries(parameters).filter(([, value]) => value != null).map(([key,value]) => {
-    const isLtId = backend === "cublaslt" && ["tile", "stages", "cluster"].includes(key);
-    const label = (parameterLabels[key] ?? key) + (isLtId ? " ID" : "");
-    const formatted = Array.isArray(value) ? value.join("×") :
-      typeof value === "object" ? Object.entries(value).map(([axis, size]) => axis + "=" + size).join(", ") :
-      key === "lt_version" ? Math.floor(value / 10000) + "." + Math.floor(value / 100) % 100 :
-      key === "workspace_bytes" ? value + " B" : String(value);
-    return label + " " + formatted;
-  }).join(" · ");
-}
-
 function svgEl(tag, attrs = {}, text = null) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
@@ -113,7 +69,6 @@ function mountApp(devices) {
     throughput: document.querySelector("#reading-throughput"),
     p50: document.querySelector("#reading-latency"),
     maximum: document.querySelector("#reading-throughput-max"),
-    evidence: document.querySelector("#reading-evidence"),
     sustained: document.querySelector("#measured-reference"),
     theoretical: document.querySelector("#theoretical-reference"),
     axis: document.querySelector("#reading-axis"),
@@ -224,7 +179,6 @@ function mountApp(devices) {
   function setReading(pt) {
     reading.hint.hidden = Boolean(pt);
     reading.detail.hidden = !pt;
-    reading.evidence.hidden = true;
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
     const unit = units();
@@ -238,31 +192,6 @@ function mountApp(devices) {
     reading.sustained.hidden = theoreticalOnly();
     if (!reading.sustained.hidden) showReference(reading.sustained, measuredCeiling(), pt);
     showReference(reading.theoretical, officialCeiling(), pt);
-
-    const fields = [];
-    if (pt.evidence_kind) fields.push([tr("测量类别", "Measurement"), translated(evidenceLabels, pt.evidence_kind)]);
-    if (pt.actual_operator) fields.push([tr("实际算子", "Actual operator"),
-      typeof pt.actual_operator === "string" ? pt.actual_operator : tr(pt.actual_operator.zh, pt.actual_operator.en)]);
-    if (pt.scale_mode || pt.contract) fields.push([tr("计算合同", "Contract"),
-      [translated(scalingLabels, pt.scale_mode), pt.contract].filter(Boolean).join(" · ")]);
-    if (pt.boundary || pt.scope) fields.push([tr("计时范围", "Timing scope"),
-      pt.boundary ? tr(pt.boundary.zh, pt.boundary.en) : pt.scope]);
-    if (pt.backend) fields.push([tr("后端", "Backend"), backendLabels[pt.backend] ?? pt.backend]);
-    if (pt.kernel) fields.push([tr("核实现", "Kernel"), pt.kernel]);
-    const parameters = parameterText(pt.parameters ?? {}, pt.backend);
-    if (parameters) fields.push([tr("参数", "Parameters"), parameters]);
-    if (pt.samples != null) fields.push([tr("样本数", "Samples"), pt.samples]);
-    if (pt.source) fields.push([tr("数据来源", "Source"), pt.source]);
-    reading.evidence.hidden = !fields.length;
-    reading.evidence.replaceChildren(...fields.map(([name, value]) => {
-      const group = document.createElement("div");
-      const term = document.createElement("dt");
-      const reading = document.createElement("dd");
-      term.textContent = name;
-      reading.textContent = value;
-      group.append(term, reading);
-      return group;
-    }));
   }
 
   function renderChart() {

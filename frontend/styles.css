@@ -245,7 +245,3 @@ summary::marker { color: #828477; }
   .choices button { padding: 5px 8px; }
   .line-key { gap: 10px; }
 }
-
-#reading-evidence { display: grid; gap: 3px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--soft-line); }
-#reading-evidence > div { display: grid; grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr); gap: 8px; }
-#reading-evidence dd { color: var(--ink); margin: 0; overflow-wrap: anywhere; }

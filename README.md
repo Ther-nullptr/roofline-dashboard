@@ -46,7 +46,7 @@ Jetson Thor T5000（sm_110a、20 SM）使用 WikiText-2 真实输入测量 Llama
 
 图上以选定配置的有效样本吞吐算术均值为纵坐标，Max 和 P50 时延使用同批样本。B1 Decode 的图上 P50 来自两步的合并样本，静态选核继续采用两步 P50 等权平均。方阵是独立校准。Linear Core 为模型内各 Linear Core CUDA Event 的累计实测，覆盖 Prefill 1 步或 Decode 32 步，调用内融合计入，独立 pack 和 producer 单列。
 
-每格为 **Mean / Max TFLOP/s**。QKV 和 GateUp 的实际形状及合同可在图点详情中查看。NVFP4 Prefill-O 按指定的 cuBLASLt 实测（S#60291）展示，执行查找仍使用原冻结 `winner`。
+每格为 **Mean / Max TFLOP/s**。图点显示实际形状。QKV、GateUp 的计算合同与实现配置见静态查找表。NVFP4 Prefill-O 按指定的 cuBLASLt 实测（S#60291）展示，执行查找仍使用原冻结 `winner`。
 
 | Operator | BF16 | FP8 | NVFP4 |
 | --- | ---: | ---: | ---: |
