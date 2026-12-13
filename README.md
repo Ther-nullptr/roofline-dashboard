@@ -36,53 +36,41 @@ git push -u origin data/add-device
 - 本地预览命令是 `python3 backend/server.py --port 8001`（主看板在 `/`、优化专栏在 `/blog.html`）。也可用 `mkdir -p dist` 和 `python3 backend/build_standalone.py --output dist/index.html --blog-output dist/blog.html` 生成离线单文件。生成目录已在 `.gitignore` 中排除。
 - 若增量更新或新增博客文章，直接修改或新增纯 Markdown 文件到 `blogs/`（无需 YAML Front Matter，也无需改动 `blog.html` 或前端代码）。本地预览刷新即生效；推送到 `main` 后，GitHub Pages 会通过 `_config.yml` 与 `blog.html` 自动发现并加载所有 `blogs/*.md`（支持 `03b-`、`03.5-`、`09-` 等自然插入排序，并在文首通过 `> **所属原则**：...` 或 `> **分类**：无损优化` 自动归类）。
 
-Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。
+Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。 [NVIDIA Thor 规格（稠密 FP4、FP8 及带宽）](https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/)
 
-## Thor L1 选型 / Thor L1 selections
+## Thor L1 自动调优 / Thor L1 autotuning
 
-[静态查找表 / Static lookup](backend/thor_l1_lookup.json) · [PR #2](https://github.com/Ther-nullptr/roofline-dashboard/pull/2)
+[静态查找表 / Static lookup](backend/thor_l1_lookup.json)
 
-Jetson Thor T5000（sm_110a，20 SM）运行 Llama-3-8B，使用 WikiText-2 留出窗口的真实输入。B1 和 B64 分别记录 Prefill 和 Decode 的物理形状。GEMM 采用预打包输入至完整 BF16 写回的 CUDA Event 延迟。Decode 使用冷缓存，Prefill 使用热缓存。时钟条件随选中记录保留。理论屋顶为 BF16 258.75、FP8 517、NVFP4 1035 TFLOP/s，带宽 273 GB/s。
+Jetson Thor T5000（sm_110a、20 SM）使用 WikiText-2 真实输入测量 Llama-3-8B 的 BF16、FP8 和 NVFP4。预打包 GEMM 从设备输入就绪计到 BF16 输出可用。Prefill 用热缓存，Decode 用冷缓存。用 Triton Autotuner、CUTLASS Profiler / EVT、cuBLASLt Heuristic 和 TVM TIRx 搜索模板支持的分块、流水线和调度配置，按硬件的 SM 数量、共享内存上限及工具合法性剪枝。
 
-使用 CUTLASS Profiler、官方 EVT 和原生块缩放模板、cuBLASLt Heuristic、Triton Autotuner 与上游模板、TVM TIRx。按实际 SMEM、寄存器、工作区和 API 合法性剪枝。以正确性通过且完整正式计时的最低 P50 选核。B1 Decode 取同一配置在两步真实输入上的 P50 等权平均。方阵来自原校准。Linear Core 单独取整模已有的完整组合实测。
+图上以选定配置的有效样本吞吐算术均值为纵坐标，Max 和 P50 时延使用同批样本。B1 Decode 的图上 P50 来自两步的合并样本，静态选核继续采用两步 P50 等权平均。方阵是独立校准。Linear Core 为模型内各 Linear Core CUDA Event 的累计实测，覆盖 Prefill 1 步或 Decode 32 步，调用内融合计入，独立 pack 和 producer 单列。
 
-42 个真实 B1 投影，25 个有结果的 B64 合同，153 个扩展合同，以及 9 个独立量化和打包项。NVFP4 B64 Prefill 的 Down 逐请求缩放与 QKV 逐请求分段缩放保留 `winner: null`。
+每格为 **Mean / Max TFLOP/s**。QKV 和 GateUp 的实际形状及合同可在图点详情中查看。NVFP4 Prefill-O 按指定的 cuBLASLt 实测（S#60291）展示，执行查找仍使用原冻结 `winner`。
 
-看板每种精度只展示 9 个代表点。完整 B1、B64 与扩展成绩可在静态查找表中查询，FP8 的不同缩放合同各有独立条目。图中吞吐为逐样本 2MNK 除以延迟后取平均，横坐标按逻辑流量计入 FP8 scales、NVFP4 K16 块 scales 和 BF16 输出。整模 Core 的算术强度使用模型逻辑流量估算。
+| Operator | BF16 | FP8 | NVFP4 |
+| --- | ---: | ---: | ---: |
+| Square 4096³ | 191.61 / 193.88 | 418.38 / 427.32 | 649.82 / 661.27 |
+| Square 8192³ | 162.09 / 165.26 | 342.71 / 374.84 | 563.57 / 628.29 |
+| Prefill-Q | 196.38 / 211.83 | 374.70 / 378.92 | 347.06 / 356.84 |
+| Prefill-O | 204.39 / 214.58 | 367.42 / 372.57 | 591.40 / 599.35 |
+| Prefill-Gate | 176.99 / 216.89 | 309.91 / 343.54 | 374.70 / 390.17 |
+| Prefill-Down | 106.17 / 108.19 | 317.84 / 327.06 | 673.60 / 683.41 |
+| Decode-Q | 0.1859 / 0.2375 | 0.3476 / 0.4310 | 0.6389 / 0.6578 |
+| Prefill Linear Core | 131.56 / 132.33 | 284.05 / 286.54 | 492.10 / 494.60 |
+| Decode Linear Core | 0.2457 / 0.2459 | 0.4906 / 0.4909 | 0.8444 / 0.8449 |
 
-The dashboard shows nine readings per precision. The static lookup holds the complete results with timings, native parameters and original evidence references.
+### 查询与离线构建
 
-### 九个代表点 / Nine representative points
-
-单元格为 Mean / Max TFLOP/s · P50 ms · 后端。三种精度的核心配置及形状可在看板详情中查看。
-
-| 算子 Points | BF16 | FP8 | NVFP4 |
-| --- | --- | --- | --- |
-| Square 4096³ | 191.61 / 193.88 · 0.71402 · CUTLASS | 418.38 / 427.32 · 0.32592 · CUTLASS | 649.82 / 661.27 · 0.21014 · cuBLASLt |
-| Square 8192³ | 162.09 / 165.26 · 6.77101 · CUTLASS | 342.71 / 374.84 · 3.18877 · CUTLASS | 563.57 / 628.29 · 1.95482 · CUTLASS |
-| Prefill Q / QKV | 196.38 / 211.83 · 0.32749 · TVM TIRx | 374.70 / 378.92 · 0.27331 · CUTLASS EVT | 347.06 / 356.84 · 0.29472 · Triton |
-| Prefill O | 204.39 / 214.58 · 0.32125 · TVM TIRx | 367.42 / 372.57 · 0.18621 · CUTLASS EVT | 591.40 / 599.35 · 0.11638 · cuBLASLt |
-| Prefill Gate / GateUp | 176.99 / 216.89 · 1.33987 · TVM TIRx | 309.91 / 343.54 · 1.53822 · CUTLASS EVT | 374.70 / 390.17 · 1.28602 · Triton |
-| Prefill Down | 106.17 / 108.19 · 2.22691 · TVM TIRx | 317.84 / 327.06 · 0.75006 · CUTLASS EVT | 673.60 / 683.41 · 0.35403 · cuBLASLt |
-| Decode Q | 0.1859 / 0.2375 · 0.18619 · Triton | 0.3476 / 0.4310 · 0.09518 · Triton | 0.6389 / 0.6578 · 0.05240 · Triton |
-| Prefill Linear Core | 131.56 / 132.33 · 217.30090 · Linear Core | 284.05 / 286.54 · 99.83290 · Linear Core | 492.10 / 494.60 · 58.12912 · Linear Core |
-| Decode Linear Core | 0.2457 / 0.2459 · 61.05201 · Linear Core | 0.4906 / 0.4909 · 30.59643 · Linear Core | 0.8444 / 0.8449 · 17.77900 · Linear Core |
-
-NVFP4 Prefill O 的图点使用查找表中 dashboard_measurement 的 cuBLASLt 实测（S#60291）。winner 保留原始 L1 选型。
-
-### 查询与离线构建 / Query and rebuild
-
-下例查询 FP8 Prefill QKV 的逐 token × 输出通道合同。首先核对 workload 中的形状、步长、缩放和写回。按 winner.config 的原生配置与 winner.binding 的实现身份加载对应版本。source.batch 用顶层 sources 解码，source.line 是原账本的一起始行号。aliases 保存同一合同的历史键。表内含 cuBLASLt 固定算法 token 和 TIRx 工件哈希。
+查找表通过 `operator_table` 查询 `id` 或形状和缩放合同。读取 `winner.config` 和 `winner.binding` 定位执行配置，`source.batch` 和 `source.line` 定位公开来源索引。全表含 229 个有效选型（42 个真实 B1 投影、25 个 B64 合同、153 个扩展合同、9 个独立量化与打包）及两个保留的 NVFP4 B64 缺口。
 
 ```bash
 python3 - <<'PYQ'
 import json
 with open("backend/thor_l1_lookup.json", encoding="utf-8") as stream:
     lookup = json.load(stream)
-row = next(p for p in lookup["operator_table"]
-           if p["id"] == "fp8/prefill/qkv/2048/default")
-winner = row["winner"]
-print(winner["backend"], winner["config"], winner["timing"]["median_ms"])
+point = next(p for p in lookup["operator_table"] if p["id"] == "fp8/prefill/qkv/2048/default")
+print(point["workload"]["contract"], point["winner"]["config"], point["winner"]["timing"]["median_ms"])
 PYQ
 
 mkdir -p dist
@@ -90,3 +78,7 @@ python3 backend/build_roofline_data.py --output dist/roofline.json
 cmp backend/roofline.json dist/roofline.json
 python3 backend/build_standalone.py --report dist/roofline.json --output dist/index.html
 ```
+
+### 公共 JSON 格式
+
+每个设备在 `operators` 中按精度提供点数组。常用字段为 `id`、`name`、`phase`、`shape`、适用时的 `m,n,k`、`ai`、`tflops`（Mean）、`max_tflops`、`p50_ms`、`samples`、`backend`、`parameters`、`source`。兼容旧字段 `max_throughput`、`sample_count`、`config`。缺失的 Max 一栏显示空值。精度、带宽和有据可查的理论峰值来自各设备报告，默认只绘制理论屋顶。浮点使用 TFLOP/s 与 FLOP/Byte，INT8、INT4 使用 TOPS 与 OP/Byte。

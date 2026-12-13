@@ -103,7 +103,8 @@
           "samples_per_step": [
             21,
             21
-          ]
+          ],
+          "sample_median_ms": 0.18619199842214584
         },
         "throughput_tflops": {
           "mean": 0.18593145358101365,
@@ -3895,7 +3896,8 @@
           "samples_per_step": [
             21,
             21
-          ]
+          ],
+          "sample_median_ms": 0.09524800255894661
         },
         "throughput_tflops": {
           "mean": 0.3476357725714252,
@@ -6863,7 +6865,8 @@
           "samples_per_step": [
             21,
             21
-          ]
+          ],
+          "sample_median_ms": 0.05249600112438202
         },
         "throughput_tflops": {
           "mean": 0.6389076759926401,

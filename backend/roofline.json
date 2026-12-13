@@ -50,9 +50,12 @@
           "roof_tflops": 258.75,
           "weight_bytes": 2.0,
           "ridge_ai": 947.8,
-          "ridge_m": 947.8
+          "ridge_m": 947.8,
+          "peak_kind": "derived_reference",
+          "peak_basis": "1035 TFLOP/s NVFP4 ÷ 4"
         }
-      }
+      },
+      "source": "https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/"
     }
   },
   "operators": {
@@ -83,8 +86,9 @@
         "tflops": 191.60555045133617,
         "p50_tflops": 192.4872126426519,
         "max_tflops": 193.87746179365067,
-        "sample_count": 31,
-        "ai": 1365.3333333333333
+        "samples": 31,
+        "ai": 1365.3333333333333,
+        "scope": "prepacked_gemm_only"
       },
       {
         "id": "bf16_square_8192",
@@ -112,8 +116,9 @@
         "tflops": 162.08985749540423,
         "p50_tflops": 162.38522036189408,
         "max_tflops": 165.25938246554088,
-        "sample_count": 31,
-        "ai": 2730.6666666666665
+        "samples": 31,
+        "ai": 2730.6666666666665,
+        "scope": "prepacked_gemm_only"
       },
       {
         "id": "bf16/prefill/q/2048/default",
@@ -122,6 +127,7 @@
         "phase": "prefill",
         "projection": "q",
         "scale_mode": "BF16",
+        "contract": "FP32 accumulator, BF16 round-to-nearest-even",
         "shape": "2048×4096×4096",
         "m": 2048,
         "n": 4096,
@@ -136,6 +142,7 @@
         "p50_tflops": 209.83814873511525,
         "max_tflops": 211.82516979675378,
         "p50_ms": 0.3274880051612854,
+        "samples": 21,
         "backend": "tvm",
         "kernel": "upstream_thor",
         "parameters": {
@@ -166,6 +173,7 @@
         "phase": "prefill",
         "projection": "o",
         "scale_mode": "BF16",
+        "contract": "FP32 accumulator, BF16 round-to-nearest-even",
         "shape": "2048×4096×4096",
         "m": 2048,
         "n": 4096,
@@ -180,6 +188,7 @@
         "p50_tflops": 213.91410320691634,
         "max_tflops": 214.57670692351002,
         "p50_ms": 0.32124799489974976,
+        "samples": 21,
         "backend": "tvm",
         "kernel": "upstream_thor",
         "parameters": {
@@ -205,11 +214,12 @@
       },
       {
         "id": "bf16/prefill/gate/2048/default",
-        "name": "Prefill-GATE",
+        "name": "Prefill-Gate",
         "evidence_kind": "l1",
         "phase": "prefill",
         "projection": "gate",
         "scale_mode": "BF16",
+        "contract": "FP32 accumulator, BF16 round-to-nearest-even",
         "shape": "2048×14336×4096",
         "m": 2048,
         "n": 14336,
@@ -224,6 +234,7 @@
         "p50_tflops": 179.50831729373175,
         "max_tflops": 216.88623713678228,
         "p50_ms": 1.3398720026016235,
+        "samples": 21,
         "backend": "tvm",
         "kernel": "upstream_thor",
         "parameters": {
@@ -250,11 +261,12 @@
       },
       {
         "id": "bf16/prefill/down/2048/default",
-        "name": "Prefill-DOWN",
+        "name": "Prefill-Down",
         "evidence_kind": "l1",
         "phase": "prefill",
         "projection": "down",
         "scale_mode": "BF16",
+        "contract": "FP32 accumulator, BF16 round-to-nearest-even",
         "shape": "2048×4096×14336",
         "m": 2048,
         "n": 4096,
@@ -269,6 +281,7 @@
         "p50_tflops": 108.0052405479402,
         "max_tflops": 108.19180078279743,
         "p50_ms": 2.226912021636963,
+        "samples": 21,
         "backend": "tvm",
         "kernel": "upstream_thor",
         "parameters": {
@@ -301,6 +314,7 @@
         "phase": "decode",
         "projection": "q",
         "scale_mode": "BF16",
+        "contract": "FP32 accumulator, BF16 round-to-nearest-even",
         "shape": "1×4096×4096",
         "m": 1,
         "n": 4096,
@@ -315,6 +329,7 @@
         "p50_tflops": 0.18021430710016378,
         "max_tflops": 0.23750306542095656,
         "p50_ms": 0.18619199842214584,
+        "samples": 42,
         "backend": "triton",
         "kernel": "flag_gems_gemv",
         "parameters": {
@@ -356,8 +371,12 @@
         "tflops": 131.55902070606896,
         "p50_tflops": 131.56113726555907,
         "max_tflops": 132.33205816806355,
-        "sample_count": 3,
-        "ai": 1110.4
+        "samples": 3,
+        "ai": 1110.4,
+        "boundary": {
+          "zh": "模型内 Linear Core CUDA Event 累计，1 步，含调用内融合，独立 pack 和 producer 单列",
+          "en": "In-model Linear Core CUDA Event sum over 1 step(s), including in-call fusion. Standalone pack and producers timed separately."
+        }
       },
       {
         "id": "bf16_decode_m1",
@@ -376,8 +395,12 @@
         "tflops": 0.24570305053758762,
         "p50_tflops": 0.24584475867111444,
         "max_tflops": 0.24588268501977065,
-        "sample_count": 3,
-        "ai": 1.0
+        "samples": 3,
+        "ai": 1.0,
+        "boundary": {
+          "zh": "模型内 Linear Core CUDA Event 累计，32 步，含调用内融合，独立 pack 和 producer 单列",
+          "en": "In-model Linear Core CUDA Event sum over 32 step(s), including in-call fusion. Standalone pack and producers timed separately."
+        }
       }
     ],
     "FP8": [
@@ -407,8 +430,9 @@
         "tflops": 418.3848320297924,
         "p50_tflops": 421.69538345525086,
         "max_tflops": 427.31741346207724,
-        "sample_count": 31,
-        "ai": 2047.999755859404
+        "samples": 31,
+        "ai": 2047.999755859404,
+        "scope": "prepacked_gemm_only"
       },
       {
         "id": "fp8_square_8192",
@@ -436,16 +460,18 @@
         "tflops": 342.71005419442645,
         "p50_tflops": 344.8076682934256,
         "max_tflops": 374.8403260256107,
-        "sample_count": 31,
-        "ai": 4095.999877929691
+        "samples": 31,
+        "ai": 4095.999877929691,
+        "scope": "prepacked_gemm_only"
       },
       {
         "id": "fp8/prefill/qkv/2048/default",
-        "name": "Prefill-QKV",
+        "name": "Prefill-Q",
         "evidence_kind": "l1",
         "phase": "prefill",
         "projection": "qkv",
         "scale_mode": "FP8",
+        "contract": "E4M3FN codes, FP32 accumulator, FP32 multiply by token scale then output-channel scale, BF16 round-to-nearest-even",
         "shape": "2048×6144×4096",
         "m": 2048,
         "n": 6144,
@@ -460,6 +486,7 @@
         "p50_tflops": 377.1485122904964,
         "max_tflops": 378.9231336020713,
         "p50_ms": 0.2733120024204254,
+        "samples": 21,
         "backend": "cutlass_evt",
         "kernel": "CUTLASS EVT · variant 7",
         "parameters": {
@@ -486,7 +513,11 @@
         },
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "A#1246"
+        "source": "A#1246",
+        "actual_operator": {
+          "zh": "QKV 合并投影（一次 GEMM）",
+          "en": "Combined QKV projection (one GEMM)"
+        }
       },
       {
         "id": "fp8/prefill/o/2048/default",
@@ -495,6 +526,7 @@
         "phase": "prefill",
         "projection": "o",
         "scale_mode": "FP8",
+        "contract": "E4M3FN codes, FP32 accumulator, FP32 multiply by token scale then output-channel scale, BF16 round-to-nearest-even",
         "shape": "2048×4096×4096",
         "m": 2048,
         "n": 4096,
@@ -509,6 +541,7 @@
         "p50_tflops": 369.04738434616945,
         "max_tflops": 372.5682866272315,
         "p50_ms": 0.18620800226926804,
+        "samples": 14,
         "backend": "cutlass_evt",
         "kernel": "CUTLASS EVT · variant 7",
         "parameters": {
@@ -539,11 +572,12 @@
       },
       {
         "id": "fp8/prefill/gate_up/2048/default",
-        "name": "Prefill-GateUp",
+        "name": "Prefill-Gate",
         "evidence_kind": "l1",
         "phase": "prefill",
         "projection": "gate_up",
         "scale_mode": "FP8",
+        "contract": "E4M3FN codes, FP32 accumulator, FP32 multiply by token scale then output-channel scale, BF16 round-to-nearest-even",
         "shape": "2048×28672×4096",
         "m": 2048,
         "n": 28672,
@@ -558,6 +592,7 @@
         "p50_tflops": 312.731957192398,
         "max_tflops": 343.5424241523629,
         "p50_ms": 1.5382239818572998,
+        "samples": 14,
         "backend": "cutlass_evt",
         "kernel": "CUTLASS EVT · variant 7",
         "parameters": {
@@ -584,15 +619,20 @@
         },
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "S#50628"
+        "source": "S#50628",
+        "actual_operator": {
+          "zh": "GateUp 合并投影（一次 GEMM）",
+          "en": "Combined GateUp projection (one GEMM)"
+        }
       },
       {
         "id": "fp8/prefill/down/2048/default",
-        "name": "Prefill-DOWN",
+        "name": "Prefill-Down",
         "evidence_kind": "l1",
         "phase": "prefill",
         "projection": "down",
         "scale_mode": "FP8",
+        "contract": "E4M3FN codes, FP32 accumulator, FP32 multiply by token scale then output-channel scale, BF16 round-to-nearest-even",
         "shape": "2048×4096×14336",
         "m": 2048,
         "n": 4096,
@@ -607,6 +647,7 @@
         "p50_tflops": 320.665267910685,
         "max_tflops": 327.0611822438763,
         "p50_ms": 0.7500639855861664,
+        "samples": 14,
         "backend": "cutlass_evt",
         "kernel": "CUTLASS EVT · variant 7",
         "parameters": {
@@ -642,6 +683,7 @@
         "phase": "decode",
         "projection": "q",
         "scale_mode": "FP8",
+        "contract": "E4M3FN codes, FP32 accumulator, FP32 multiply by token scale then output-channel scale, BF16 round-to-nearest-even",
         "shape": "1×4096×4096",
         "m": 1,
         "n": 4096,
@@ -655,7 +697,8 @@
         "tflops": 0.3476357725714252,
         "p50_tflops": 0.3522848988470045,
         "max_tflops": 0.4309807000681358,
-        "p50_ms": 0.09518399834632874,
+        "p50_ms": 0.09524800255894661,
+        "samples": 42,
         "backend": "triton",
         "kernel": "flag_gems_gemv",
         "parameters": {
@@ -703,8 +746,12 @@
         "tflops": 284.04758481467627,
         "p50_tflops": 286.3620510462276,
         "max_tflops": 286.53508855612415,
-        "sample_count": 3,
-        "ai": 1919.5
+        "samples": 3,
+        "ai": 1919.5,
+        "boundary": {
+          "zh": "模型内 Linear Core CUDA Event 累计，1 步，含调用内融合，独立 pack 和 producer 单列",
+          "en": "In-model Linear Core CUDA Event sum over 1 step(s), including in-call fusion. Standalone pack and producers timed separately."
+        }
       },
       {
         "id": "fp8_decode_m1",
@@ -723,8 +770,12 @@
         "tflops": 0.4905644477619362,
         "p50_tflops": 0.49055781491941697,
         "max_tflops": 0.4908556994875802,
-        "sample_count": 3,
-        "ai": 2.0
+        "samples": 3,
+        "ai": 2.0,
+        "boundary": {
+          "zh": "模型内 Linear Core CUDA Event 累计，32 步，含调用内融合，独立 pack 和 producer 单列",
+          "en": "In-model Linear Core CUDA Event sum over 32 step(s), including in-call fusion. Standalone pack and producers timed separately."
+        }
       }
     ],
     "NVFP4": [
@@ -757,8 +808,9 @@
         "tflops": 649.8226427374408,
         "p50_tflops": 654.0227395682897,
         "max_tflops": 661.2728848229441,
-        "sample_count": 31,
-        "ai": 2621.44
+        "samples": 31,
+        "ai": 2621.44,
+        "scope": "prepacked_gemm_only"
       },
       {
         "id": "nvfp4_square_8192",
@@ -790,16 +842,18 @@
         "tflops": 563.5656927083447,
         "p50_tflops": 562.4629821443517,
         "max_tflops": 628.2866237127575,
-        "sample_count": 93,
-        "ai": 5242.88
+        "samples": 93,
+        "ai": 5242.88,
+        "scope": "prepacked_gemm_only"
       },
       {
         "id": "nvfp4/prefill/qkv/2048/captured-segmented",
-        "name": "Prefill-QKV",
+        "name": "Prefill-Q",
         "evidence_kind": "l1",
         "phase": "prefill",
         "projection": "qkv",
         "scale_mode": "segmented",
+        "contract": "E2M1 codes with K16 UE4M3, FP32 accumulator times FP32 activation scale then original projection scale per segment, BF16 round-to-nearest-even",
         "shape": "2048×6144×4096",
         "m": 2048,
         "n": 6144,
@@ -814,6 +868,7 @@
         "p50_tflops": 349.75304417305944,
         "max_tflops": 356.84342749220014,
         "p50_ms": 0.29471999406814575,
+        "samples": 14,
         "backend": "triton",
         "kernel": "block_scaled",
         "parameters": {
@@ -836,7 +891,11 @@
         },
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "S#60036"
+        "source": "S#60036",
+        "actual_operator": {
+          "zh": "QKV 合并投影（一次 GEMM）",
+          "en": "Combined QKV projection (one GEMM)"
+        }
       },
       {
         "id": "nvfp4/prefill/o/2048/default",
@@ -845,6 +904,7 @@
         "phase": "prefill",
         "projection": "o",
         "scale_mode": "single_alpha",
+        "contract": "E2M1 codes with K16 UE4M3, FP32 accumulator times one prepared FP32 alpha, BF16 round-to-nearest-even",
         "shape": "2048×4096×4096",
         "m": 2048,
         "n": 4096,
@@ -859,6 +919,7 @@
         "p50_tflops": 590.4546757319393,
         "max_tflops": 599.3535090985754,
         "p50_ms": 0.11638399958610535,
+        "samples": 14,
         "backend": "cublaslt",
         "kernel": "cuBLASLt Algo 66",
         "parameters": {
@@ -886,11 +947,12 @@
       },
       {
         "id": "nvfp4/prefill/gate_up/2048/default",
-        "name": "Prefill-GateUp",
+        "name": "Prefill-Gate",
         "evidence_kind": "l1",
         "phase": "prefill",
         "projection": "gate_up",
         "scale_mode": "segmented",
+        "contract": "E2M1 codes with K16 UE4M3, FP32 accumulator times FP32 activation scale then original projection scale per segment, BF16 round-to-nearest-even",
         "shape": "2048×28672×4096",
         "m": 2048,
         "n": 28672,
@@ -905,6 +967,7 @@
         "p50_tflops": 374.05159956521265,
         "max_tflops": 390.1678233383878,
         "p50_ms": 1.2860159873962402,
+        "samples": 21,
         "backend": "triton",
         "kernel": "block_scaled",
         "parameters": {
@@ -928,15 +991,20 @@
         },
         "cache": "hot",
         "scope": "prepacked_gemm_only",
-        "source": "R#10266"
+        "source": "R#10266",
+        "actual_operator": {
+          "zh": "GateUp 合并投影（一次 GEMM）",
+          "en": "Combined GateUp projection (one GEMM)"
+        }
       },
       {
         "id": "nvfp4/prefill/down/2048/default",
-        "name": "Prefill-DOWN",
+        "name": "Prefill-Down",
         "evidence_kind": "l1",
         "phase": "prefill",
         "projection": "down",
         "scale_mode": "single_alpha",
+        "contract": "E2M1 codes with K16 UE4M3, FP32 accumulator times one prepared FP32 alpha, BF16 round-to-nearest-even",
         "shape": "2048×4096×14336",
         "m": 2048,
         "n": 4096,
@@ -951,6 +1019,7 @@
         "p50_tflops": 679.36846509643,
         "max_tflops": 683.4144845337988,
         "p50_ms": 0.3540319949388504,
+        "samples": 14,
         "backend": "cublaslt",
         "kernel": "cuBLASLt Algo 71",
         "parameters": {
@@ -983,6 +1052,7 @@
         "phase": "decode",
         "projection": "q",
         "scale_mode": "two_scales",
+        "contract": "E2M1 codes with K16 UE4M3, FP32 accumulator times FP32 activation scale then FP32 weight scale, BF16 round-to-nearest-even",
         "shape": "1×4096×4096",
         "m": 1,
         "n": 4096,
@@ -996,7 +1066,8 @@
         "tflops": 0.6389076759926401,
         "p50_tflops": 0.6391807832667014,
         "max_tflops": 0.6578268381819018,
-        "p50_ms": 0.052400000393390656,
+        "p50_ms": 0.05249600112438202,
+        "samples": 42,
         "backend": "triton",
         "kernel": "block_scaled",
         "parameters": {
@@ -1042,8 +1113,12 @@
         "tflops": 492.09781313054543,
         "p50_tflops": 491.8077719361307,
         "max_tflops": 494.59723112657554,
-        "sample_count": 3,
-        "ai": 2637.2
+        "samples": 3,
+        "ai": 2637.2,
+        "boundary": {
+          "zh": "模型内 Linear Core CUDA Event 累计，1 步，含调用内融合，独立 pack 和 producer 单列",
+          "en": "In-model Linear Core CUDA Event sum over 1 step(s), including in-call fusion. Standalone pack and producers timed separately."
+        }
       },
       {
         "id": "nvfp4_decode_m1",
@@ -1062,13 +1137,20 @@
         "tflops": 0.8444125070771807,
         "p50_tflops": 0.8442159847759882,
         "max_tflops": 0.8448805691197417,
-        "sample_count": 3,
-        "ai": 3.55
+        "samples": 3,
+        "ai": 3.55,
+        "boundary": {
+          "zh": "模型内 Linear Core CUDA Event 累计，32 步，含调用内融合，独立 pack 和 producer 单列",
+          "en": "In-model Linear Core CUDA Event sum over 32 step(s), including in-call fusion. Standalone pack and producers timed separately."
+        }
       }
     ]
   },
   "display": {
     "theoretical_only": true,
-    "hide_point_filters": true
+    "title": {
+      "zh": "硬件性能分析",
+      "en": "Hardware performance"
+    }
   }
 }

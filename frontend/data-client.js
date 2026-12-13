@@ -1,60 +1,61 @@
 "use strict";
 
-const legacyThorTitle = "NVIDIA Thor Roofline · 单算子吞吐分析";
-
 function reportPrecisions(report) {
-  const configs = (report.ceilings.measured ?? report.ceilings.official).precisions;
-  return Object.keys(configs).filter(key => key.trim() && configs[key] != null);
+  return Object.keys(report?.operators ?? {}).filter(key => key.trim());
 }
 
 function precisionRoof(ceiling, precision) {
   const configs = ceiling?.precisions;
-  return configs && Object.hasOwn(configs, precision) ? configs[precision] : null;
+  if (!configs || !Object.hasOwn(configs, precision) || !configs[precision]) return null;
+  const config = configs[precision];
+  const peak = config.roof_tflops;
+  const bandwidth = ceiling.bandwidth_gbs;
+  if (!(peak > 0 || bandwidth > 0)) return null;
+  return {...config, ridge_ai: peak > 0 && bandwidth > 0 ? peak * 1000 / bandwidth : null};
+}
+
+function normalizePoint(point) {
+  return {...point, max_tflops: point?.max_tflops ?? point?.max_throughput,
+    samples: point?.samples ?? point?.sample_count, parameters: point?.parameters ?? point?.config,
+    source: point?.source ?? point?.source_id};
 }
 
 function normalizeRooflineData(input) {
-  const measured = input?.ceilings?.measured;
-  const official = input?.ceilings?.official;
   const positive = value => Number.isFinite(value) && value > 0;
-  const validRoof = roof => roof && ["roof_tflops", "weight_bytes", "ridge_ai", "ridge_m"].every(key => positive(roof[key]));
-  const baseline = measured ?? official;
-  if (!baseline?.precisions || !positive(baseline.bandwidth_gbs) || !input.operators) {
-    throw new ReportError("需要有效的上限、带宽和算子数据。", "Provide ceilings, bandwidth and operator data.");
-  }
   const available = reportPrecisions(input);
   if (!available.length) throw new ReportError("没有可显示的精度。", "No supported precision is available.");
+  const operators = {};
   for (const p of available) {
-    const reference = precisionRoof(official, p);
-    const validReference = reference?.bandwidth_only === true
-      ? positive(reference.weight_bytes) && reference.roof_tflops == null
-      : validRoof(reference);
-    if ((measured && !validRoof(measured.precisions[p])) ||
-        (reference && (!validReference || !positive(official.bandwidth_gbs)))) {
-      throw new ReportError(p + " 的基准参数无效。", "Invalid reference parameters for " + p + ".");
+    for (const ceiling of [input.ceilings?.official, input.ceilings?.measured]) {
+      const peak = ceiling?.precisions?.[p]?.roof_tflops;
+      if ((peak != null && !positive(peak)) ||
+          (ceiling?.bandwidth_gbs != null && !positive(ceiling.bandwidth_gbs))) {
+        throw new ReportError(p + " 的基准参数无效。", "Invalid reference parameters for " + p + ".");
+      }
     }
     const points = input.operators[p];
-    const extra = input.additional_operators?.[p] ?? [];
-    if (!Array.isArray(points) || !Array.isArray(extra)) throw new ReportError(p + " 缺少算子列表。", "Missing operator list for " + p + ".");
+    if (!Array.isArray(points)) throw new ReportError(p + " 缺少算子列表。", "Missing operator list for " + p + ".");
     const ids = new Set();
-    for (const point of [...points, ...extra]) {
-      if (!point || typeof point.name !== "string" || !point.name.trim() || typeof point.id !== "string" ||
+    operators[p] = points.map(raw => {
+      const point = normalizePoint(raw);
+      if (typeof point.name !== "string" || !point.name.trim() || typeof point.id !== "string" ||
           !point.id.trim() || ids.has(point.id) || (point.tflops != null &&
-          (!Number.isFinite(point.tflops) || (point.tflops > 0 && (!positive(point.ai) || !positive(point.m)))))) {
+          (!Number.isFinite(point.tflops) || (point.tflops > 0 && !positive(point.ai))))) {
         throw new ReportError(p + " 的算子名称、编号或测量值无效。", "Invalid operator name, ID or measurement for " + p + ".");
       }
       if ((point.p50_ms != null && !positive(point.p50_ms)) ||
-          (point.p50_tflops != null && (!positive(point.p50_tflops) || !positive(point.tflops) ||
-            (point.max_tflops != null && point.p50_tflops > point.max_tflops)))) {
-        throw new ReportError(p + " 的 P50 延迟或吞吐无效。", "Invalid P50 latency or throughput for " + p + ".");
+          (point.max_tflops != null && (!positive(point.tflops) || !positive(point.max_tflops) ||
+           point.max_tflops < point.tflops))) {
+        throw new ReportError(p + " 的最高吞吐或时延无效。", "Invalid maximum throughput or latency for " + p + ".");
       }
-      if (point.max_tflops != null && (!positive(point.tflops) || !Number.isFinite(point.max_tflops) ||
-          point.max_tflops < point.tflops)) {
-        throw new ReportError(p + " 的算子最高吞吐无效。", "Invalid operator maximum throughput for " + p + ".");
+      if (point.samples != null && (!Number.isSafeInteger(point.samples) || point.samples < 0)) {
+        throw new ReportError(p + " 的样本数无效。", "Invalid sample count for " + p + ".");
       }
       ids.add(point.id);
-    }
+      return point;
+    });
   }
-  return input;
+  return {...input, operators};
 }
 
 function devicesInReport(input) {
@@ -64,11 +65,11 @@ function devicesInReport(input) {
     throw new ReportError("硬件列表为空或格式无效。", "Provide a non-empty devices list.");
   }
   const ids = new Set();
-  return reports.map(report => {
-    normalizeRooflineData(report);
+  return reports.map(input => {
+    const report = normalizeRooflineData(input);
     const hw = report.hardware;
     if (!catalog && hw === undefined) {
-      return {id: "legacy", name: report.title === legacyThorTitle ? "NVIDIA Thor" : null, report};
+      return {id: "legacy", name: null, report};
     }
     if (typeof hw?.id !== "string" || !hw.id.trim() || typeof hw.name !== "string" ||
         !hw.name.trim() || ids.has(hw.id.trim())) {

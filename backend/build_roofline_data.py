@@ -731,6 +731,11 @@ def publication_points(lookup, context):
     order = {name: i for i, name in enumerate(
         ("square_4096", "square_8192", "prefill_q", "prefill_qkv", "prefill_o",
          "prefill_gate", "prefill_gate_up", "prefill_down", "decode_q", "prefill_core", "decode_m1"))}
+    display_projection = {"qkv": "Q", "gate_up": "Gate", "gate": "Gate", "down": "Down"}
+    execution = {
+        "qkv": {"zh": "QKV 合并投影（一次 GEMM）", "en": "Combined QKV projection (one GEMM)"},
+        "gate_up": {"zh": "GateUp 合并投影（一次 GEMM）", "en": "Combined GateUp projection (one GEMM)"},
+    }
     seen = set()
     for row in lookup["operator_table"]:
         if row["kind"] != "gemm" or row["coverage"] != "b1" or row["winner"] is None:
@@ -739,7 +744,8 @@ def publication_points(lookup, context):
         precision, phase, op = (w[key] for key in ("precision", "phase", "op"))
         if (phase, op) != ("decode", "q") and (phase != "prefill" or op not in defaults[precision]):
             continue
-        name = "GateUp" if op == "gate_up" else op.upper()
+        name = display_projection.get(op, op.upper())
+        timing = winner["timing"]
         mid = row["id"]
         if mid in seen:
             raise ValueError(f"Duplicate public L1 chart ID {mid}")
@@ -747,26 +753,36 @@ def publication_points(lookup, context):
         rates = winner["throughput_tflops"]
         point = {
             "id": mid, "name": f"{phase.title()}-{name}", "evidence_kind": "l1",
-            "phase": phase, "projection": op, "scale_mode": w["scale_mode"],
+            "phase": phase, "projection": op, "scale_mode": w["scale_mode"], "contract": w["contract"],
             "shape": "×".join(str(w[k]) for k in ("m", "n", "k")),
             "m": w["m"], "n": w["n"], "k": w["k"], "variant": w["variant"],
             "activation_stride": w["activation"]["element_stride"],
             "ai": logical_intensity(w), "tflops": rates["mean"], "p50_tflops": rates["p50"], "max_tflops": rates["max"],
-            "p50_ms": winner["timing"]["median_ms"], "backend": winner["backend"],
+            "p50_ms": timing.get("sample_median_ms", timing["median_ms"]), "samples": timing["count"],
+            "backend": winner["backend"],
             "kernel": winner.get("kernel") or kernel_label(winner), "parameters": winner["parameters"],
             "frequency_profile": winner["measurement"].get("frequency_profile"),
             "frequency": winner["measurement"].get("frequency"),
             "cache": row["cache"], "scope": row["scope"],
             "source": "{batch}#{line}".format(**winner["source"]),
         }
+        if op in execution:
+            point["actual_operator"] = execution[op]
         points.setdefault(precision, []).append(point)
     for item in lookup["context_points"]:
         precision = item["precision"]
-        point = {key: value for key, value in item.items() if key != "precision"}
+        point = {key: value for key, value in item.items() if key not in ("precision", "sample_count")}
+        point["samples"] = item["sample_count"]
         if item["evidence_kind"] == "calibration":
             point["ai"] = logical_intensity(item)
+            point["scope"] = "prepacked_gemm_only"
         elif item["evidence_kind"] == "model_core":
             point["ai"] = context[item["id"]]["ai"]
+            steps = 1 if item["phase"] == "prefill" else 32
+            point["boundary"] = {
+                "zh": f"模型内 Linear Core CUDA Event 累计，{steps} 步，含调用内融合，独立 pack 和 producer 单列",
+                "en": f"In-model Linear Core CUDA Event sum over {steps} step(s), including in-call fusion. Standalone pack and producers timed separately.",
+            }
         else:
             raise ValueError(f"Unknown Thor context point {item['id']}")
         points[precision].append(point)
@@ -795,7 +811,12 @@ def with_l1_publication(report, lookup):
     thor = thors[0]
     old = {row["id"]: row for rows in thor["operators"].values() for row in rows if row.get("evidence_kind") != "l1"}
     thor["operators"] = publication_points(lookup, old)
-    thor["display"] = {"theoretical_only": True, "hide_point_filters": True}
+    thor["display"] = {"theoretical_only": True,
+                       "title": {"zh": "硬件性能分析", "en": "Hardware performance"}}
+    official = thor["ceilings"]["official"]
+    official["source"] = "https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/"
+    official["precisions"]["BF16"]["peak_kind"] = "derived_reference"
+    official["precisions"]["BF16"]["peak_basis"] = "1035 TFLOP/s NVFP4 ÷ 4"
     return report
 
 
