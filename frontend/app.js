@@ -127,20 +127,6 @@ function mountApp(devices) {
   const precisionSwitch = document.querySelector("#precision-switch");
   const filters = document.querySelector("#point-filters");
   const fitBtn = document.querySelector("#fit-points");
-  const pointSet = document.querySelector("#point-set");
-  const pointSetLabels = {
-    default: ["默认九点", "Default nine"],
-    b1: ["全部 B1 投影", "All B1 projections"],
-    b64: ["B64 投影", "B64 projections"],
-    extension: ["扩展形状及合同", "Extended shapes and contracts"],
-    diagnostic: ["诊断", "Diagnostics"],
-    all: ["全部测量", "All measurements"],
-    comparison: ["B1 对齐视图", "B1 comparison view"],
-    scalar: ["双标量视图", "Two-scalar view"],
-    main: ["全部投影 · B1 和 B64", "All projections · B1 and B64"],
-    pure: ["INT32 纯核诊断", "INT32 kernel diagnostics"],
-    calibration: ["方阵校准", "Square calibration"]
-  };
   const filterControls = [
     ["evidence_kind", "point-kind", code => translated(evidenceLabels, code)],
     ["phase", "point-phase", code => code === "prefill" ? "Prefill" : code === "decode" ? "Decode" : code],
@@ -193,45 +179,14 @@ function mountApp(devices) {
     }
   }
 
-  function reportPoints() {
-    const points = data.operators[precision];
-    const extra = data.additional_operators?.[precision];
-    if (!data.display?.point_sets) {
-      if (!extra || !pointSet.value || pointSet.value === "comparison") return points;
-      const combined = [...points, ...extra];
-      if (pointSet.value === "scalar") return combined.filter(pt => pt.measurement === "calibration" ||
-        (pt.scale === "tensor_scalar" && (pt.representative || pt.measurement === "aggregate")));
-      return combined.filter(pt => pt.measurement === pointSet.value);
-    }
-    if (pointSet.value === "all") return points;
-    if (pointSet.value === "default" || !pointSet.value) return points.filter(pt => pt.default_point);
-    return points.filter(pt => pt.point_set === pointSet.value);
-  }
-
   function visiblePoints() {
-    return reportPoints().filter(pt => filters.hidden || filterControls.every(({key, select}) =>
+    return data.operators[precision].filter(pt => filters.hidden || filterControls.every(({key, select}) =>
       !select.value || String(pt[key]) === select.value));
   }
 
   function updateFilters(reset = false) {
-    const extra = data.additional_operators?.[precision];
-    let options = [];
-    if (data.display?.point_sets) {
-      options = ["default", "b1", "b64", "extension", "diagnostic", "all"];
-    } else if (extra) {
-      const modes = new Set([...data.operators[precision], ...extra].map(pt => pt.measurement));
-      options = ["comparison", ...["main", "pure", "calibration"].filter(mode => modes.has(mode))];
-      if (extra.some(pt => pt.measurement === "aggregate" && pt.scale === "tensor_scalar")) options.splice(1, 0, "scalar");
-    }
-    const supportsSets = options.length > 0;
-    document.querySelector("#point-set-label").hidden = !supportsSets;
-    if (supportsSets) {
-      const current = !reset && options.includes(pointSet.value) ? pointSet.value : options[0];
-      pointSet.replaceChildren(...options.map(key => new Option(translated(pointSetLabels, key), key)));
-      pointSet.value = current;
-    }
-    const points = reportPoints();
-    filters.hidden = !supportsSets && !points.some(pt => pt.evidence_kind === "l1");
+    const points = data.operators[precision];
+    filters.hidden = data.display?.hide_point_filters || !points.some(pt => pt.evidence_kind === "l1");
     for (const {key, select, label} of filterControls) {
       const values = [...new Set(points.map(pt => pt[key]).filter(value => value != null))];
       values.sort(key === "m" ? (a, b) => a - b : undefined);
@@ -610,9 +565,8 @@ function mountApp(devices) {
     refreshAll(true);
   }, sig);
 
-  filters.addEventListener("change", event => {
+  filters.addEventListener("change", () => {
     selectedId = zoom = drag = null;
-    if (event.target === pointSet) updateFilters();
     updateSummary();
     renderChart();
   }, sig);

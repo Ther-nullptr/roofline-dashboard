@@ -721,35 +721,33 @@ def kernel_label(winner):
 
 
 def publication_points(lookup, context):
-    """Read the same static configuration for the chart and the public table."""
+    """Build the nine representative readings per precision from the public lookup."""
     points = {}
     defaults = {
         "BF16": ("q", "o", "gate", "down"),
         "FP8": ("qkv", "o", "gate_up", "down"),
         "NVFP4": ("qkv", "o", "gate_up", "down"),
     }
-    expected_b1 = {"BF16": 16, "FP8": 13, "NVFP4": 13}
     order = {name: i for i, name in enumerate(
         ("square_4096", "square_8192", "prefill_q", "prefill_qkv", "prefill_o",
          "prefill_gate", "prefill_gate_up", "prefill_down", "decode_q", "prefill_core", "decode_m1"))}
     seen = set()
     for row in lookup["operator_table"]:
-        if row["kind"] != "gemm" or row["winner"] is None:
+        if row["kind"] != "gemm" or row["coverage"] != "b1" or row["winner"] is None:
             continue
         w, winner = row["workload"], row["winner"]
         precision, phase, op = (w[key] for key in ("precision", "phase", "op"))
-        name = {"gate_up": "GateUp", "head": "Head"}.get(op, op.upper())
+        if (phase, op) != ("decode", "q") and (phase != "prefill" or op not in defaults[precision]):
+            continue
+        name = "GateUp" if op == "gate_up" else op.upper()
         mid = row["id"]
         if mid in seen:
             raise ValueError(f"Duplicate public L1 chart ID {mid}")
         seen.add(mid)
         rates = winner["throughput_tflops"]
-        default = row["coverage"] == "b1" and (
-            (phase == "prefill" and op in defaults[precision]) or (phase == "decode" and op == "q")
-        )
         point = {
-            "id": mid, "name": f"{phase.title()}-{name}", "evidence_kind": "l1", "point_set": row["coverage"],
-            "default_point": default, "phase": phase, "projection": op, "scale_mode": w["scale_mode"],
+            "id": mid, "name": f"{phase.title()}-{name}", "evidence_kind": "l1",
+            "phase": phase, "projection": op, "scale_mode": w["scale_mode"],
             "shape": "×".join(str(w[k]) for k in ("m", "n", "k")),
             "m": w["m"], "n": w["n"], "k": w["k"], "variant": w["variant"],
             "activation_stride": w["activation"]["element_stride"],
@@ -771,7 +769,6 @@ def publication_points(lookup, context):
             point["ai"] = context[item["id"]]["ai"]
         else:
             raise ValueError(f"Unknown Thor context point {item['id']}")
-        point.update(default_point=True, point_set="context")
         points[precision].append(point)
 
     def sort_points(precision, point):
@@ -779,12 +776,14 @@ def publication_points(lookup, context):
             name = f"{point['phase']}_{point['projection']}"
         else:
             name = point["id"].removeprefix(precision.lower() + "_")
-        return (not point["default_point"], order.get(name, len(order)), point["id"])
+        return order[name]
 
-    for precision, rows in points.items():
+    for precision in defaults:
+        rows = points.get(precision, [])
+        positions = [sort_points(precision, point) for point in rows]
+        if len(rows) != 9 or len(set(positions)) != 9:
+            raise ValueError(f"Expected nine distinct Thor readings for {precision}")
         rows.sort(key=lambda point: sort_points(precision, point))
-        if sum(p["default_point"] for p in rows) != 9 or sum(p["point_set"] == "b1" for p in rows) != expected_b1[precision]:
-            raise ValueError(f"Incomplete default or B1 dashboard set for {precision}")
     return points
 
 
@@ -795,14 +794,8 @@ def with_l1_publication(report, lookup):
         raise ValueError("Expected exactly one NVIDIA Thor report")
     thor = thors[0]
     old = {row["id"]: row for rows in thor["operators"].values() for row in rows if row.get("evidence_kind") != "l1"}
-    operator_points = publication_points(lookup, old)
-    for precision, rows in operator_points.items():
-        included = {p["id"] for p in rows}
-        for identifier, diagnostic in old.items():
-            if identifier.startswith(precision.lower() + "_") and identifier not in included:
-                rows.append({**diagnostic, "point_set": "diagnostic", "default_point": False})
-    thor["operators"] = operator_points
-    thor["display"] = {"point_sets": True, "theoretical_only": True}
+    thor["operators"] = publication_points(lookup, old)
+    thor["display"] = {"theoretical_only": True, "hide_point_filters": True}
     return report
 
 

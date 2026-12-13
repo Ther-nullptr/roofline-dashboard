@@ -48,11 +48,11 @@ Jetson Thor T5000（sm_110a，20 SM）运行 Llama-3-8B，使用 WikiText-2 留�
 
 42 个真实 B1 投影，25 个有结果的 B64 合同，153 个扩展合同，以及 9 个独立量化和打包项。NVFP4 B64 Prefill 的 Down 逐请求缩放与 QKV 逐请求分段缩放保留 `winner: null`。
 
-默认每种精度显示 9 个点。通过查看范围切换到 B1、B64、扩展合同或诊断。FP8 逐张量缩放与逐 token × 输出通道缩放各有独立条目。图中吞吐为逐样本 2MNK 除以延迟后取平均，横坐标按逻辑流量计入 FP8 scales、NVFP4 K16 块 scales 和 BF16 输出。整模 Core 的算术强度使用模型逻辑流量估算。
+看板每种精度只展示 9 个代表点。完整 B1、B64 与扩展成绩可在静态查找表中查询，FP8 的不同缩放合同各有独立条目。图中吞吐为逐样本 2MNK 除以延迟后取平均，横坐标按逻辑流量计入 FP8 scales、NVFP4 K16 块 scales 和 BF16 输出。整模 Core 的算术强度使用模型逻辑流量估算。
 
-The dashboard defaults to nine points per precision. Use **View** for all B1 projections, B64, extensions or diagnostics. The lookup contains one executable configuration per contract, with its CUDA timing, native parameters and original evidence reference.
+The dashboard shows nine readings per precision. The static lookup holds the complete results with timings, native parameters and original evidence references.
 
-### 默认点 / Default points
+### 九个代表点 / Nine representative points
 
 单元格为 Mean / Max TFLOP/s · P50 ms · 后端。三种精度的核心配置及形状可在看板详情中查看。
 
