@@ -36,4 +36,80 @@ git push -u origin data/add-device
 - 本地预览命令是 `python3 backend/server.py --port 8001`（主看板在 `/`、优化专栏在 `/blog.html`）。也可用 `mkdir -p dist` 和 `python3 backend/build_standalone.py --output dist/index.html --blog-output dist/blog.html` 生成离线单文件。生成目录已在 `.gitignore` 中排除。
 - 若增量更新或新增博客文章，直接修改或新增纯 Markdown 文件到 `blogs/`（无需 YAML Front Matter，也无需改动 `blog.html` 或前端代码）。本地预览刷新即生效；推送到 `main` 后，GitHub Pages 会通过 `_config.yml` 与 `blog.html` 自动发现并加载所有 `blogs/*.md`（支持 `03b-`、`03.5-`、`09-` 等自然插入排序，并在文首通过 `> **所属原则**：...` 或 `> **分类**：无损优化` 自动归类）。
 
-Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。
+Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，当前为 1035 ÷ 4 = 258.75 TFLOP/s。 [NVIDIA Thor 规格（稠密 FP4、FP8 及带宽）](https://developer.nvidia.com/blog/introducing-nvidia-jetson-thor-the-ultimate-platform-for-physical-ai/)
+
+## Thor L1 自动调优 / Thor L1 autotuning
+
+[静态查找表 / Static lookup](backend/thor_l1_lookup.json)
+
+Jetson Thor T5000（sm_110a、20 SM）使用 WikiText-2 真实输入测量 Llama-3-8B 的 BF16、FP8 和 NVFP4。预打包 GEMM 从设备输入就绪计到 BF16 输出可用。Prefill 用热缓存，Decode 用冷缓存。用 Triton Autotuner、CUTLASS Profiler / EVT、cuBLASLt Heuristic 和 TVM TIRx 搜索模板支持的分块、流水线和调度配置，按硬件的 SM 数量、共享内存上限及工具合法性剪枝。
+
+图上以选定配置的有效样本吞吐算术均值为纵坐标，Max 和 P50 时延使用同批样本。B1 Decode 的图上 P50 来自两步的合并样本，静态选核继续采用两步 P50 等权平均。方阵是独立校准。Linear Core 为模型内各 Linear Core CUDA Event 的累计实测，覆盖 Prefill 1 步或 Decode 32 步，调用内融合计入，独立 pack 和 producer 单列。
+
+每格为 **Mean / Max TFLOP/s**。图点显示实际形状。QKV、GateUp 的计算合同与实现配置见静态查找表。NVFP4 Prefill-O 按指定的 cuBLASLt 实测（S#60291）展示，执行查找仍使用原冻结 `winner`。
+
+| Operator | BF16 | FP8 | NVFP4 |
+| --- | ---: | ---: | ---: |
+| Square 4096³ | 191.61 / 193.88 | 418.38 / 427.32 | 649.82 / 661.27 |
+| Square 8192³ | 162.09 / 165.26 | 342.71 / 374.84 | 563.57 / 628.29 |
+| Prefill-Q | 196.38 / 211.83 | 374.70 / 378.92 | 347.06 / 356.84 |
+| Prefill-O | 204.39 / 214.58 | 367.42 / 372.57 | 591.40 / 599.35 |
+| Prefill-Gate | 176.99 / 216.89 | 309.91 / 343.54 | 374.70 / 390.17 |
+| Prefill-Down | 106.17 / 108.19 | 317.84 / 327.06 | 673.60 / 683.41 |
+| Decode-Q | 0.1859 / 0.2375 | 0.3476 / 0.4310 | 0.6389 / 0.6578 |
+| Prefill Linear Core | 131.56 / 132.33 | 284.05 / 286.54 | 492.10 / 494.60 |
+| Decode Linear Core | 0.2457 / 0.2459 | 0.4906 / 0.4909 | 0.8444 / 0.8449 |
+
+### 查询与离线构建
+
+查找表通过 `operator_table` 查询 `id` 或形状和缩放合同。读取 `winner.config` 和 `winner.binding` 定位执行配置，`source.batch` 和 `source.line` 定位公开来源索引。全表含 229 个有效选型（42 个真实 B1 投影、25 个 B64 合同、153 个扩展合同、9 个独立量化与打包）及两个保留的 NVFP4 B64 缺口。
+
+```bash
+python3 - <<'PYQ'
+import json
+with open("backend/thor_l1_lookup.json", encoding="utf-8") as stream:
+    lookup = json.load(stream)
+point = next(p for p in lookup["operator_table"] if p["id"] == "fp8/prefill/qkv/2048/default")
+print(point["workload"]["contract"], point["winner"]["config"], point["winner"]["timing"]["median_ms"])
+PYQ
+
+mkdir -p dist
+python3 backend/build_roofline_data.py --output dist/roofline.json
+cmp backend/roofline.json dist/roofline.json
+python3 backend/build_standalone.py --report dist/roofline.json --output dist/index.html
+```
+
+### 公共 JSON 格式
+
+每个设备在 `operators` 中按精度提供点数组。常用字段为 `id`、`name`、`phase`、`shape`、适用时的 `m,n,k`、`ai`、`tflops`（Mean）、`max_tflops`、`p50_ms`、`samples`、`backend`、`parameters`、`source`。兼容旧字段 `max_throughput`、`sample_count`、`config`。缺失的 Max 一栏显示空值。精度、带宽和有据可查的理论峰值来自各设备报告，默认只绘制理论屋顶。浮点使用 TFLOP/s 与 FLOP/Byte，INT8、INT4 使用 TOPS 与 OP/Byte。
+
+## AGX Orin L1 实测吞吐与选核
+
+Jetson AGX Orin 64GB · Llama-3-8B · WikiText-2 · B1 · Prefill 2048 tokens · Decode M=1
+
+每项列出历次自动调优中**平均吞吐最高的实现**和对应选核。对通过验数的配置，逐次计算 21 轮正式吞吐并取算术平均。整数投影含行列缩放和 BF16 写回，整数方阵输出 INT32。Linear Core 使用 225 次调用的完整组合实测值。
+
+| 算子 | BF16 (TFLOP/s) | INT8 (TOPS) | INT4 (TOPS) |
+| --- | --- | --- | --- |
+| Square 4096³ | **30.08**<br>CUTLASS Profiler · 256×128×64, 3 stages | **54.12**<br>CUTLASS GEMM · 128×128×64, 3 stages | **117.55**<br>CUTLASS Profiler · 128×128×128, 5 stages |
+| Square 8192³ | **33.30**<br>cuBLASLt · Algo 6, Tile 24, Swizzle 1 | **57.91**<br>CUTLASS Profiler · 256×128×64, 3 stages | **98.01**<br>CUTLASS GEMM · 128×128×128, 3 stages |
+| Prefill Q | **37.62**<br>cuBLASLt · Algo 6, Tile 24, Swizzle 1 | **62.62**<br>CUTLASS EVT · 128×128×64, 4 stages | **116.57**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill K | **35.06**<br>cuBLASLt · Algo 6, Tile 23, Swizzle 1 | **54.04**<br>CUTLASS EVT · 128×128×64, 4 stages | **89.93**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill V | **34.66**<br>cuBLASLt · Algo 6, Tile 23, Swizzle 1 | **55.19**<br>CUTLASS EVT · 128×128×64, 4 stages | **91.80**<br>CUTLASS EVT · 128×128×128, 3 stages |
+| Prefill O | **37.77**<br>cuBLASLt · Algo 6, Tile 24, Swizzle 1 | **61.67**<br>CUTLASS EVT · 128×128×64, 4 stages | **117.51**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill Gate | **32.74**<br>cuBLASLt · Algo 6, Tile 23, Swizzle 1 | **64.01**<br>CUTLASS EVT · 128×128×64, 3 stages | **125.55**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill Up | **33.14**<br>cuBLASLt · Algo 6, Tile 24, Swizzle 1 | **61.68**<br>CUTLASS EVT · 128×128×64, 3 stages | **125.44**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill Down | **31.16**<br>cuBLASLt · Algo 6, Tile 23, Swizzle 0 | **68.32**<br>cuBLASLt · Algo 21, Tile 23, Swizzle 0 | **124.11**<br>CUTLASS EVT · 128×128×128, 3 stages |
+| Prefill Head | **0.1790**<br>CUTLASS Profiler · 64×64×64, 5 stages | **0.3558**<br>CUTLASS GEMV · 8 lanes, vec 8 | **0.6992**<br>CUTLASS EVT · 32×64×128, 3 stages |
+| Prefill Linear Core | **28.45**<br>Triton + cuBLASLt | **54.44**<br>CUTLASS EVT + cuBLASLt | **110.18**<br>CUTLASS EVT |
+| Decode Q | **0.1610**<br>CUTLASS GEMV · 8 lanes, vec 8 | **0.2824**<br>CUTLASS GEMV · 32 lanes, vec 16 | **0.4536**<br>CUTLASS EVT · 32×64×128, 3 stages |
+| Decode K | **0.1244**<br>CUTLASS GEMV · 32 lanes, vec 8 | **0.1826**<br>CUTLASS GEMV · 16 lanes, vec 16 | **0.2500**<br>CUTLASS EVT · 32×64×128, 4 stages |
+| Decode V | **0.1239**<br>CUTLASS GEMV · 32 lanes, vec 8 | **0.1733**<br>CUTLASS GEMV · 32 lanes, vec 16 | **0.2482**<br>CUTLASS EVT · 32×64×128, 4 stages |
+| Decode O | **0.1600**<br>CUTLASS GEMV · 32 lanes, vec 8 | **0.2834**<br>CUTLASS GEMV · 32 lanes, vec 16 | **0.4539**<br>CUTLASS EVT · 32×64×128, 3 stages |
+| Decode Gate | **0.1752**<br>Triton Persistent · 16×128×64, 2 stages | **0.3343**<br>CUTLASS GEMV · 8 lanes, vec 16 | **0.6217**<br>CUTLASS EVT · 32×128×128, 4 stages |
+| Decode Up | **0.1750**<br>Triton Persistent · 16×128×64, 2 stages | **0.3332**<br>CUTLASS GEMV · 32 lanes, vec 16 | **0.6218**<br>CUTLASS EVT · 32×128×128, 4 stages |
+| Decode Down | **0.1734**<br>Triton · 32×128×64, 3 stages | **0.3302**<br>CUTLASS EVT · 32×64×64, 4 stages | **0.6110**<br>CUTLASS EVT · 32×64×128, 4 stages |
+| Decode Head | **0.1798**<br>Triton · 16×16×32, 5 stages | **0.3563**<br>Triton · 32×32×64, 3 stages | **0.7107**<br>CUTLASS EVT · 32×64×128, 3 stages |
+| Decode Linear Core | **0.1505**<br>CUTLASS GEMV + torch.mm | **0.2645**<br>CUTLASS EVT + CUTLASS GEMV | **0.4310**<br>CUTLASS EVT |
+
+CUTLASS Profiler 对应注册实例，GEMM、GEMV 和 EVT 对应单独参数化搜索的上游模板。查看[完整选核表](backend/agx_l1_lookup.json)中的 `backend`、`kernel` 和 `config` 可定位每个算子的具体实现，Linear Core 的逐项选核在 `members` 中。

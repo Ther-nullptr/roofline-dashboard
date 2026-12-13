@@ -3,7 +3,6 @@
 function operatorName(point, inAggregateKey = false) {
   return point.name
     .replace(/\s+\(\d+\s*[×x]\s*\d+\s*[×x]\s*\d+\)$/, "")
-    .replace(/^Square \d+³$/, tr("方阵 GEMM", "Square GEMM"))
     .replace(/^Decode M=\d+ \(整模 Linear Core\)$/, inAggregateKey ? "Decode" : tr("Decode 整模汇总", "Decode model aggregate"))
     .replace("Prefill 整模 Linear Core", inAggregateKey ? "Prefill" : tr("Prefill 整模汇总", "Prefill model aggregate"));
 }
@@ -67,7 +66,9 @@ function mountApp(devices) {
     name: document.querySelector("#reading-name"),
     hint: document.querySelector("#reading-hint"),
     detail: document.querySelector("#reading-detail"),
-    measured: document.querySelector("#reading-measured"),
+    throughput: document.querySelector("#reading-throughput"),
+    p50: document.querySelector("#reading-latency"),
+    maximum: document.querySelector("#reading-throughput-max"),
     sustained: document.querySelector("#measured-reference"),
     theoretical: document.querySelector("#theoretical-reference"),
     axis: document.querySelector("#reading-axis"),
@@ -75,19 +76,33 @@ function mountApp(devices) {
   };
 
   function measuredCeiling() {
-    return data.ceilings.measured;
+    return data.ceilings?.measured;
   }
 
   function officialCeiling() {
-    return data.ceilings.official;
+    return data.ceilings?.official;
+  }
+
+  function theoreticalOnly() {
+    return data.display?.theoretical_only !== false || !precisionRoof(measuredCeiling(), precision);
+  }
+
+  function units() {
+    const config = precisionRoof(officialCeiling(), precision) ?? precisionRoof(measuredCeiling(), precision);
+    const integer = /^INT\d+$/i.test(precision);
+    return {throughput: config?.throughput_unit ?? (integer ? "TOPS" : "TFLOP/s"),
+      intensity: config?.intensity_unit ?? (integer ? "OP/Byte" : "FLOP/Byte")};
   }
 
   function roofSlope(ceiling) {
-    return ceiling.bandwidth_gbs / 1000;
+    return ceiling?.bandwidth_gbs ? ceiling.bandwidth_gbs / 1000 : null;
   }
 
   function roofAt(ceiling, config, x) {
-    return Math.min(config.roof_tflops, roofSlope(ceiling) * x);
+    if (!config) return null;
+    const slope = roofSlope(ceiling);
+    const limit = Math.min(config.roof_tflops ?? Infinity, slope == null ? Infinity : slope * x);
+    return Number.isFinite(limit) ? limit : null;
   }
 
   function setSwitch(containerId, value) {
@@ -96,28 +111,42 @@ function mountApp(devices) {
     }
   }
 
+  function visiblePoints() {
+    return data.operators[precision];
+  }
+
   function updateSummary() {
     const mc = measuredCeiling();
     const oc = officialCeiling();
-    const mp = mc.precisions[precision];
+    const mp = precisionRoof(mc, precision);
     const op = precisionRoof(oc, precision);
-    const points = data.operators[precision];
+    const points = visiblePoints();
     const measured = points.filter(pt => pt.tflops > 0).length;
     const pending = points.length - measured;
-    const title = typeof data.title === "string" && data.title !== legacyThorTitle ? data.title.trim() : "";
-    setBilingualText(document.querySelector("#report-title"), title || "硬件性能分析", title || "Hardware performance");
+    const title = typeof data.title === "string" ? data.title.trim() : "";
+    const label = data.display?.title;
+    setBilingualText(document.querySelector("#report-title"),
+      label?.zh || title || "硬件性能分析", label?.en || title || "Hardware performance");
     document.querySelector("#report-subtitle").textContent =
       tr(measured + " 项实测", measured + " measured") + (pending ? tr(" · " + pending + " 项待测", " · " + pending + " pending") : "");
     document.querySelector("#report").dataset.precision = precision;
     document.querySelector("#summary-precision").textContent = precision;
+    const officialOnly = theoreticalOnly();
     document.querySelector(".official-key").hidden = !op;
+    document.querySelector(".measured-key").hidden = officialOnly;
+    const unit = units();
     const items = [
-      [tr("实测算力", "Sustained compute"), mp.roof_tflops.toFixed(2) + " TFLOP/s"],
-      [tr("实测带宽", "Sustained bandwidth"), mc.bandwidth_gbs.toFixed(2) + " GB/s"],
-      [tr("理论算力", "Theoretical compute"), op ? op.roof_tflops + " TFLOP/s" : tr("未提供", "Unavailable")],
+      [tr("理论算力", "Theoretical compute"), op?.roof_tflops != null ? op.roof_tflops + " " + unit.throughput : tr("未提供", "Unavailable")],
       [tr("理论带宽", "Theoretical bandwidth"), oc?.bandwidth_gbs ? oc.bandwidth_gbs + " GB/s" : tr("未提供", "Unavailable")],
-      [tr("实测拐点", "Measured ridge"), mp.ridge_ai + " FLOP/Byte"]
     ];
+    if (officialOnly && op?.ridge_ai) items.push([tr("理论拐点", "Theoretical ridge"), Number(op.ridge_ai.toPrecision(5)) + " " + unit.intensity]);
+    if (op?.peak_basis) items.push([tr("峰值推导", "Peak derivation"), op.peak_basis]);
+    if (!officialOnly) {
+      items.unshift(
+        [tr("实测算力", "Sustained compute"), mp.roof_tflops == null ? tr("未提供", "Unavailable") : mp.roof_tflops + " " + unit.throughput],
+        [tr("实测带宽", "Sustained bandwidth"), mc.bandwidth_gbs ? mc.bandwidth_gbs + " GB/s" : tr("未提供", "Unavailable")]);
+      if (mp.ridge_ai) items.push([tr("实测拐点", "Measured ridge"), mp.ridge_ai + " " + unit.intensity]);
+    }
     const strip = document.querySelector("#summary-strip");
     strip.replaceChildren(...items.map(([key, value]) => {
       const group = document.createElement("div");
@@ -135,15 +164,15 @@ function mountApp(devices) {
     const config = precisionRoof(ceiling, precision);
     const value = row.querySelector(".ceiling-value");
     const attainment = row.querySelector(".attainment-value");
-    attainment.parentElement.hidden = !config;
-    if (!config) {
+    const limit = roofAt(ceiling, config, pt.ai);
+    attainment.parentElement.hidden = limit == null;
+    if (limit == null) {
       value.textContent = tr("未提供", "Unavailable");
       attainment.textContent = "";
       return;
     }
-    const limit = roofAt(ceiling, config, pt.ai);
     const percent = pt.tflops / limit * 100;
-    value.textContent = limit.toFixed(limit < 5 ? 3 : 1) + " TFLOP/s";
+    value.textContent = limit.toFixed(limit < 5 ? 3 : 1) + " " + units().throughput;
     attainment.textContent = percent.toFixed(1) + "%";
   }
 
@@ -152,19 +181,25 @@ function mountApp(devices) {
     reading.detail.hidden = !pt;
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
-    reading.measured.textContent = pt.tflops.toFixed(pt.tflops < 5 ? 3 : 1) + " TFLOP/s";
+    const unit = units();
+    const digits = pt.tflops < 5 ? 4 : 2;
+    const rate = value => value == null ? "—" : value.toFixed(digits) + " " + unit.throughput;
+    reading.throughput.textContent = rate(pt.tflops);
+    reading.maximum.textContent = rate(pt.max_tflops);
+    reading.p50.textContent = pt.p50_ms == null ? "—" : pt.p50_ms.toPrecision(6) + " ms";
     reading.axis.textContent = "AI";
-    reading.coordinate.textContent = pt.ai + " FLOP/Byte";
-    showReference(reading.sustained, measuredCeiling(), pt);
+    reading.coordinate.textContent = Number(pt.ai.toPrecision(6)) + " " + unit.intensity;
+    reading.sustained.hidden = theoreticalOnly();
+    if (!reading.sustained.hidden) showReference(reading.sustained, measuredCeiling(), pt);
     showReference(reading.theoretical, officialCeiling(), pt);
   }
 
   function renderChart() {
     const mc = measuredCeiling();
     const oc = officialCeiling();
-    const mp = mc.precisions[precision];
+    const mp = precisionRoof(mc, precision);
     const op = precisionRoof(oc, precision);
-    const allPts = data.operators[precision] || [];
+    const allPts = visiblePoints();
     const activePts = allPts.filter(p => Number.isFinite(p.tflops) && p.tflops > 0);
 
     const width = svg.clientWidth || 720;
@@ -175,9 +210,11 @@ function mountApp(devices) {
     const bounds = {left: pad.left, right: width - pad.right, top: pad.top, bottom: height - pad.bottom};
     plotBounds = bounds;
 
-    const ridgeX = mp.ridge_ai;
-    const fullX = 1.1 * Math.max(ridgeX, op?.ridge_ai ?? 0, ...activePts.map(pt => pt.ai));
-    const fullY = 1.1 * Math.max(mp.roof_tflops, op?.roof_tflops ?? 0, ...activePts.map(pt => pt.tflops));
+    const officialOnly = theoreticalOnly();
+    const knee = officialOnly ? op : mp;
+    const ridgeX = knee?.ridge_ai ?? 0;
+    const fullX = 1.1 * Math.max(1, ridgeX, op?.ridge_ai ?? 0, ...activePts.map(pt => pt.ai));
+    const fullY = 1.1 * Math.max(1, knee?.roof_tflops ?? 0, op?.roof_tflops ?? 0, roofAt(oc, op, fullX) ?? 0, ...activePts.map(pt => pt.tflops));
     const [[xMin, xMax], [yMin, yMax]] = zoom ?? [[0, fullX], [0, fullY]];
     resetBtn.setAttribute("aria-disabled", String(!zoom));
 
@@ -221,17 +258,17 @@ function mountApp(devices) {
 
     svg.append(svgEl("text", {
       class: "axis-name", x: (bounds.left + bounds.right) / 2, y: height - 8, "text-anchor": "middle"
-    }, tr("算术强度（FLOP/Byte）", "Arithmetic intensity (FLOP/Byte)")));
+    }, tr("算术强度", "Arithmetic intensity") + " (" + units().intensity + ")"));
 
     svg.append(svgEl("text", {
       class: "axis-name", x: 16, y: (bounds.top + bounds.bottom) / 2,
       transform: `rotate(-90 16 ${(bounds.top + bounds.bottom) / 2})`, "text-anchor": "middle"
-    }, tr("吞吐（TFLOP/s）", "Throughput (TFLOP/s)")));
+    }, tr("吞吐", "Throughput") + " (" + units().throughput + ")"));
 
     const area = svgEl("g", {"clip-path": "url(#plot-clip)"});
 
     const buildCurve = (ceiling, config) => {
-      const ridge = config.roof_tflops / roofSlope(ceiling);
+      const ridge = config.ridge_ai;
       const xs = ridge > xMin && ridge < xMax ? [xMin, ridge, xMax] : [xMin, xMax];
       return xs.map((x, i) => {
         const y = roofAt(ceiling, config, x);
@@ -244,14 +281,13 @@ function mountApp(devices) {
         class: "roof-line roof-official", d: buildCurve(oc, op)
       }));
     }
-    area.append(svgEl("path", {
+    if (!officialOnly) area.append(svgEl("path", {
       class: "roof-line", d: buildCurve(mc, mp)
     }));
 
-    // Measured knee marker
-    if (ridgeX >= xMin && ridgeX <= xMax && mp.roof_tflops >= yMin && mp.roof_tflops <= yMax) {
+    if (ridgeX > 0 && ridgeX >= xMin && ridgeX <= xMax && knee.roof_tflops >= yMin && knee.roof_tflops <= yMax) {
       const kx = mapX(ridgeX);
-      const ky = mapY(mp.roof_tflops);
+      const ky = mapY(knee.roof_tflops);
       area.append(svgEl("line", {class: "knee-line", x1: kx, x2: kx, y1: ky, y2: bounds.bottom}));
       area.append(svgEl("circle", {class: "knee-dot", cx: kx, cy: ky, r: 3}));
       const kneeLeft = kx > bounds.right - 145;
@@ -282,10 +318,9 @@ function mountApp(devices) {
     }
     svg.append(marks, svgEl("rect", {class: "zoom-box", visibility: "hidden"}));
 
-    const pending = allPts.filter(pt => !(pt.tflops > 0));
     const visibleIds = new Set(positions.map(item => item.pt.id));
     const operators = [], aggregates = [];
-    for (const pt of [...orderedPts, ...pending]) {
+    for (const pt of allPts) {
       const grouped = Boolean(aggregateShape(pt));
       const hasValue = pt.tflops > 0;
       const item = document.createElement(hasValue ? "button" : "div");
@@ -293,12 +328,12 @@ function mountApp(devices) {
       const shape = operatorShape(pt);
       const label = document.createElement("span");
       const name = operatorName(pt, grouped);
-      label.textContent = grouped ? name : shape || name;
+      label.textContent = name;
       item.append(label);
       const outside = hasValue && !visibleIds.has(pt.id);
-      const caption = shape ? [grouped ? shape : name] : [];
+      const caption = shape ? [shape] : [];
       if (outside) caption.push(tr("图外", "Outside view"));
-      if (!hasValue) caption.push(tr("待重测", "Pending retest"));
+      if (!hasValue) caption.push(tr("待测", "Pending"));
       if (caption.length) {
         const note = document.createElement("small");
         note.textContent = caption.join(" · ");
@@ -330,7 +365,7 @@ function mountApp(devices) {
     for (const row of document.querySelectorAll("button.legend-item")) {
       row.classList.toggle("hovered", row.dataset.id === pt?.id);
     }
-    setReading(pt ?? data.operators[precision].find(p => p.id === selectedId));
+    setReading(pt ?? visiblePoints().find(p => p.id === selectedId));
   }
 
   function selectPoint(id) {
@@ -368,7 +403,8 @@ function mountApp(devices) {
     else setBilingualText(option, "未指定硬件", "Unspecified hardware");
     return option;
   }));
-  hardwareSelect.disabled = devices.length === 1;
+  const singleDevice = devices.length === 1;
+  hardwareSelect.disabled = singleDevice;
   setPrecisionOptions();
   hardwareSelect.addEventListener("change", () => {
     data = devices[hardwareSelect.selectedIndex].report;
