@@ -1,8 +1,8 @@
 # L1 单算子调优复盘｜AGX Orin、Thor 和 RTX 6000 Ada
 
-2026-12-13 · Meta-Llama-3-8B · B1 · Prefill 2048 · Decode M=1
+Meta-Llama-3-8B · B1 · Prefill 2048 · Decode M=1
 
-12 月 8–9 日先在 Thor 上按精度和形状比较已有实现。随后把模型里的真实矩阵计算整理成 L1 任务，让多个后端自动搜索，再用同一组输入比较候选。12 月 13 日的后续实验单独统计官方工具能搜到的实现，并按设备补测缺项。下表把**当前代码能生成的 Triton 配置数**和**当时实际跑出的结果**分开列出。
+我们从模型的真实矩阵计算中提取形状和输入，按计算条件分组，调用各后端的调优工具搜索候选，再用同一组输入比较和重放。下表分别列出 **Triton 搜索空间** 和 **实机验收结果**。
 
 | 设备 | 实际任务 | 当前 Triton 模板离线枚举，按组计 | 已有实测能支持的结论 |
 | --- | --- | ---: | --- |
@@ -13,14 +13,6 @@
 箭头表示“生成配置数 → 静态筛选后保留数”。一个计算组内的多个投影可以共享候选名单。表里按组计数，具体尝试了多少、多少取得有效计时，见各设备的实测记录。
 
 ## 1. 搜索过程和实验条件
-
-### 搜索方式是怎么演变的
-
-| 时间（北京时间） | 当时怎么搜 | 结果如何使用 |
-| --- | --- | --- |
-| 12 月 8–9 日 | 在 Thor 分别验证 BF16、FP8、NVFP4 路径，针对单行 Decode、分块、数据布局和融合做专项比较 | 留下早期实现和性能对照 |
-| 12 月 11–12 日 | Thor 先比较 CUTLASS、cuBLASLt、Triton，随后加入 TVM 和 CUTLASS EVT 融合。AGX 先跑多后端，再单独补 M=1 的 GEMV 和小矩阵配置 | 这一阶段同时比较工具推荐和项目扩展的实现。看板保留了这些历史选型 |
-| 12 月 13 日 | Thor 按官方工具重新比较 B1。AGX 先跑全量任务，后集中补 4 个整数组。Ada 从模板可用性测试进入公共框架的五工具实测，按检查点接续 | 分别记录工具来源、有效计时、正式比较和独立重放，保留未通过项 |
 
 ```mermaid
 flowchart TD
@@ -72,7 +64,7 @@ Thor 两个模板合计 2,376 个。**初始差距主要来自参数范围。** 
 
 ## 2. AGX Orin｜从全量任务到四组整数补搜
 
-**前期多后端比较。** 先覆盖 BF16、INT8、INT4，再针对 M=1 增加 GEMV 和沿 K 维归约的实现。12 月 13 日上午的混合来源实验在 48 项中采用了 10 个稳定改善的实现，38 项保留原实现。
+**前期多后端比较。** 先覆盖 BF16、INT8、INT4，再针对 M=1 增加 GEMV 和沿 K 维归约的实现。混合来源实验在 48 项中采用了 10 个稳定改善的实现，38 项保留原实现。
 
 **官方工具全量轮。** 先用 Profiler 发现候选，再分组调 Triton。常规每批 24 个，最多 6 批，即每组上限 144 个。首批分散到不同分块和调度，后续每批最多一半试领先配置附近的组合。可用调度类型均已覆盖、连续两批都没改善超过 1% 时可以早停。全量轮中途停止，本地留有 22 项正式比较记录。
 
@@ -107,9 +99,9 @@ TileLang 每批 12 个，最多 5 批，连续两批改善不超过 1% 可早停
 
 ## 3. Thor｜从多后端比较到官方工具复核
 
-**早期比较。** 先对预打包矩阵乘搜索实现，再加入单行 GEMV、融合收尾和低精度模板。后来的 B1 官方轮覆盖 42 个真实投影。BF16 有 16 项，FP8 和 NVFP4 各 13 项，因为低精度 Prefill 把 Q/K/V 和 Gate/Up 分别合并计算。
+**早期比较。** 先用 CUTLASS、cuBLASLt 和 Triton 比较预打包矩阵乘，再加入 TVM、单行 GEMV、CUTLASS EVT 融合收尾和低精度模板。后来的 B1 官方轮覆盖 42 个真实投影。BF16 有 16 项，FP8 和 NVFP4 各 13 项，因为低精度 Prefill 把 Q/K/V 和 Gate/Up 分别合并计算。
 
-**12 月 13 日官方轮。** 先跑 BF16，随后补 FP8 和 NVFP4，修正 FP8 的 Profiler 类型参数，再对未通过的投影复核。Triton 普通矩阵模板首批预算为 72 个，另有符合条件的历史配置。M=1 的矩阵向量乘法（GEMV）先选 120 个，再按搜索边界补最多 24 个。
+**官方工具搜索。** 先跑 BF16，随后补 FP8 和 NVFP4，修正 FP8 的 Profiler 类型参数，再对未通过的投影复核。Triton 普通矩阵模板首批预算为 72 个，另有符合条件的历史配置。M=1 的矩阵向量乘法（GEMV）先选 120 个，再按搜索边界补最多 24 个。
 
 | 精度 | 当前按组生成 → 筛后 | 历史按投影生成 | 当轮 Autotuner 尝试 | 有效计时 | 最终冻结，含全部后端 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -180,11 +172,11 @@ Triton 的 INT8 路径为整个输出申请中间缓冲。TileLang 可以按行�
 
 | 范围 | 归档或代码 | 核对方式 |
 | --- | --- | --- |
-| 早期比较 | `20261210T164739Z_thor_l1_gemm`、`20261211T025200Z_thor_l1_gemm_b`、`20261212T051036Z_thor_l1_joint`，`20261212T060145Z_agx_orin_l1`、`20261212T161340Z_agx_m1`、`20261213T032413Z_agx_closeout` | 从各轮 `lookup.json` 核对后端来源和选型。实验编号时间用 UTC，正文用北京时间 |
-| AGX | `20261213T095150Z_agx_official_l1_batch`，`20261213T111154Z_agx_integer_focus`，`20261213T121248Z_agx_axis_gap`，`20261213T124519Z_agx_integer_coverage` | 首份看 `formal_fields.json`。后三份按组和配置键取并集。末份 `results.jsonl` 为 `4803c928d820`，按 `triton_wave` 累计耗时与短测最优值，按 `tile_done` 统计预算，按 `official_field` 配对重放 |
-| Thor | `20261213T082532Z_thor_l1_official_final`，`20261213T094933Z_thor_l1_readonly_review` | `lookup.json` 为 `adbdd34d1f22`。逐投影核对 `triton.csv`、`coverage.csv`、`blocks.csv`、`retention.csv` 和实际绑定 |
-| Ada | `20261213T094952Z_ada_public_l1_b1_capture_repair`，`20261213_ada_l1_diagnostic` | 诊断记录的 `lookup.json` 为 `91f41a5560fe`，`report.json` 为 `d3bb15633b3f`。按 `official.groups` 统计工具，按正式与重放引用统计投影。未在本次审阅中重新读取远端原始账本 |
+| 早期比较 | `thor_l1_gemm`、`thor_l1_gemm_b`、`thor_l1_joint`，`agx_orin_l1`、`agx_m1`、`agx_closeout` | 从各轮 `lookup.json` 核对后端来源和选型。实验名称仅列编号后缀 |
+| AGX | `agx_official_l1_batch`，`agx_integer_focus`，`agx_axis_gap`，`agx_integer_coverage` | 首份看 `formal_fields.json`。后三份按组和配置键取并集。末份 `results.jsonl` 为 `4803c928d820`，按 `triton_wave` 累计耗时与短测最优值，按 `tile_done` 统计预算，按 `official_field` 配对重放 |
+| Thor | `thor_l1_official_final`，`thor_l1_readonly_review` | `lookup.json` 为 `adbdd34d1f22`。逐投影核对 `triton.csv`、`coverage.csv`、`blocks.csv`、`retention.csv` 和实际绑定 |
+| Ada | `ada_public_l1_b1_capture_repair`，`ada_l1_diagnostic` | 诊断记录的 `lookup.json` 为 `91f41a5560fe`，`report.json` 为 `d3bb15633b3f`。按 `official.groups` 统计工具，按正式与重放引用统计投影。未在本次审阅中重新读取远端原始账本 |
 | 当前枚举 | AGX `official_l1.py` · `46f8c6ade50a`，Thor `l1/official.py` · `40426dab93de`、`triton_backend.py` · `3d29a10ba5cc`，Ada 公共 `plan.py` · `1293889e136c`、`backends/tilelang.py` · `0af38c03e115` | AGX 调用 `available_triton_configs`。Thor 按 `coverage_key` 合并，组合 `Tutorials.discover`、`resource_candidate` 和展开后的 GEMV。Ada 按诊断的 30 组形状调用 `triton_space` 和 TileLang `space` |
-| Ada 前期 | `20261212T182737Z_ada_tvm_smoke`、`20261213T060445Z_ada_public_l1_b1_incremental_repair` | 核对模板试运行、公共框架预算和接续前记录 |
+| Ada 前期 | `ada_tvm_smoke`、`ada_public_l1_b1_incremental_repair` | 核对模板试运行、公共框架预算和接续前记录 |
 
 </details>
