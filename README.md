@@ -83,48 +83,33 @@ python3 backend/build_standalone.py --report dist/roofline.json --output dist/in
 
 每个设备在 `operators` 中按精度提供点数组。常用字段为 `id`、`name`、`phase`、`shape`、适用时的 `m,n,k`、`ai`、`tflops`（Mean）、`max_tflops`、`p50_ms`、`samples`、`backend`、`parameters`、`source`。兼容旧字段 `max_throughput`、`sample_count`、`config`。缺失的 Max 一栏显示空值。精度、带宽和有据可查的理论峰值来自各设备报告，默认只绘制理论屋顶。浮点使用 TFLOP/s 与 FLOP/Byte，INT8、INT4 使用 TOPS 与 OP/Byte。
 
-## AGX Orin L1 自动调优 / AGX Orin L1 autotuning
+## AGX Orin L1 实测吞吐与选核
 
-[静态查找表 / Static lookup](backend/agx_l1_lookup.json)
+Jetson AGX Orin 64GB · Llama-3-8B · WikiText-2 · B1 · Prefill 2048 tokens · Decode M=1
 
-Jetson AGX Orin 64GB（sm_87、16 SM、JetPack 6.2.1、CUDA 12.6.68）用 WikiText-2 实际输入测量 Llama-3-8B。B1 Prefill 为 2048 token，Decode 为 M=1。候选按 SM 数量、共享内存、布局约束及 32 MiB 工作区剪枝。整数投影采用 row-col 缩放，时延计至 BF16 输出。整数方阵沿用独立校准的 INT32 输出合同。Linear Core 为实际 225 次调用的 CUDA Event 累计，Decode 每轮取实测两步的平均时延。
+每项列出历次自动调优中**平均吞吐最高的实现**和对应选核。对通过验数的配置，逐次计算 21 轮正式吞吐并取算术平均。整数投影含行列缩放和 BF16 写回，整数方阵输出 INT32。Linear Core 使用 225 次调用的完整组合实测值。
 
-看板汇总已完成的多轮 L1 实验。以下数量按静态表中的 182 个矩阵合同统计，每个合同只计一次，包含不同批量和缩放方式。
+| 算子 | BF16 (TFLOP/s) | INT8 (TOPS) | INT4 (TOPS) |
+| --- | --- | --- | --- |
+| Square 4096³ | **30.08**<br>CUTLASS Profiler · 256×128×64, 3 stages | **54.12**<br>CUTLASS GEMM · 128×128×64, 3 stages | **117.55**<br>CUTLASS Profiler · 128×128×128, 5 stages |
+| Square 8192³ | **33.30**<br>cuBLASLt · Algo 6, Tile 24, Swizzle 1 | **57.91**<br>CUTLASS Profiler · 256×128×64, 3 stages | **98.01**<br>CUTLASS GEMM · 128×128×128, 3 stages |
+| Prefill Q | **37.62**<br>cuBLASLt · Algo 6, Tile 24, Swizzle 1 | **62.62**<br>CUTLASS EVT · 128×128×64, 4 stages | **116.57**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill K | **35.06**<br>cuBLASLt · Algo 6, Tile 23, Swizzle 1 | **54.04**<br>CUTLASS EVT · 128×128×64, 4 stages | **89.93**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill V | **34.66**<br>cuBLASLt · Algo 6, Tile 23, Swizzle 1 | **55.19**<br>CUTLASS EVT · 128×128×64, 4 stages | **91.80**<br>CUTLASS EVT · 128×128×128, 3 stages |
+| Prefill O | **37.77**<br>cuBLASLt · Algo 6, Tile 24, Swizzle 1 | **61.67**<br>CUTLASS EVT · 128×128×64, 4 stages | **117.51**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill Gate | **32.74**<br>cuBLASLt · Algo 6, Tile 23, Swizzle 1 | **64.01**<br>CUTLASS EVT · 128×128×64, 3 stages | **125.55**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill Up | **33.14**<br>cuBLASLt · Algo 6, Tile 24, Swizzle 1 | **61.68**<br>CUTLASS EVT · 128×128×64, 3 stages | **125.44**<br>CUTLASS EVT · 128×128×128, 4 stages |
+| Prefill Down | **31.16**<br>cuBLASLt · Algo 6, Tile 23, Swizzle 0 | **68.32**<br>cuBLASLt · Algo 21, Tile 23, Swizzle 0 | **124.11**<br>CUTLASS EVT · 128×128×128, 3 stages |
+| Prefill Head | **0.1790**<br>CUTLASS Profiler · 64×64×64, 5 stages | **0.3558**<br>CUTLASS GEMV · 8 lanes, vec 8 | **0.6992**<br>CUTLASS EVT · 32×64×128, 3 stages |
+| Prefill Linear Core | **28.45**<br>Triton + cuBLASLt | **54.44**<br>CUTLASS EVT + cuBLASLt | **110.18**<br>CUTLASS EVT |
+| Decode Q | **0.1610**<br>CUTLASS GEMV · 8 lanes, vec 8 | **0.2824**<br>CUTLASS GEMV · 32 lanes, vec 16 | **0.4536**<br>CUTLASS EVT · 32×64×128, 3 stages |
+| Decode K | **0.1244**<br>CUTLASS GEMV · 32 lanes, vec 8 | **0.1826**<br>CUTLASS GEMV · 16 lanes, vec 16 | **0.2500**<br>CUTLASS EVT · 32×64×128, 4 stages |
+| Decode V | **0.1239**<br>CUTLASS GEMV · 32 lanes, vec 8 | **0.1733**<br>CUTLASS GEMV · 32 lanes, vec 16 | **0.2482**<br>CUTLASS EVT · 32×64×128, 4 stages |
+| Decode O | **0.1600**<br>CUTLASS GEMV · 32 lanes, vec 8 | **0.2834**<br>CUTLASS GEMV · 32 lanes, vec 16 | **0.4539**<br>CUTLASS EVT · 32×64×128, 3 stages |
+| Decode Gate | **0.1752**<br>Triton Persistent · 16×128×64, 2 stages | **0.3343**<br>CUTLASS GEMV · 8 lanes, vec 16 | **0.6217**<br>CUTLASS EVT · 32×128×128, 4 stages |
+| Decode Up | **0.1750**<br>Triton Persistent · 16×128×64, 2 stages | **0.3332**<br>CUTLASS GEMV · 32 lanes, vec 16 | **0.6218**<br>CUTLASS EVT · 32×128×128, 4 stages |
+| Decode Down | **0.1734**<br>Triton · 32×128×64, 3 stages | **0.3302**<br>CUTLASS EVT · 32×64×64, 4 stages | **0.6110**<br>CUTLASS EVT · 32×64×128, 4 stages |
+| Decode Head | **0.1798**<br>Triton · 16×16×32, 5 stages | **0.3563**<br>Triton · 32×32×64, 3 stages | **0.7107**<br>CUTLASS EVT · 32×64×128, 3 stages |
+| Decode Linear Core | **0.1505**<br>CUTLASS GEMV + torch.mm | **0.2645**<br>CUTLASS EVT + CUTLASS GEMV | **0.4310**<br>CUTLASS EVT |
 
-| 搜索来源 | 合同数 | 查找表中的识别方式 |
-| --- | ---: | --- |
-| CUTLASS Profiler | 22 | `backend=cutlass_profiler`，搜索编译时已注册的实例 |
-| CUTLASS 上游模板参数化搜索 | 106 | `backend=cutlass` 或 `cutlass_m1`。其中 7 项使用专用 GEMV，97 项使用 EVT 融合缩放与 BF16 写回，另有 2 项其他模板 |
-| cuBLASLt | 46 | `config.source` 区分 Heuristic 推荐（11）与历史能力扩搜（35） |
-| Triton | 8 | `backend=triton`，使用分块矩阵模板，搜索流程包含官方 `triton.autotune` |
-
-Profiler 只遍历实例库中可用的实现。项目另行实例化 CUTLASS 上游模板，搜索 GEMV 的向量宽度和归约线程数，以及 EVT 的分块与流水线级数。两条路径均使用真实输入验数和计时。
-
-NVIDIA 规格给出 204.8 GB/s 和稠密 INT8 GPU 峰值 85 TOPS。BF16 的 42.6 TFLOP/s 基于 16 SM、1.3 GHz 和与 FP16 同速的假设。INT4 的 170.4 TOPS 是假定每周期吞吐为 INT8 两倍的参考值。达成率用 Mean 除以对应算术强度处的理论上限。[NVIDIA Jetson Orin 规格](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)
-
-每格为 **Mean / Max**。BF16 单位为 TFLOP/s，INT8、INT4 单位为 TOPS。
-
-| Operator | BF16 | INT8 | INT4 |
-| --- | ---: | ---: | ---: |
-| Square 4096³ | 30.08 / 33.50 | 52.44 / 62.65 | 117.55 / 121.44 |
-| Square 8192³ | 33.30 / 33.37 | 57.91 / 63.05 | 98.01 / 113.90 |
-| Prefill-Q | 36.16 / 38.32 | 61.22 / 63.35 | 116.18 / 123.86 |
-| Prefill-O | 36.62 / 38.39 | 60.95 / 61.30 | 115.72 / 122.80 |
-| Prefill-Gate | 27.25 / 32.73 | 62.49 / 64.20 | 125.55 / 125.82 |
-| Prefill-Down | 26.68 / 31.25 | 67.25 / 67.49 | 120.15 / 126.58 |
-| Decode-Q | 0.1600 / 0.1649 | 0.2824 / 0.2869 | 0.4536 / 0.4587 |
-| Prefill Linear Core | 28.45 / 32.51 | 53.17 / 60.82 | 110.18 / 122.63 |
-| Decode Linear Core | 0.1505 / 0.1653 | 0.2552 / 0.2696 | 0.4310 / 0.4616 |
-
-查找表包含 182 个矩阵合同（含全部 48 个 B1 投影）和 6 个已实测的 Linear Core 组合。按 `operators` 中的 ID 或 `operator`、`phase`、`precision`、`shape`、`scale` 查询。读取 `config`、`workspace_bytes`、`execution` 定位原环境中的冻结实现，`measurement.source` 指向原实验计时行。
-
-**BF16 Prefill 离线复核**（P50，单位 ms）
-
-| 投影 | 冻结实现 | 收口正式 21 轮 | 独立回放 7 轮 | 历史同实现另一场正式 / 回放 |
-| --- | --- | ---: | ---: | ---: |
-| Gate | Triton 128×128×64，4 warps，2 stages | 10.4880 | 7.3851 | 7.3656 / 10.6310 |
-| Down | cuBLASLt Algorithm 6，历史能力扩搜 | 8.1506 | 11.1997 | 7.7175 / 7.7169 |
-
-两项均通过数值和实现身份核验。收口正式场的参考核时延漂移分别为 653.9% 和 87.4%，绝对时延跨场波动明显。看板的 Mean、Max 和 P50 均取自各自收口场的完整 21 轮，回放只用于复核。Gate 更早的 7.3354 ms 来自另一个 Triton 二进制，未计入同实现对照。
-
-INT8 Square 4096³ 曾出现参考核 P50 从 9.73 升至 77.41 µs，目标核正式和独立回放 P50 为 2.2411、2.2436 ms。INT4 Prefill-Q 早期参考核从 9.31 升至 79.30 µs，本表采用收口配置的后续正式和独立回放，P50 为 0.5955、0.5876 ms。两项均通过验数，发布统计保留完整的 21 个正式样本。INT8 Decode K 采用收口确认的 cuBLASLt Algorithm 21。
+CUTLASS Profiler 对应注册实例，GEMM、GEMV 和 EVT 对应单独参数化搜索的上游模板。查看[完整选核表](backend/agx_l1_lookup.json)中的 `backend`、`kernel` 和 `config` 可定位每个算子的具体实现，Linear Core 的逐项选核在 `members` 中。
