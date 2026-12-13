@@ -87,7 +87,18 @@ python3 backend/build_standalone.py --report dist/roofline.json --output dist/in
 
 [静态查找表 / Static lookup](backend/agx_l1_lookup.json)
 
-Jetson AGX Orin 64GB（sm_87、16 SM、JetPack 6.2.1、CUDA 12.6.68）用 WikiText-2 实际输入测量 Llama-3-8B。B1 Prefill 为 2048 token，Decode 为 M=1。Triton Autotuner、CUTLASS Profiler 和上游模板、cuBLASLt Heuristic 按 SM 数量、共享内存、布局约束及 32 MiB 工作区剪枝。整数投影采用 row-col 缩放，时延计至 BF16 输出。整数方阵沿用独立校准的 INT32 输出合同。Linear Core 为实际 225 次调用的 CUDA Event 累计，Decode 每轮取实测两步的平均时延。
+Jetson AGX Orin 64GB（sm_87、16 SM、JetPack 6.2.1、CUDA 12.6.68）用 WikiText-2 实际输入测量 Llama-3-8B。B1 Prefill 为 2048 token，Decode 为 M=1。候选按 SM 数量、共享内存、布局约束及 32 MiB 工作区剪枝。整数投影采用 row-col 缩放，时延计至 BF16 输出。整数方阵沿用独立校准的 INT32 输出合同。Linear Core 为实际 225 次调用的 CUDA Event 累计，Decode 每轮取实测两步的平均时延。
+
+看板汇总已完成的多轮 L1 实验。以下数量按静态表中的 182 个矩阵合同统计，每个合同只计一次，包含不同批量和缩放方式。
+
+| 搜索来源 | 合同数 | 查找表中的识别方式 |
+| --- | ---: | --- |
+| CUTLASS Profiler | 22 | `backend=cutlass_profiler`，搜索编译时已注册的实例 |
+| CUTLASS 上游模板参数化搜索 | 106 | `backend=cutlass` 或 `cutlass_m1`。其中 7 项使用专用 GEMV，97 项使用 EVT 融合缩放与 BF16 写回，另有 2 项其他模板 |
+| cuBLASLt | 46 | `config.source` 区分 Heuristic 推荐（11）与历史能力扩搜（35） |
+| Triton | 8 | `backend=triton`，使用分块矩阵模板，搜索流程包含官方 `triton.autotune` |
+
+Profiler 只遍历实例库中可用的实现。项目另行实例化 CUTLASS 上游模板，搜索 GEMV 的向量宽度和归约线程数，以及 EVT 的分块与流水线级数。两条路径均使用真实输入验数和计时。
 
 NVIDIA 规格给出 204.8 GB/s 和稠密 INT8 GPU 峰值 85 TOPS。BF16 的 42.6 TFLOP/s 基于 16 SM、1.3 GHz 和与 FP16 同速的假设。INT4 的 170.4 TOPS 是假定每周期吞吐为 INT8 两倍的参考值。达成率用 Mean 除以对应算术强度处的理论上限。[NVIDIA Jetson Orin 规格](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/)
 
@@ -106,5 +117,14 @@ NVIDIA 规格给出 204.8 GB/s 和稠密 INT8 GPU 峰值 85 TOPS。BF16 的 42.6
 | Decode Linear Core | 0.1505 / 0.1653 | 0.2552 / 0.2696 | 0.4310 / 0.4616 |
 
 查找表包含 182 个矩阵合同（含全部 48 个 B1 投影）和 6 个已实测的 Linear Core 组合。按 `operators` 中的 ID 或 `operator`、`phase`、`precision`、`shape`、`scale` 查询。读取 `config`、`workspace_bytes`、`execution` 定位原环境中的冻结实现，`measurement.source` 指向原实验计时行。
+
+**BF16 Prefill 离线复核**（P50，单位 ms）
+
+| 投影 | 冻结实现 | 收口正式 21 轮 | 独立回放 7 轮 | 历史同实现另一场正式 / 回放 |
+| --- | --- | ---: | ---: | ---: |
+| Gate | Triton 128×128×64，4 warps，2 stages | 10.4880 | 7.3851 | 7.3656 / 10.6310 |
+| Down | cuBLASLt Algorithm 6，历史能力扩搜 | 8.1506 | 11.1997 | 7.7175 / 7.7169 |
+
+两项均通过数值和实现身份核验。收口正式场的参考核时延漂移分别为 653.9% 和 87.4%，绝对时延跨场波动明显。看板的 Mean、Max 和 P50 均取自各自收口场的完整 21 轮，回放只用于复核。Gate 更早的 7.3354 ms 来自另一个 Triton 二进制，未计入同实现对照。
 
 INT8 Square 4096³ 曾出现参考核 P50 从 9.73 升至 77.41 µs，目标核正式和独立回放 P50 为 2.2411、2.2436 ms。INT4 Prefill-Q 早期参考核从 9.31 升至 79.30 µs，本表采用收口配置的后续正式和独立回放，P50 为 0.5955、0.5876 ms。两项均通过验数，发布统计保留完整的 21 个正式样本。INT8 Decode K 采用收口确认的 cuBLASLt Algorithm 21。
