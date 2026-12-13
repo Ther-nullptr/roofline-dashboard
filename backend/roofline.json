@@ -1162,7 +1162,7 @@
         "id": "jetson-agx-orin-64gb",
         "name": "NVIDIA Jetson AGX Orin 64GB"
       },
-      "title": "NVIDIA Thor Roofline · 单算子吞吐分析",
+      "title": "NVIDIA Jetson AGX Orin 64GB Roofline · 单算子吞吐分析",
       "ceilings": {
         "official": {
           "label": "理论参考",
