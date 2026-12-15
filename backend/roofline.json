@@ -2269,7 +2269,7 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1024.0,
-            "tflops": null,
+            "tflops": 113.89619706939341,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2295,7 +2295,7 @@
             "shape": "2048×14336×4096",
             "evidence_kind": "l1",
             "ai": 1246.61,
-            "tflops": null,
+            "tflops": 119.97417266227741,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2308,7 +2308,7 @@
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
             "ai": 1246.61,
-            "tflops": null,
+            "tflops": 117.03255454297485,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2321,7 +2321,7 @@
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
             "ai": 1.0,
-            "tflops": null,
+            "tflops": 0.5937864076680508,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2495,7 +2495,7 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1638.4,
-            "tflops": null,
+            "tflops": 219.776231929063,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2521,7 +2521,7 @@
             "shape": "2048×14336×4096",
             "evidence_kind": "l1",
             "ai": 1911.47,
-            "tflops": null,
+            "tflops": 221.52467420526904,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2534,7 +2534,7 @@
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
             "ai": 2293.76,
-            "tflops": null,
+            "tflops": 231.16864490110663,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2547,7 +2547,7 @@
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
             "ai": 2.0,
-            "tflops": null,
+            "tflops": 0.9737399448687941,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2608,7 +2608,7 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 2340.57,
-            "tflops": null,
+            "tflops": 409.03890346268037,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2634,7 +2634,7 @@
             "shape": "2048×14336×4096",
             "evidence_kind": "l1",
             "ai": 2606.55,
-            "tflops": null,
+            "tflops": 426.34511154343033,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2647,7 +2647,7 @@
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
             "ai": 3954.76,
-            "tflops": null,
+            "tflops": 451.8331559052904,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2660,7 +2660,7 @@
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
             "ai": 4.0,
-            "tflops": null,
+            "tflops": 1.5281547475246522,
             "scope": "prepacked_gemm_only"
           },
           {
