@@ -1,10 +1,12 @@
 "use strict";
 
 function operatorName(point, inAggregateKey = false) {
-  return point.name
+  const name = point.name
     .replace(/\s+\(\d+\s*[×x]\s*\d+\s*[×x]\s*\d+\)$/, "")
     .replace(/^Decode M=\d+ \(整模 Linear Core\)$/, inAggregateKey ? "Decode" : tr("Decode 整模汇总", "Decode model aggregate"))
     .replace("Prefill 整模 Linear Core", inAggregateKey ? "Prefill" : tr("Prefill 整模汇总", "Prefill model aggregate"));
+  const mode = point.accumulation === "Standard" ? tr("常规累加", "Standard") : point.accumulation;
+  return mode ? name + " · " + mode : name;
 }
 
 // The report builder records a model-wide measurement as M plus a projection count.
@@ -211,6 +213,11 @@ function mountApp(devices) {
     reading.detail.hidden = !pt;
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
+    if (pt.shared) reading.name.textContent += tr(" · 共享测量", " · Shared GPU");
+    if (pt.accumulation && pt.kernel) reading.name.textContent += " · " + pt.kernel;
+    const label = reading.throughput.previousElementSibling;
+    if (pt.statistic === "replay_p50") setBilingualText(label, "重放 P50 吞吐", "Replay P50");
+    else setBilingualText(label, "平均吞吐", "Mean");
     const unit = units();
     const digits = pt.tflops < 5 ? 4 : 2;
     const rate = value => value == null ? "—" : value.toFixed(digits) + " " + unit.throughput;
@@ -371,6 +378,7 @@ function mountApp(devices) {
       item.append(label);
       const outside = hasValue && !visibleIds.has(pt.id);
       const caption = shape ? [shape] : [];
+      if (pt.shared) caption.push(tr("共享", "Shared"));
       if (outside) caption.push(tr("图外", "Outside view"));
       if (!hasValue) caption.push(tr("待测", "Pending"));
       if (caption.length) {
