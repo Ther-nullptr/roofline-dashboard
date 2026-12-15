@@ -2183,6 +2183,10 @@
       },
       "title": "NVIDIA RTX 6000 Ada Roofline · 单算子吞吐分析",
       "ceilings": {
+        "frequency_scale": {
+          "sm_mhz": 915,
+          "boost_mhz": 2505
+        },
         "official": {
           "label": "理论参考",
           "bandwidth_gbs": 960.0,
