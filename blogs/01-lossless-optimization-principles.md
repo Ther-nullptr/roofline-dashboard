@@ -54,7 +54,7 @@
 
 | 层级 | 典型代表 | 数值差异 | 工程定位 |
 | --- | --- | --- | --- |
-| **严格 Bit-Exact**（`torch.equal == True`） | - CUDA Graph 捕获与回放<br>- 循环不变量缓存（`condition_cache`）、精确因果前缀与死分支裁切<br>- 纯数据搬运融合（`fused_joint_qkv_bhsd`、零拷贝 Strided 视图）<br>- 显式关闭 FMA（`enable_fp_fusion=False`）+ 保留 BF16 截断边界 + 16-bit 65536 项精确 LUT 的逐点融合（`modulate`、`gated_residual`、`gelu_mul`） | **`0.0`**（逐比特完全一致） | 最适合做单元测试回归基线与精确性验证 |
+| **严格 Bit-Exact**（`torch.equal == True`） | - CUDA Graph 捕获与回放<br>- 循环不变量缓存（`condition_cache`）、精确因果前缀与死分支裁切<br>- 纯数据搬运融合（`fused_joint_qkv_bhsd`、零拷贝 Strided 视图） | **`0.0`**（逐比特完全一致） | 最适合做单元测试回归基线与精确性验证 |
 | **数值等价微差**（1–2 ULP，无损精度） | - 同源权重拼接 GEMM（`merged_qkv`、`merged_gate_up`）改变点积累加切分<br>- 单遍融合 LayerNorm / RMSNorm 改变并行归约树顺序<br>- FlashAttention Online Softmax、`NDHWC` + `cudnn.benchmark` 切换卷积算法<br>- 开启硬件 FMA / `exp2` 快速近似 / TF32（用于残留 FP32 层） | **~1–2 ULP**（BF16 下约 $10^{-3}$–$10^{-2}$，如 Ψ₀ 合并投影实测 `MaxAbsDiff = 7.81e-03`，不随层数发散） | **生产级高性能的分水岭**：放弃“强求逐比特相同”，换取 20%–5× 系统收益 |
 
 ---

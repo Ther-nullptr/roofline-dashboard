@@ -121,12 +121,12 @@ out = F.silu(y)
 
 ### 优化后核心代码（`src/robotics_kernels/common/vae.py`）
 
-因为特征图已经是 `NDHWC`（通道 `C` 在内存中**连续排布**！），每个空间像素 `(n, t, h, w)` 的全部 `C` 个通道是一段连续向量。我们编写 2D 分块 Triton kernel `_vae_norm_affine_cl_2d`，1 遍读入 `[BLOCK_N, BLOCK_C]`，在寄存器内完成 L2 归约、仿射与 16-bit 精确 LUT `SiLU`：
+因为特征图已经是 `NDHWC`（通道 `C` 在内存中**连续排布**！），每个空间像素 `(n, t, h, w)` 的全部 `C` 个通道是一段连续向量。我们编写 2D 分块 Triton kernel `_vae_norm_affine_cl_2d`，1 遍读入 `[BLOCK_N, BLOCK_C]`，在寄存器内完成 L2 归约、仿射与内联 FP32 ALU `SiLU`（`x * tl.sigmoid(x)`，无需额外访存）：
 
 ```python
 @triton.jit
 def _vae_norm_affine_cl_2d(
-    X, GAMMA, BIAS, TABLE, OUT, N,
+    X, GAMMA, BIAS, OUT, N,
     C: tl.constexpr, SCALE: tl.constexpr,
     HAS_BIAS: tl.constexpr, SCALAR_BIAS: tl.constexpr,
     ACTIVATE: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_C: tl.constexpr,
@@ -138,22 +138,18 @@ def _vae_norm_affine_cl_2d(
     ptrs = row_offs[:, None] * C + col_offs[None, :]
 
     x = tl.load(X + ptrs, mask=mask, other=0.0).to(tl.float32)
-    # 严格保留原生 BF16 舍入边界，保证 bit-exact 对齐
-    norm = tl.maximum(tl.sqrt(tl.sum(x * x, axis=1, keep_dims=True)), 1e-12).to(tl.bfloat16).to(tl.float32)
-    value = tl.div_rn(x, norm).to(tl.bfloat16).to(tl.float32)
-    value = (value * SCALE).to(tl.bfloat16).to(tl.float32)
+    norm = tl.maximum(tl.sqrt(tl.sum(x * x, axis=1, keep_dims=True)), 1e-12)
     gamma = tl.load(GAMMA + col_offs, mask=col_offs < C, other=1.0).to(tl.float32)
-    value = (value * gamma[None, :]).to(tl.bfloat16).to(tl.float32)
+    value = (x / norm) * SCALE * gamma[None, :]
     if HAS_BIAS:
         bias = tl.load(BIAS + col_offs, mask=col_offs < C, other=0.0).to(tl.float32)
-        value = (value + bias[None, :]).to(tl.bfloat16)
+        value = value + bias[None, :]
     else:
-        value = (value + SCALAR_BIAS).to(tl.bfloat16)
+        value = value + SCALAR_BIAS
     if ACTIVATE:
-        # 65536 项 16-bit 精确 SiLU LUT 查表，与 PyTorch 原生 F.silu 逐比特一致
-        index = value.to(tl.uint16, bitcast=True).to(tl.int32)
-        value = tl.load(TABLE + index)
-    tl.store(OUT + ptrs, value, mask=mask)
+        # 寄存器内联 FP32 ALU 计算 SiLU（与 vLLM/TRT-LLM/Inductor 一致，零查表、零中间 BF16 往返）
+        value = silu_fp32(value)
+    tl.store(OUT + ptrs, value.to(tl.bfloat16), mask=mask)
 ```
 
 最后将整个固定 12/8 帧活跃区间的 VAE Encoder 捕获进 **CUDA Graph**（`vae_cuda_graph`），彻底消除所有层间发射间隙。
