@@ -154,7 +154,7 @@ h2 { font-size: clamp(1.25rem, 1.7vw, 1.5rem); letter-spacing: -.01em; }
 .line-key span::before { content: ""; width: 20px; border-top: 2px solid var(--series); }
 .line-key .official-key::before { border-top: 2px dashed var(--muted); }
 #report { --series: #316c5b; }
-#report[data-precision="FP8"] { --series: #975335; }
+#report[data-precision="FP8"], #report[data-precision="INT8"] { --series: #975335; }
 #report[data-precision="BF16"] { --series: #4f687d; }
 .plot-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(175px, 22%); align-items: start; gap: clamp(14px,2.2vw,36px); }
 .plot-wrap { min-width: 0; }

@@ -213,7 +213,8 @@ function mountApp(devices) {
     const officialOnly = theoreticalOnly();
     const knee = officialOnly ? op : mp;
     const ridgeX = knee?.ridge_ai ?? 0;
-    const fullX = 1.1 * Math.max(1, ridgeX, op?.ridge_ai ?? 0, ...activePts.map(pt => pt.ai));
+    const minSpanX = activePts.length ? ridgeX : ridgeX * 2.2;
+    const fullX = 1.1 * Math.max(1, minSpanX, op?.ridge_ai ?? 0, ...activePts.map(pt => pt.ai));
     const fullY = 1.1 * Math.max(1, knee?.roof_tflops ?? 0, op?.roof_tflops ?? 0, roofAt(oc, op, fullX) ?? 0, ...activePts.map(pt => pt.tflops));
     const [[xMin, xMax], [yMin, yMax]] = zoom ?? [[0, fullX], [0, fullY]];
     resetBtn.setAttribute("aria-disabled", String(!zoom));
