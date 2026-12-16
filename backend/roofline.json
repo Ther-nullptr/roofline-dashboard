@@ -2336,7 +2336,7 @@
             "shape": "M=2048 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 1110.3566710108548,
-            "tflops": 67.02596602827846,
+            "tflops": 68.59564070358837,
             "scope": "live_linear_cuda_event_sum",
             "shared": true
           },
@@ -2390,8 +2390,9 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1637.4405621706032,
-            "tflops": 193.66898080522353,
-            "scope": "prepacked_gemm_only"
+            "tflops": 194.212033575679,
+            "scope": "prepacked_gemm_only",
+            "shared": true
           },
           {
             "id": "ada_fp8_prefill_o",
@@ -2403,8 +2404,9 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1637.4405621706032,
-            "tflops": 194.24227532913568,
-            "scope": "prepacked_gemm_only"
+            "tflops": 221.58927619472684,
+            "scope": "prepacked_gemm_only",
+            "shared": true
           },
           {
             "id": "ada_fp8_prefill_gate",
