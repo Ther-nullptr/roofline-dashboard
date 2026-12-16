@@ -2336,8 +2336,9 @@
             "shape": "M=2048 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 1110.3566710108548,
-            "tflops": 119.13074279898134,
-            "scope": "live_linear_cuda_event_sum"
+            "tflops": 67.02596602827846,
+            "scope": "live_linear_cuda_event_sum",
+            "shared": true
           },
           {
             "id": "ada_bf16_decode_linear_core",
@@ -2347,8 +2348,9 @@
             "shape": "M=1 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 0.9996331902501375,
-            "tflops": 0.7544598648725871,
-            "scope": "live_linear_cuda_event_sum"
+            "tflops": 0.6324747010370899,
+            "scope": "live_linear_cuda_event_sum",
+            "shared": true
           }
         ],
         "FP8": [
@@ -2462,8 +2464,9 @@
             "shape": "M=1 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 1.9972648463188098,
-            "tflops": 1.0474218871529577,
-            "scope": "live_linear_cuda_event_sum"
+            "tflops": 0.7176506457487524,
+            "scope": "live_linear_cuda_event_sum",
+            "shared": true
           }
         ],
         "INT8": [
