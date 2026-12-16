@@ -90,7 +90,7 @@ def discover(root, op, args, name, registration, saved):
             paths = [source, os.getenv("PYTHONPATH")]
             env = dict(os.environ, PYTHONPATH=os.pathsep.join(filter(None, paths)),
                        TRITON_CACHE_DIR=str(root / "cache/triton"))
-            # Native builders and RPC runners spawn children. A timeout must
+            # External tools can spawn child processes. A timeout must
             # release just this invocation's workers as well as its parent.
             with subprocess.Popen(command, stdin=transfer, env=env, cwd=root, start_new_session=True) as proc:
                 try:

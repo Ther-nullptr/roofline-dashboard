@@ -1,4 +1,3 @@
-// Host-only adaptation of agx/official_profiler.cpp and thor/backends/cutlass_host.cpp.
 // Everything launched here belongs to the registered Profiler library.
 #include <cuda_runtime_api.h>
 #include <cutlass/library/manifest.h>

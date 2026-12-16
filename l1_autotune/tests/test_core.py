@@ -2,36 +2,24 @@
 import inspect
 import unittest
 
-from native_l1 import hardware
-from native_l1.backends import NAMES, Unsupported
-from native_l1.backends.cublaslt import _alignments
-from native_l1.backends.cutlass import _parallel_args, parse, requests
-from native_l1.contracts import DEFAULT, physical, read_config, workspace_bytes
-from native_l1.discovery import discovery_key
-from native_l1.evaluation.timing import decide, orders, relation
-from native_l1.models.llama import projection_groups
-from native_l1.pipeline import register
+from l1_autotune import hardware
+from l1_autotune.backends import NAMES, Unsupported
+from l1_autotune.backends.cublaslt import _alignments
+from l1_autotune.backends.cutlass import _parallel_args, parse, requests
+from l1_autotune.contracts import physical, read_config, workspace_bytes
+from l1_autotune.discovery import discovery_key
+from l1_autotune.evaluation.timing import decide, orders, relation
+from l1_autotune.models.llama import projection_groups
 
 
 class CoreTests(unittest.TestCase):
     def test_entry_points(self):
         self.assertEqual(set(NAMES), {"cutlass", "cublaslt", "triton"})
-        for config in (DEFAULT, DEFAULT.with_name("smoke.json")):
-            self.assertEqual(set(read_config(config)["tools"]), set(NAMES))
+        self.assertEqual(set(read_config()["tools"]), set(NAMES))
         for name in NAMES:
             tool = hardware.module(name)
             for entry, count in (("probe", 2), ("tune", 3), ("load", 3)):
                 self.assertEqual(len(inspect.signature(getattr(tool, entry)).parameters), count)
-
-    def test_smoke_is_bounded(self):
-        cfg = read_config(DEFAULT.with_name("smoke.json"))
-        self.assertEqual(cfg["limit_per_family_phase"], 1)
-        self.assertEqual(cfg["load"]["decode"], 2)
-        self.assertEqual(cfg["precisions"], ["BF16"])
-        self.assertEqual(cfg["tools"]["cublaslt"]["recommendations"], 4)
-        self.assertEqual(read_config()["tools"]["cublaslt"]["recommendations"], "auto")
-        with self.assertRaisesRegex(ValueError, "bounded config"):
-            register(read_config(), None, functional=True)
 
     def test_projection_roles(self):
         roles = lambda merged: [name for _, _, names in projection_groups(merged) for name in names]
@@ -43,10 +31,9 @@ class CoreTests(unittest.TestCase):
         plan = hardware.preview(cfg, {"device": None, "tools": {}})
         self.assertEqual(plan["families"], {"INT8": ["scale"], "INT4": ["scale", "pack"]})
 
-    def test_disabled_backends(self):
-        for name in ("tilelang", "tvm"):
-            with self.assertRaisesRegex(ValueError, "unknown tuning backend"):
-                hardware.module(name)
+    def test_unknown_backend_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "unknown tuning backend"):
+            hardware.module("unknown")
 
     def test_workspace_and_discovery(self):
         op = dict(family="matrix", m=2048, n=14336, k=4096, precision="INT8",
@@ -89,7 +76,6 @@ class CoreTests(unittest.TestCase):
             for _, _, args in requests(op, {}):
                 self.assertFalse(any(arg.startswith(("--split", "--swizzle", "--raster", "--cluster"))
                                      for arg in args))
-        self.assertEqual(read_config(DEFAULT.with_name("smoke.json"))["tools"]["cutlass"], {})
 
     def test_fp8_profiler_and_fast_accumulation(self):
         op = dict(precision="FP8", m=1, n=1024, k=4096)
@@ -112,7 +98,6 @@ class CoreTests(unittest.TestCase):
         self.assertIsNone(parse(dict(row, B="fe5m2:column"), op, "column"))
         row["Operation"] = name.replace("16832gemm", "16832fastaccumgemm")
         self.assertIsNone(parse(row, op, "column"))
-        self.assertIsNotNone(parse(row, op, "column", diagnostic_fast=True))
 
     def test_fp8_scheduler_axes(self):
         op = dict(precision="FP8", m=2048, n=1024, k=4096)
@@ -171,6 +156,5 @@ class CoreTests(unittest.TestCase):
         for name in ("a", "z"):
             formal, replay = (series(stage, name, .99005) for stage in ("formal", "replay"))
             self.assertEqual(decide(formal, replay, "model", cfg), dict(status="retained", selected="model"))
-            self.assertEqual(decide(formal, replay, "model", cfg, legacy=True)["status"], "no_common_winner")
             self.assertEqual(decide(series("formal", name, .99), series("replay", name, .99),
                                     "model", cfg)["selected"], name)

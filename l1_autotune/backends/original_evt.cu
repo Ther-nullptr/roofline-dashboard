@@ -1,4 +1,4 @@
-// Frozen model baseline extracted from ada/backends/evt.cu. Never submitted for search.
+// Fixed integer baseline for the model. Excluded from search.
 // CUTLASS example 47 broadcast adapter. Both scales stay on device.
 #include <cutlass/cutlass.h>
 #include <cutlass/gemm/device/gemm_universal_adapter.h>
@@ -40,7 +40,7 @@ template<class V> typename V::Arguments scale_args(const float* ptr) {
   } else return {ptr, 0.0f, {}};
 }
 
-extern "C" int ada_evt(int m, int n, int k, int lda, int ldb, int ldd, int split,
+extern "C" int integer_evt(int m, int n, int k, int lda, int ldb, int ldd, int split,
                        const void* a, const void* w, void* d, void* scratch, size_t cap,
                        size_t* used, cudaStream_t stream, int run, int sms,
                        const float* sa, const float* sw) {

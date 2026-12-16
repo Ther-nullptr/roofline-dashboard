@@ -82,7 +82,7 @@ def apply(cfg, plan):
 
 
 def eligibility(op, options, probe):
-    """One decision for inspection, functional checks and timed discovery."""
+    """One decision for inspection and timed discovery."""
     for field in ("precision", "family"):
         scope = options.get("precisions" if field == "precision" else "families")
         if scope and op[field] not in scope:

@@ -105,24 +105,20 @@ def _percentile(values, q):
     return ordered[int(i)] + (i - int(i)) * (ordered[math.ceil(i)] - ordered[int(i)])
 
 
-def relation(left, right, tie, *, legacy=False):
-    tail = 0.1
-    if not legacy:
-        # Compare the recorded decimals at the boundary: (10 - 9.9) / 10 is
-        # exactly 1%, but the binary float subtraction puts it just below 1%.
-        left, right = ([Decimal(str(x)) for x in series] for series in (left, right))
-        tail, tie = Decimal("0.1"), Decimal(str(tie))
+def relation(left, right, tie):
+    # Compare the recorded decimals exactly at the tie boundary.
+    left, right = ([Decimal(str(x)) for x in series] for series in (left, right))
+    tail, tie = Decimal("0.1"), Decimal(str(tie))
     saved = [b-a for a, b in zip(left, right)]
     # Savings are a fraction of the slower time in each paired round.
-    # Only archived comparisons used the right-hand operand as denominator.
-    relative = median(d / (b if legacy else max(a, b)) for d, a, b in zip(saved, left, right))
+    relative = median(d / max(a, b) for d, a, b in zip(saved, left, right))
     lo, hi = _percentile(saved, tail), _percentile(saved, 1 - tail)
     if lo <= 0 <= hi or abs(relative) < tie:
         return 0
     return 1 if lo > 0 else -1
 
 
-def decide(formal, replay, baseline, policy, *, legacy=False):
+def decide(formal, replay, baseline, policy):
     banks = formal["samples_ms"], replay["samples_ms"]
     a, b = banks
     if a.keys() != b.keys() or baseline not in a or formal["mode"] != replay["mode"]:
@@ -138,9 +134,9 @@ def decide(formal, replay, baseline, policy, *, legacy=False):
     def comparisons(bank):
         scores = {(i, i): 0 for i in bank}
         for i, j in combinations(sorted(bank), 2):
-            score = relation(bank[i], bank[j], policy["tie"], legacy=legacy)
+            score = relation(bank[i], bank[j], policy["tie"])
             scores[i, j] = score
-            scores[j, i] = relation(bank[j], bank[i], policy["tie"], legacy=True) if legacy else -score
+            scores[j, i] = -score
         return scores
 
     first, second = map(comparisons, banks)

@@ -55,15 +55,14 @@ def _check_screen(row, group, registration):
     op = group["contract"]
     policy = registration["config"]["measurement"]
     base = identity(group["baseline"])
-    if not group["calls"] or row["id"] == base or (
-            registration["schema"] >= 3 and row.get("input") != _sample_tag(group["calls"][0])):
+    if (not group["calls"] or row["id"] == base
+            or row.get("input") != _sample_tag(group["calls"][0])):
         raise ValueError("invalid screen candidate or input")
     check_evidence(op, group["inputs"], row.get("numeric"), row.get("backend"), policy)
     check_measurement(row.get("timing"), {base, row["id"]}, "screen", op["phase"], policy)
 
 
 def _tool_stats(root, state, registration, details):
-    strict = registration.get("schema", 1) >= 2
     stats = defaultdict(Counter)
     evidence = defaultdict(set)
     screens = defaultdict(dict)
@@ -71,25 +70,23 @@ def _tool_stats(root, state, registration, details):
     returned = {}
     problems = {}
     groups = {}
-    if strict:
-        for key, group, op in _groups(state):
-            groups[key] = group
-            try:
-                native = physical(op)
-            except Unsupported:
-                continue
-            problems[discovery_key(native, "cutlass")] = native
+    for key, group, op in _groups(state):
+        groups[key] = group
+        try:
+            native = physical(op)
+        except Unsupported:
+            continue
+        problems[discovery_key(native, "cutlass")] = native
     for row in rows(root):
         event, key = row["event"], row.get("key")
         if event == "screen":
-            if strict:
-                _check_screen(row, groups[key], registration)
+            _check_screen(row, groups[key], registration)
             # Retain only a receipt, not all samples from every search attempt.
-            screens[key][row["id"]] = (row.get("backend"), row.get("source"), digest(row) if strict else None)
+            screens[key][row["id"]] = (row.get("backend"), row.get("source"), digest(row))
         if row.get("backend") == "model":
             continue  # baseline recommendations never count as search evidence
         if details and event in ("catalog", "pruning", "heuristic", "native", "skipped", "no_result",
-                                  "triton_timings", "capability_gap", "dlight_error"):
+                                  "triton_timings"):
             observations[key].append({k: v for k, v in row.items() if k not in ("key", "time_ns", "backend")})
         if event == "profiler":
             counts = stats[key]
@@ -98,28 +95,26 @@ def _tool_stats(root, state, registration, details):
             if row["exit"]:
                 counts["failed"] += 1
                 counts[f"exit_{row['exit']}"] += 1
-            if strict:
-                from ..backends.cutlass import timed_rows
-                if row.get("sha256") and file_hash(root / row["csv"]) != row["sha256"]:
-                    raise ValueError("Profiler CSV changed")
-                counts["rows"] += row["rows"]
-                counts["malformed"] += row["malformed"]
-                counts["valid_timings"] += row["valid_timings"]
-                counts["missing_csv"] += int(not row.get("sha256"))
-                if not row["exit"] and row.get("sha256"):
-                    configs, total, bad = timed_rows(root / row["csv"], problems[key], row["view"])
-                    if (total, bad, len(configs)) != (row["rows"], row["malformed"], row["valid_timings"]):
-                        raise ValueError("Profiler counts differ from the recorded CSV")
-                    evidence[key].update(configs)
-                counts["empty_success"] += int(not row["exit"] and not row["valid_timings"])
+            from ..backends.cutlass import timed_rows
+            if row.get("sha256") and file_hash(root / row["csv"]) != row["sha256"]:
+                raise ValueError("Profiler CSV changed")
+            counts["rows"] += row["rows"]
+            counts["malformed"] += row["malformed"]
+            counts["valid_timings"] += row["valid_timings"]
+            counts["missing_csv"] += int(not row.get("sha256"))
+            if not row["exit"] and row.get("sha256"):
+                configs, total, bad = timed_rows(root / row["csv"], problems[key], row["view"])
+                if (total, bad, len(configs)) != (row["rows"], row["malformed"], row["valid_timings"]):
+                    raise ValueError("Profiler counts differ from the recorded CSV")
+                evidence[key].update(configs)
+            counts["empty_success"] += int(not row["exit"] and not row["valid_timings"])
             if details:
                 item = {k: row[k] for k in ("event", "exit", "view", "csv", "rows", "valid_timings", "diagnostic")
                         if k in row}
                 item["requested"] = [arg for arg in row["command"] if arg.startswith(
                     ("--split_k_", "--swizzle_size=", "--raster_order=", "--cluster_"))]
-                if strict:
-                    item["reported"] = {k: sorted({c[k] for c in configs.values()})
-                                        for k in ("split", "parallel", "swizzle", "raster")}
+                item["reported"] = {k: sorted({c[k] for c in configs.values()})
+                                    for k in ("split", "parallel", "swizzle", "raster")}
                 observations[key].append(item)
         elif event == "unbound":
             stats[key]["unbound"] += 1
@@ -181,11 +176,10 @@ def _check_comparison(registration, group, offered, screens, formal, replay):
         if (not isinstance(hashes, list) or len(hashes) != len(op["inputs"])
                 or not all(isinstance(h, str) and re.fullmatch("[0-9a-f]{64}", h) for h in hashes)):
             raise ValueError("incomplete captured input fingerprints")
-    if registration["schema"] >= 3:
-        if formal.get("capture_sha256") != digest(group):
-            raise ValueError("formal comparison belongs to a different capture")
-        if formal.get("screen_sha256") != {i: screens[i][2] for i in selected}:
-            raise ValueError("formal comparison belongs to different screens")
+    if formal.get("capture_sha256") != digest(group):
+        raise ValueError("formal comparison belongs to a different capture")
+    if formal.get("screen_sha256") != {i: screens[i][2] for i in selected}:
+        raise ValueError("formal comparison belongs to different screens")
     check_evidence(op, inputs, formal.get("numeric"), group["baseline"]["backend"], policy)
     check_measurement(formal.get("timing"), finalists.keys(), "formal", op["phase"], policy)
     if replay:
@@ -197,10 +191,8 @@ def _check_comparison(registration, group, offered, screens, formal, replay):
 
 
 def coverage(root, registration, state, details):
-    strict = registration.get("schema", 1) >= 2
     stats, evidence, screens, observations = _tool_stats(root, state, registration, details)
-    if strict:
-        _check_sources(state, evidence)
+    _check_sources(state, evidence)
     tools = defaultdict(Counter)
     for key, batch in state["discovery"].items():
         counts = tools[batch["backend"]]
@@ -233,8 +225,7 @@ def coverage(root, registration, state, details):
             info["tools"][name] = dict(status=batch["status"], reason=batch["reason"],
                                        discovery=uid, offered=len(candidates), **stats[uid])
         formal, replay = state["formal"].get(key), state["replay"].get(key)
-        if strict:
-            _check_comparison(registration, group, offered, screens[key], formal, replay)
+        _check_comparison(registration, group, offered, screens[key], formal, replay)
         info["screened"] = len(screens[key])
         if replay:
             info["decision"] = replay["decision"]["status"]

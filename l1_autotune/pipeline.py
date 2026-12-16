@@ -9,31 +9,24 @@ import sys
 from . import hardware
 from .contracts import digest, encode
 from .evaluation.contest import compete, replay
-from .evaluation import audit, functional
+from .evaluation import audit
 from .evaluation.timing import decide
 from .models import llama
 from .models.capture import capture
-from .records import append, code_id, index, rows, verified_registration
+from .records import SCHEMA, append, code_id, index, rows, verified_registration
 from .runtime import check_files, identity, runtime_id
 
 
-def register(cfg, name, *, functional=False, inspect=False):
-    if inspect and functional:
-        raise ValueError("choose inspect or functional")
-    if functional and cfg["limit_per_family_phase"] != 1:
-        raise ValueError("use a bounded config such as native_l1/configs/smoke.json for --functional")
+def register(cfg, name, *, inspect=False):
     environment = hardware.probe(cfg)
     if environment["device"] is None:
         raise RuntimeError(environment["reason"])
-    registration = dict(config=cfg, code=code_id(core=True), runtime=runtime_id(), environment=environment,
-                        schema=3,
-                        assets=llama.assets(cfg))
+    registration = dict(config=cfg, code=code_id(), runtime=runtime_id(), environment=environment,
+                        schema=SCHEMA, assets=llama.assets(cfg))
     if inspect:
         registration["mode"] = "inspect"
-    elif functional:
-        registration["mode"] = "functional"
     if not name:
-        name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ_native_l1")
+        name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ_l1_autotune")
     if name in (".", "..") or Path(name).name != name:
         raise ValueError("run name must be a single directory name")
     root = Path("runs", name).resolve()
@@ -45,10 +38,12 @@ def register(cfg, name, *, functional=False, inspect=False):
 
 
 def _worker(root, p, stage):
+    if stage not in ("inspect", "search", "replay"):
+        raise ValueError("unknown worker stage")
     import torch
     registration = verified_registration(root)
     state = index(root)
-    if hardware.device() != registration["environment"]["device"] or code_id(core=True) != registration["code"]:
+    if hardware.device() != registration["environment"]["device"] or code_id() != registration["code"]:
         raise ValueError("registered CUDA device or code changed")
     existing = state["capture"].get(p)
     pending = {k: v for k, v in state["formal"].items()
@@ -68,9 +63,7 @@ def _worker(root, p, stage):
             op = group.op
             print(stage, p, op["phase"], op["family"], (op["m"], op["n"], op["k"]), flush=True)
             try:
-                if stage in ("discover", "validate"):
-                    functional.exercise(root, registration, state, key, group, stage)
-                elif stage == "replay":
+                if stage == "replay":
                     if pending[key]["capture_sha256"] != digest(existing["groups"][key]):
                         raise ValueError("formal comparison belongs to a different capture")
                     replay(root, registration, key, group, pending[key])
@@ -95,7 +88,7 @@ def build_table(root, registration, state, *, details=False):
                 continue
             formal, result = state["formal"][key], state["replay"][key]
             decision = decide(formal["timing"], result["timing"], formal["baseline"],
-                              registration["config"]["measurement"], legacy=registration.get("schema", 1) < 3)
+                              registration["config"]["measurement"])
             if (decision != result["decision"] or result["verified"] != len(group["calls"]) or
                     formal["finalists"][formal["baseline"]] != group["baseline"] or
                     formal["finalists"].keys() != formal["timing"]["samples_ms"].keys()):
@@ -117,9 +110,6 @@ def verify(root, *, publish=False, details=False):
     state = index(root)
     if registration.get("mode") == "inspect":
         return audit.inspection(root, registration, state)
-    if registration.get("mode") == "functional":
-        coverage = audit.coverage(root, registration, state, details)
-        return dict(functional.summary(root, registration, state), coverage=coverage)
     table, decisions, coverage = build_table(root, registration, state, details=details)
     path = root / "lookup.json"
     if publish:
@@ -194,25 +184,22 @@ def _static_forward(cfg, precision, original, table):
 def run(root, *, resume=False):
     registration = verified_registration(root)
     cfg = registration["config"]
-    if resume and (code_id(core=True) != registration["code"] or hardware.probe(cfg) != registration["environment"]
+    if resume and (code_id() != registration["code"] or hardware.probe(cfg) != registration["environment"]
                    or llama.assets(cfg) != registration["assets"]):
         raise ValueError("code, tools, device or model changed. Use a new run.")
     print(root, flush=True, file=sys.stderr)
-    stages = {"inspect": ("inspect",), "functional": ("discover", "validate")}.get(
-        registration.get("mode"), ("search", "replay"))
+    stages = ("inspect",) if registration.get("mode") == "inspect" else ("search", "replay")
     for p in cfg["precisions"]:
         for stage in stages:
             state = index(root)
             keys = state["capture"].get(p, {}).get("groups", {}).keys()
             if stage == "inspect" and p in state["capture"]:
                 continue
-            if stage == "validate" and not keys:
-                continue
             if stage == "search" and keys and keys <= state["formal"].keys():
                 continue
             if stage == "replay" and not ((keys & state["formal"].keys()) - state["replay"].keys()):
                 continue
-            cmd = [sys.executable, "-B", "-m", "native_l1.pipeline", str(root), p, stage]
+            cmd = [sys.executable, "-B", "-m", f"{__package__}.pipeline", str(root), p, stage]
             result = subprocess.run(cmd, stdout=sys.stderr)
             if result.returncode:
                 append(root, "worker_error", precision=p, stage=stage, exit=result.returncode)

@@ -70,7 +70,7 @@ def requests(op, options):
         yield kind, view, common
 
 
-def parse(row, op, view, *, diagnostic_fast=False):
+def parse(row, op, view):
     mode = row["split_k_mode"]
     src, dst = TYPES[op["precision"]]
     order = "row" if view == "row" else "column"
@@ -93,7 +93,7 @@ def parse(row, op, view, *, diagnostic_fast=False):
     name = row["Operation"]
     if kind == "block_scaled_gemm" and ("ue4m3xf4" not in name or "vs16" not in name):
         return None
-    if "fastaccum" in name and not (diagnostic_fast and op["precision"] == "FP8"):
+    if "fastaccum" in name.lower():
         return None
     stream_k = "_stream_k" in name or "streamk" in name.lower()
     if stream_k and mode == "parallel":
@@ -148,13 +148,13 @@ def nomination(cfg):
                                        "stream_k", "swizzle", "raster", "cluster", "tile", "stages")})
 
 
-def timed_rows(path, op, view, diagnostic=False):
+def timed_rows(path, op, view):
     configs, malformed, total = {}, 0, 0
     with path.open(newline="") as fh:
         for row in csv.DictReader(fh):
             total += 1
             try:
-                cfg = parse(row, op, view, diagnostic_fast=diagnostic)
+                cfg = parse(row, op, view)
             except (AttributeError, KeyError, TypeError, ValueError):
                 malformed += 1
                 continue
@@ -203,15 +203,15 @@ def tune(op, args, ctx):
         path = output.with_suffix(f".{kind}.csv")
         configs, total, malformed = {}, 0, 0
         if not proc.returncode and path.is_file():
-            configs, total, malformed = timed_rows(path, op, view, options.get("diagnostic_fast", False))
+            configs, total, malformed = timed_rows(path, op, view)
         failures += int(bool(proc.returncode or malformed))
         ctx.record("profiler", level="P0", view=view, command=cmd, csv=str(path.relative_to(ctx.root)),
                    exit=proc.returncode, sha256=file_hash(path) if path.is_file() else None,
                    rows=total, malformed=malformed, valid_timings=len(configs),
                    diagnostic=(proc.stderr or proc.stdout)[-500:] if not configs else "")
         for key, cfg in configs.items():
-            if cfg["kernel"] not in registered or (not options.get("diagnostic_fast")
-                    and re.match(r"cutlass_(identity\d+|stream_k)_", cfg["kernel"])):
+            if (cfg["kernel"] not in registered
+                    or re.match(r"cutlass_(identity\d+|stream_k)_", cfg["kernel"])):
                 ctx.record("unbound", config=cfg, reason="unregistered or extension-only instance")
                 continue
             if key in seen:
@@ -246,12 +246,7 @@ def tune(op, args, ctx):
                         ctx.record("parallel_unavailable", view=view, split=split, workspace=partials.value)
                 if counts[split] and counts[split] != split:
                     cfg["effective_split"] = counts[split]
-            if op["precision"] == "FP8":
-                match = re.match(r"cutlass_(identity\d+|stream_k)_", cfg["kernel"])
-                if match:
-                    cfg["compile_swizzle"] = match[1]
-            level = "P1" if "compile_swizzle" in cfg else "P0"
-            yield Candidate("cutlass", "upstream", dict(cfg, level=level, library_sha256=sha,
+            yield Candidate("cutlass", "upstream", dict(cfg, level="P0", library_sha256=sha,
                                                         dependencies=deps), (so,), size.value)
     if failures:
         raise RuntimeError(f"{failures} Profiler invocation(s) failed or returned malformed rows")

@@ -15,10 +15,10 @@ def toolkit():
 
 
 def cutlass():
-    path = os.getenv("QAGENT_CUTLASS")
+    path = os.getenv("L1_CUTLASS")
     if not path or not (Path(path) / "include/cutlass/cutlass.h").is_file():
         from . import Unsupported
-        raise Unsupported("set QAGENT_CUTLASS to the CUTLASS source tree")
+        raise Unsupported("set L1_CUTLASS to the CUTLASS source tree")
     return Path(path).resolve()
 
 

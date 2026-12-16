@@ -6,30 +6,28 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from native_l1 import pipeline, policy
-from native_l1.__main__ import main
-from native_l1.backends import Candidate, Context, Unsupported, cublaslt, cutlass, triton
-from native_l1.backends.cutlass_catalog import split_options
-from native_l1.contracts import DEFAULT, digest, physical, read_config
-from native_l1.discovery import discovery_key
-from native_l1.evaluation import audit, functional
-from native_l1.evaluation.numerics import check_evidence
-from native_l1 import records
-from native_l1.records import code_id
-from native_l1.runtime import identity
+from l1_autotune import pipeline, policy
+from l1_autotune.__main__ import main
+from l1_autotune.backends import Candidate, Context, Unsupported, cublaslt, cutlass, triton
+from l1_autotune.backends.cutlass_catalog import split_options
+from l1_autotune.contracts import digest, physical, read_config
+from l1_autotune.discovery import discovery_key
+from l1_autotune.evaluation import audit
+from l1_autotune.evaluation.numerics import check_evidence
+from l1_autotune import records
+from l1_autotune.records import code_id
+from l1_autotune.runtime import identity
 
 
 class PolicyTests(unittest.TestCase):
     def setUp(self):
-        self.cfg = read_config(DEFAULT.with_name("smoke.json"))
+        self.cfg = read_config()
 
     def test_plan_cannot_change_contract_or_insert_winners(self):
         for plan in ({"measurement": {"peak": 0.8}}, {"precisions": ["INT4"]},
                      {"tools": {"cublaslt": {"token": "guess"}}},
-                     {"tools": {"cutlass": {"diagnostic_fast": True}}},
                      {"tools": {"cutlass": {"tile": [16, 32, 32]}}},
                      {"tools": {"triton": {"site": "layer_0"}}},
-                     {"tools": {"tvm": {"meta_schedule": {"space": "custom"}}}},
                      {"tools": {"cublaslt": {"recommendations": False}}},
                      {"tools": {"cutlass": {"integer_split_k": [1, 0]}}},
                      {"tools": {"cutlass": {"fp8_split_k": [2, 4], "split_k_policy": "underfilled"}}},
@@ -38,25 +36,25 @@ class PolicyTests(unittest.TestCase):
                 policy.apply(self.cfg, plan)
 
     def test_narrow_selection_without_mutating_defaults(self):
+        original_budget = self.cfg["budget"].copy()
         plan = dict(tools={"cutlass": {"precisions": ["BF16"]}}, budget={"search_s": 15}, reason="pilot")
         result = policy.apply(self.cfg, plan)
         self.assertEqual(result["tools"], plan["tools"])
         self.assertEqual(result["agent_reason"], "pilot")
-        self.assertEqual(result["budget"], {"search_s": 15, "tool_timeout_s": 300})
-        self.assertEqual(self.cfg["budget"]["search_s"], 1200)
+        self.assertEqual(result["budget"], dict(original_budget, search_s=15))
+        self.assertEqual(self.cfg["budget"], original_budget)
         self.assertEqual(len(self.cfg["tools"]), 3)
 
-    def test_disabled_tool_has_no_import_or_config_path(self):
-        from importlib.util import find_spec
-        self.assertIsNone(find_spec("native_l1.backends.tvm"))
-        for name in ("tvm", "tilelang"):
-            with patch("sys.stdin", io.StringIO(json.dumps({"tools": {name: {}}}))):
-                with self.assertRaisesRegex(ValueError, "tools"):
-                    read_config("-")
+    def test_unknown_tool_is_rejected_by_config_and_policy(self):
+        unknown = {"tools": {"unknown": {}}}
+        with patch("sys.stdin", io.StringIO(json.dumps(unknown))):
             with self.assertRaisesRegex(ValueError, "tools"):
-                policy.apply(self.cfg, {"tools": {name: {}}})
+                read_config("-")
+        with self.assertRaisesRegex(ValueError, "tools"):
+            policy.apply(self.cfg, unknown)
 
     def test_plan_does_not_drop_an_existing_tool_limit(self):
+        self.cfg["tools"]["cublaslt"]["recommendations"] = 4
         selected = policy.apply(self.cfg, {"tools": {"cublaslt": {}}})
         self.assertEqual(selected["tools"]["cublaslt"]["recommendations"], 4)
         for value in (5, "auto"):
@@ -76,7 +74,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_stdin_policy_stdout_json(self):
         env = dict(device=None, tools={"cutlass": dict(available=False)})
-        with patch("native_l1.hardware.probe", return_value=env), patch("sys.stdout", new_callable=io.StringIO) as out:
+        with patch("l1_autotune.hardware.probe", return_value=env), patch("sys.stdout", new_callable=io.StringIO) as out:
             with patch("sys.stdin", io.StringIO('{"tools":{"cutlass":{}}}')):
                 self.assertEqual(main(["probe", "--precision", "BF16", "--policy", "-"]), 0)
             plan = json.loads(out.getvalue())["plan"]
@@ -125,14 +123,19 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(split_options(op, ctx, [(128, 256)]), ctx.options)
 
     def test_config_edits_do_not_change_core(self):
-        with patch("native_l1.records.file_hash", side_effect=lambda p: p.name) as hashed:
-            code_id(core=True)
-            folders = {call.args[0].parent.name for call in hashed.call_args_list}
-            self.assertFalse({"tests", "experiments", "configs"} & folders)
-            self.assertTrue({"models", "backends", "runtime", "evaluation"} <= folders)
-            hashed.reset_mock()
+        with patch("l1_autotune.records.file_hash", side_effect=lambda p: p.name) as hashed:
             code_id()
-            self.assertIn("configs", {call.args[0].parent.name for call in hashed.call_args_list})
+            folders = {call.args[0].parent.name for call in hashed.call_args_list}
+            self.assertFalse({"tests", "configs"} & folders)
+            self.assertTrue({"models", "backends", "runtime", "evaluation"} <= folders)
+
+    def test_unknown_run_format_rejected_before_replay(self):
+        for registration in ({"schema": records.SCHEMA - 1}, {"schema": records.SCHEMA, "mode": "unknown"}):
+            first = dict(event="registered", registration=digest(registration))
+            with patch.object(records, "read_registration", return_value=registration), \
+                    patch.object(records, "rows", return_value=iter([first])):
+                with self.assertRaisesRegex(ValueError, "unsupported run format"):
+                    records.verified_registration(None)
 
     def test_mutated_registration_rejected_before_resume_probes_or_workers(self):
         with patch.object(records, "read_registration", return_value={"config": {}}), \
@@ -154,7 +157,7 @@ class AuditTests(unittest.TestCase):
                      baseline={"backend": "model"})
         capture = dict(groups={self.key: group}, request={"observed_contracts": 3})
         self.state = dict(capture={"BF16": capture}, discovery={}, formal={}, replay={})
-        self.reg = dict(schema=2, config=dict(precisions=["BF16"], tools={"cublaslt": {}}),
+        self.reg = dict(schema=records.SCHEMA, config=dict(precisions=["BF16"], tools={"cublaslt": {}}),
                         environment=dict(device={"sms": 20}, tools={
                             "cublaslt": dict(available=True, families=["matrix"])}))
 
@@ -195,19 +198,6 @@ class AuditTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "CSV changed"):
                     audit.coverage(Path("."), self.reg, self.state, True)
 
-    def test_functional_requires_separate_evidence_even_for_the_first_lt_token(self):
-        data = dict(backend="cublaslt", config={"token": "same", "level": "P0"},
-                    source="upstream", sha256={}, files=[], workspace=0)
-        group = self.state["capture"]["BF16"]["groups"][self.key]
-        group["baseline"] = dict(data, source="baseline")
-        self.state["discovery"][self.uid] = dict(backend="cublaslt", status="returned", implementations=[data])
-        self.state["validation"] = {(self.key, identity(data), "baseline"): dict(
-            event="validated", backend="cublaslt", graph_input="a/0", numeric={"a/0": {}})}
-        with patch.object(functional, "rows", return_value=[]):
-            report = functional.summary(None, self.reg, self.state)
-        self.assertEqual(report["failures"]["missing_validation"], 1)
-        self.assertFalse(report["validated"])
-
     def test_full_forward_checks_every_call_without_fallback(self):
         expected = dict(steps=2, kv_length=9, tokens="frozen")
         original = self.state["capture"]["BF16"]
@@ -224,7 +214,7 @@ class AuditTests(unittest.TestCase):
                 pipeline._static_forward({"sites": ["a"]}, "BF16", original, table)
 
     def comparison(self):
-        self.reg.update(schema=3, runtime="test")
+        self.reg["runtime"] = "test"
         self.reg["config"]["measurement"] = policy = read_config()["measurement"]
         group = self.state["capture"]["BF16"]["groups"][self.key]
         base = dict(backend="model", config={}, source="baseline", sha256={}, workspace=0, files=[])
@@ -275,13 +265,10 @@ class AuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different comparison"):
             self.build()
 
-    def test_old_screens_still_require_actual_checks_and_timing(self):
-        _, screen, formal, replay = self.comparison()
-        self.reg["schema"] = 2
-        del screen["input"], formal["capture_sha256"], formal["screen_sha256"]
-        replay["formal_sha256"] = digest(formal)
+    def test_screens_require_actual_checks_and_timing(self):
+        _, screen, _, _ = self.comparison()
         self.build()
-        self.rows[-1] = dict(event="screen", key=self.key, id=screen["id"])
+        self.rows[-1] = dict(event="screen", key=self.key, id=screen["id"], input=screen["input"])
         with self.assertRaisesRegex(ValueError, "numeric"):
             self.build()
         self.rows[-1] = screen

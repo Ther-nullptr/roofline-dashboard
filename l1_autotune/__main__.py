@@ -1,4 +1,4 @@
-"""python3 -B -m native_l1 run --config native_l1/configs/llama3.json"""
+"""python3 -B -m l1_autotune run --config l1_autotune/configs/llama3.json"""
 import argparse
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from .contracts import DEFAULT, ROUTES, read_config
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="python3 -B -m native_l1")
+    parser = argparse.ArgumentParser(prog="python3 -B -m l1_autotune")
     commands = parser.add_subparsers(required=True, dest="command")
     for action in ("probe", "inspect", "run"):
         cmd = commands.add_parser(action)
@@ -18,9 +18,6 @@ def main(argv=None):
         cmd.add_argument("--precision", choices=ROUTES, help="run just this precision")
         if action != "probe":
             cmd.add_argument("--name", help="new directory name under runs/")
-        if action == "run":
-            cmd.add_argument("--functional", action="store_true",
-                             help="smoke only: load and check native results in a fresh process, without ranking or a table")
     for action in ("resume", "verify"):
         cmd = commands.add_parser(action)
         cmd.add_argument("run", type=Path)
@@ -43,14 +40,14 @@ def main(argv=None):
             report = hardware.probe(config)
             result = dict(**report, plan=hardware.preview(config, report))
         else:
-            result = pipeline.run(pipeline.register(config, args.name, inspect=args.command == "inspect",
-                                                    functional=getattr(args, "functional", False)))
+            run_dir = pipeline.register(config, args.name, inspect=args.command == "inspect")
+            result = pipeline.run(run_dir)
     elif args.command == "resume":
         result = pipeline.run(args.run.resolve(), resume=True)
     elif args.command == "verify":
         result = pipeline.verify(args.run.resolve(), details=args.details)
         if args.execute:
-            if result.get("mode") in ("inspect", "functional"):
+            if result.get("mode") == "inspect":
                 raise ValueError("this run has no deployment table. Use verify without --execute.")
             result["execution"] = pipeline.execute_table(args.run.resolve())
     elif args.key:
@@ -64,8 +61,6 @@ def main(argv=None):
     print(json.dumps(result, indent=2, ensure_ascii=False))
     if result.get("mode") == "inspect":
         return 2 if result["missing"] or not result["groups"] else 0
-    if result.get("mode") == "functional":
-        return 2 if result["missing"] or result["failures"] or not result["validated"] else 0
     if args.command in ("run", "resume", "verify") and (
             result["missing"] or not result["entries"] or result["decisions"].get("unverified")):
         return 2
@@ -76,4 +71,4 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, KeyError, RuntimeError, ImportError) as e:
-        sys.exit(f"native_l1: {e}")
+        sys.exit(f"l1_autotune: {e}")

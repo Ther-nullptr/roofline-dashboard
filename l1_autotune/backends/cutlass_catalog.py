@@ -13,8 +13,8 @@ from ..contracts import digest, file_hash
 
 
 def _paths():
-    exe = Path(os.getenv("QAGENT_PROFILER") or shutil.which("cutlass_profiler") or "cutlass_profiler").resolve()
-    lib = Path(os.getenv("QAGENT_CUTLASS_LIBRARY", exe.parent.parent / "library/libcutlass.so"))
+    exe = Path(os.getenv("L1_PROFILER") or shutil.which("cutlass_profiler") or "cutlass_profiler").resolve()
+    lib = Path(os.getenv("L1_CUTLASS_LIBRARY", exe.parent.parent / "library/libcutlass.so"))
     return exe, lib.resolve()
 
 
@@ -24,7 +24,7 @@ def profiler_env(lib):
 
 def probe(device, options):
     exe, lib = _paths()
-    ok = exe.is_file() and lib.is_file() and bool(os.getenv("QAGENT_CUTLASS"))
+    ok = exe.is_file() and lib.is_file() and bool(os.getenv("L1_CUTLASS"))
     version = None
     if ok:
         header = cutlass() / "include/cutlass/version.h"

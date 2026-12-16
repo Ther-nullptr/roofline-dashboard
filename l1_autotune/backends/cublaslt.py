@@ -81,19 +81,9 @@ def _scales(args):
 
 
 def tune(op, args, ctx):
-    yield from _recommend(op, args, ctx, False)
-    if op["precision"] == "FP8" and ctx.options.get("diagnostic_fast"):
-        try:
-            yield from _recommend(op, args, ctx, True)
-        except Unsupported as error:
-            ctx.record("unsupported", tool="lt_fast", reason=str(error))
-
-
-def _recommend(op, args, ctx, fast_accum):
     if op["family"] != "matrix":
         raise Unsupported("cuBLASLt matmul only")
-    flags = ["-DNATIVE_L1_FP8_FAST"] if fast_accum else []
-    so = build(ctx, "lt.cpp", [*flags, "-lcublasLt"])
+    so = build(ctx, "lt.cpp", ["-lcublasLt"])
     plan = Plan(op, ctx.root / so)
     if ctx.probed and plan.version != ctx.probed.get("version", plan.version):
         raise ValueError("cuBLASLt differs from probe")
@@ -105,7 +95,7 @@ def _recommend(op, args, ctx, fast_accum):
     while True:
         returned = I()
         rc = plan.recommend(plan.obj, requested, *_scales(args), C.byref(returned))
-        ctx.record("heuristic", level="P0", fast_accum=fast_accum, requested=requested, returned=returned.value if not rc else None,
+        ctx.record("heuristic", level="P0", requested=requested, returned=returned.value if not rc else None,
                    status=rc, version=plan.version, alignment_xw=_alignments(op), workspace=op["workspace"],
                    reduction="compute_type" if op["precision"] == "BF16" else "default",
                    possibly_truncated=not rc and requested == returned.value)
@@ -124,12 +114,9 @@ def _recommend(op, args, ctx, fast_accum):
             swizzle = I()
             rc = function(plan.lib, "lt_swizzle", P, P)(plan.obj, C.byref(swizzle))
             ctx.record("recommended", rank=i, attributes=cfg["attributes"], bytes=used,
-                       token=cfg["token"], swizzle=None if rc else swizzle.value, fast_accum=fast_accum)
-            if fast_accum:
-                cfg["fast_accum"] = True
+                       token=cfg["token"], swizzle=None if rc else swizzle.value)
             yield Candidate("cublaslt", "upstream", cfg, (so,), used)
-        # Increase only the result buffer of the same Heuristic call. An explicit
-        # user limit, including the bounded smoke setting, is always respected.
+        # Only auto mode grows the result buffer of the same Heuristic call.
         if limit != "auto" or returned.value < requested:
             return
         requested *= 2
@@ -143,8 +130,6 @@ def load(op, candidate, ctx):
 
     def restore():
         cfg, used = plan.algorithm(-1, candidate.config["token"])
-        if candidate.config.get("fast_accum"):
-            cfg["fast_accum"] = True
         if cfg != candidate.config or used != candidate.workspace or used > op["workspace"]:
             raise ValueError("algorithm identity or workspace differs")
 

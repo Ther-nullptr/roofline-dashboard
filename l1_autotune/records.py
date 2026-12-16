@@ -5,15 +5,15 @@ import time
 
 from .contracts import encode, file_hash, digest
 
+SCHEMA = 3
 
-def code_id(*, core=False):
-    # Experiments keep their own complete snapshot. The core consumes the
-    # resolved configuration in registration.json, never the template again.
+
+def code_id():
+    # The resolved configuration is bound separately in registration.json.
     root = Path(__file__).resolve().parent
     return digest({str(p.relative_to(root)): file_hash(p) for p in sorted(root.rglob("*"))
-                   if p.suffix in (".py", ".cpp", ".cu", ".h", ".json")
-                   and p.relative_to(root).parts[0] != "tests"
-                   and not (core and p.relative_to(root).parts[0] in ("experiments", "configs"))})
+                   if p.suffix in (".py", ".cpp", ".cu", ".h")
+                   and p.relative_to(root).parts[0] != "tests"})
 
 
 def read_registration(root):
@@ -25,6 +25,8 @@ def verified_registration(root):
     first = next(rows(root), {})
     if first.get("event") != "registered" or first.get("registration") != digest(registration):
         raise ValueError("registration changed")
+    if registration.get("schema") != SCHEMA or registration.get("mode") not in (None, "inspect"):
+        raise ValueError("unsupported run format")
     return registration
 
 
@@ -44,10 +46,8 @@ def rows(root, offset=0):
 
 
 def index(root):
-    saved = dict(capture={}, discovery={}, formal={}, replay={}, validation={})
+    saved = dict(capture={}, discovery={}, formal={}, replay={})
     for row in rows(root):
-        if row["event"] in ("validated", "validation_error"):
-            saved["validation"][row["key"], row["id"], row["source"]] = row
-        elif row["event"] in saved:
+        if row["event"] in saved:
             saved[row["event"]][row["key"]] = row
     return saved

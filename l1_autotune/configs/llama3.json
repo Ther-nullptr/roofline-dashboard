@@ -1,7 +1,7 @@
 {
   "model": "meta-llama/Meta-Llama-3-8B",
-  "checkpoint": "${QAGENT_MODEL}",
-  "dataset": "${QAGENT_WIKITEXT}",
+  "checkpoint": "${L1_MODEL}",
+  "dataset": "${L1_WIKITEXT}",
   "load": {"batch": 1, "prefill": 2048, "decode": 2, "offset": 3072},
   "precisions": ["BF16", "INT8", "INT4", "FP8", "NVFP4"],
   "merged_projections": ["FP8", "NVFP4"],

@@ -1,4 +1,4 @@
-"""Model RTN recipes adapted from agx/l1.py and thor/l1/quantization.py."""
+"""Round-to-nearest quantization recipes for the model adapter."""
 import math
 
 

@@ -9,7 +9,7 @@ def assets(cfg):
     checkpoint, corpus = Path(cfg["checkpoint"]), Path(cfg["dataset"])
     files = sorted(checkpoint.glob("*.safetensors"))
     if not files or not corpus.is_file():
-        raise FileNotFoundError("set QAGENT_MODEL (local safetensors) and QAGENT_WIKITEXT (test parquet)")
+        raise FileNotFoundError("set L1_MODEL (local safetensors) and L1_WIKITEXT (test parquet)")
     files += [checkpoint / name for name in ("config.json", "tokenizer.json", "tokenizer_config.json",
               "special_tokens_map.json", "model.safetensors.index.json") if (checkpoint / name).is_file()]
     return dict(checkpoint={p.name: file_hash(p) for p in files}, wikitext=file_hash(corpus))

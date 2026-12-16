@@ -1,5 +1,4 @@
-// Host-only binding based on the cuBLASLt descriptor layouts in ada/backends/lt.cu
-// and thor/backends/cublaslt_host.cu. Only the recommendation API supplies choices.
+// cuBLASLt host binding. Only the recommendation API supplies choices.
 #include <cuda_runtime.h>
 #include <cublasLt.h>
 #include <cstdint>
@@ -74,15 +73,9 @@ extern "C" int lt_open(int precision, int m, int n, int k, size_t cap,
 #endif
 #if CUDART_VERSION >= 12000
     if(precision == 3) {
-#ifdef NATIVE_L1_FP8_FAST
-        int8_t fast = 1;
-#else
         int8_t fast = 0;
-#endif
         OK(cublasLtMatmulDescSetAttribute(p->desc,CUBLASLT_MATMUL_DESC_FAST_ACCUM,&fast,sizeof(fast)));
     }
-#elif defined(NATIVE_L1_FP8_FAST)
-    return CUBLAS_STATUS_NOT_SUPPORTED;
 #endif
     OK(cublasLtMatmulPreferenceCreate(&p->pref));
     OK(cublasLtMatmulPreferenceSetAttribute(p->pref,CUBLASLT_MATMUL_PREF_MAX_WORKSPACE_BYTES,&cap,sizeof(cap)));

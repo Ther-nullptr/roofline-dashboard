@@ -103,47 +103,27 @@ def _upstream(op, a, w, out, ctx):
     return program, winner, grid(winner.kwargs), scalars, level
 
 
-# CUDA configs published in triton/v3.3.1/python/tutorials/03-matrix-multiplication.py.
-# Each tuple is (BLOCK_SIZE_M, BLOCK_SIZE_N, BLOCK_SIZE_K, num_stages, num_warps).
-TUTORIAL = (
-    (128, 256, 64, 3, 8), (64, 256, 32, 4, 4), (128, 128, 32, 4, 4), (128, 64, 32, 4, 4),
-    (64, 128, 32, 4, 4), (128, 32, 32, 4, 4), (64, 32, 32, 5, 2), (32, 64, 32, 5, 2),
-    (128, 256, 128, 3, 8), (256, 128, 128, 3, 8), (256, 64, 128, 4, 4), (64, 256, 128, 4, 4),
-    (128, 128, 128, 4, 4), (128, 64, 64, 4, 4), (64, 128, 64, 4, 4), (128, 32, 64, 4, 4),
-)
+def _quant_template(op, args, out, ctx):
+    from ._triton_ops import make_quant_kernels
 
-
-def _template(op, args, out, ctx):
-    from ._triton_ops import make_quant_kernels, make_triton_kernel
-
-    m, n, k = op["m"], op["n"], op["k"]
+    m, k = op["m"], op["k"]
     family, p = op["family"], op["precision"]
-    if family == "matrix":
-        triton, kernel = make_triton_kernel()
-        configs = [triton.Config(dict(BM=bm, BN=bn, BK=bk, GROUP=8), num_stages=s, num_warps=w)
-                   for bm, bn, bk, s, w in TUTORIAL]
-        constants = dict(M=m, N=n, K=k, LDA=k, LDW=k, LDC=n, INTEGER=p == "INT8", PERSISTENT=0)
-        origin = "Triton 3.3.1 tutorial 03 CUDA"
+    triton, amax, scale, quantize, pack = make_quant_kernels()
+    limit = 127 if p == "INT8" else 7
+    kernel, axis, count, constants = {
+        "amax": (amax, "ROWS", m, dict(M=m, K=k, COLS=triton.next_power_of_2(k))),
+        "scale": (scale, "BLOCK", m, dict(M=m, LIMIT=limit, MULTIPLY_RECIPROCAL=True)),
+        "quantize": (quantize, "BLOCK", m*k, dict(COUNT=m*k, K=k, LIMIT=limit, SCALAR=False)),
+        "pack": (pack, "BLOCK", m*k//2, dict(COUNT=m*k//2)),
+    }[family]
+    sizes = (1, 2, 4) if axis == "ROWS" else (128, 256, 512, 1024)
+    configs = [triton.Config({axis: size}, num_warps=w) for size in sizes for w in (4, 8)]
 
-        def grid(meta):
-            return (math.ceil(m / meta["BM"]) * math.ceil(n / meta["BN"]),)
-    else:
-        triton, amax, scale, quantize, pack = make_quant_kernels()
-        limit = 127 if p == "INT8" else 7
-        kernel, axis, count, constants = {
-            "amax": (amax, "ROWS", m, dict(M=m, K=k, COLS=triton.next_power_of_2(k))),
-            "scale": (scale, "BLOCK", m, dict(M=m, LIMIT=limit, MULTIPLY_RECIPROCAL=True)),
-            "quantize": (quantize, "BLOCK", m*k, dict(COUNT=m*k, K=k, LIMIT=limit, SCALAR=False)),
-            "pack": (pack, "BLOCK", m*k//2, dict(COUNT=m*k//2)),
-        }[family]
-        sizes = (1, 2, 4) if axis == "ROWS" else (128, 256, 512, 1024)
-        configs = [triton.Config({axis: size}, num_warps=w) for size in sizes for w in (4, 8)]
-        origin = "project qagent/backends/quant.py"
+    def grid(meta):
+        return (math.ceil(count / meta[axis]),)
 
-        def grid(meta):
-            return (math.ceil(count / meta[axis]),)
-    ctx.record("native", entry="triton.autotune", level="P2", template=family, config_source=origin,
-               offered=len(configs), observations="winner")
+    ctx.record("native", entry="triton.autotune", level="P2", template=family,
+               config_source="project integer quantization", offered=len(configs), observations="winner")
     tuner = triton.autotune(configs=configs, key=[])(kernel)
     program = tuner[grid](*args, out, **constants)
     return program, tuner.best_config, grid(tuner.best_config.kwargs), []
@@ -178,7 +158,7 @@ def tune(op, args, ctx):
         program, best, grid, scalars, level = _upstream(op, *args, out, ctx)
         source = "upstream"
     else:
-        program, best, grid, scalars = _template(op, args, out, ctx)
+        program, best, grid, scalars = _quant_template(op, args, out, ctx)
         source, level = "project_template", "P2"
     meta = program.metadata
     if (meta.num_warps * ctx.device["warp"] > ctx.device["threads"]

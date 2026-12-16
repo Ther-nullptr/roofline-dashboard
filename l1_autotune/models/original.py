@@ -32,7 +32,7 @@ def requirements(precision):
 def _evt(op, path):
     import torch
     m, n, k = (op[key] for key in ("m", "n", "k"))
-    fn = function(C.CDLL(str(path)), "ada_evt", *([I]*7), P, P, P, P, U, P, P, I, I, P, P)
+    fn = function(C.CDLL(str(path)), "integer_evt", *([I]*7), P, P, P, P, U, P, P, I, I, P, P)
 
     def invoke(args, scratch=None):
         x, w, sa, sw = args
