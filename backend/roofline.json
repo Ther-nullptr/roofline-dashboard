@@ -2336,9 +2336,8 @@
             "shape": "M=2048 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 1110.3566710108548,
-            "tflops": 68.59564070358837,
-            "scope": "live_linear_cuda_event_sum",
-            "shared": true
+            "tflops": 119.13770797459594,
+            "scope": "live_linear_cuda_event_sum"
           },
           {
             "id": "ada_bf16_decode_linear_core",
@@ -2348,9 +2347,8 @@
             "shape": "M=1 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 0.9996331902501375,
-            "tflops": 0.6324747010370899,
-            "scope": "live_linear_cuda_event_sum",
-            "shared": true
+            "tflops": 0.8116050217940021,
+            "scope": "live_linear_cuda_event_sum"
           }
         ],
         "FP8": [
@@ -2390,9 +2388,8 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1637.4405621706032,
-            "tflops": 194.212033575679,
-            "scope": "prepacked_gemm_only",
-            "shared": true
+            "tflops": 194.41291087110298,
+            "scope": "prepacked_gemm_only"
           },
           {
             "id": "ada_fp8_prefill_o",
@@ -2404,9 +2401,8 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1637.4405621706032,
-            "tflops": 221.58927619472684,
-            "scope": "prepacked_gemm_only",
-            "shared": true
+            "tflops": 221.69402379409289,
+            "scope": "prepacked_gemm_only"
           },
           {
             "id": "ada_fp8_prefill_gate",
@@ -2520,9 +2516,8 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1637.4405621706032,
-            "tflops": 221.37465220880765,
-            "scope": "prepacked_gemm_only",
-            "shared": true
+            "tflops": 221.3321333111978,
+            "scope": "prepacked_gemm_only"
           },
           {
             "id": "ada_int8_prefill_gate",
@@ -2636,9 +2631,8 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 2338.613883468079,
-            "tflops": 406.3247596153323,
-            "scope": "prepacked_gemm_only",
-            "shared": true
+            "tflops": 408.5367055737562,
+            "scope": "prepacked_gemm_only"
           },
           {
             "id": "ada_int4_prefill_gate",
