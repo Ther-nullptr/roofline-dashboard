@@ -2312,7 +2312,7 @@
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
             "ai": 1246.608695652174,
-            "tflops": 116.85311779184015,
+            "tflops": 117.00957499626503,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2325,7 +2325,7 @@
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
             "ai": 0.9995119570522206,
-            "tflops": 0.579074964774307,
+            "tflops": 0.579212340980554,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2466,9 +2466,8 @@
             "shape": "M=1 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 1.9972648463188098,
-            "tflops": 0.7176506457487524,
-            "scope": "live_linear_cuda_event_sum",
-            "shared": true
+            "tflops": 1.0474218871529577,
+            "scope": "live_linear_cuda_event_sum"
           }
         ],
         "INT8": [
@@ -2548,7 +2547,7 @@
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
             "ai": 2293.2225259704755,
-            "tflops": 246.96582008710294,
+            "tflops": 247.29209425139086,
             "scope": "prepacked_gemm_only"
           },
           {
@@ -2561,7 +2560,7 @@
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
             "ai": 1.996587387328206,
-            "tflops": 0.9825004845428568,
+            "tflops": 1.0012367769278645,
             "scope": "prepacked_gemm_only"
           },
           {
