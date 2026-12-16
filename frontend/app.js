@@ -1,12 +1,10 @@
 "use strict";
 
 function operatorName(point, inAggregateKey = false) {
-  const name = point.name
+  return point.name
     .replace(/\s+\(\d+\s*[×x]\s*\d+\s*[×x]\s*\d+\)$/, "")
     .replace(/^Decode M=\d+ \(整模 Linear Core\)$/, inAggregateKey ? "Decode" : tr("Decode 整模汇总", "Decode model aggregate"))
     .replace("Prefill 整模 Linear Core", inAggregateKey ? "Prefill" : tr("Prefill 整模汇总", "Prefill model aggregate"));
-  const mode = point.accumulation === "Standard" ? tr("常规累加", "Standard") : point.accumulation;
-  return mode ? name + " · " + mode : name;
 }
 
 // The report builder records a model-wide measurement as M plus a projection count.
@@ -71,7 +69,6 @@ function mountApp(devices) {
     throughput: document.querySelector("#reading-throughput"),
     p50: document.querySelector("#reading-latency"),
     maximum: document.querySelector("#reading-throughput-max"),
-    frequency: document.querySelector("#frequency-reference"),
     sustained: document.querySelector("#measured-reference"),
     theoretical: document.querySelector("#theoretical-reference"),
     axis: document.querySelector("#reading-axis"),
@@ -86,18 +83,16 @@ function mountApp(devices) {
     return data.ceilings?.official;
   }
 
-  // Only the compute peak changes with the SM clock. Keep the official memory slope.
-  function frequencyRoof(official) {
+  function referenceRoof(ceiling) {
+    const config = precisionRoof(ceiling, precision);
     const clocks = data.ceilings?.frequency_scale;
-    if (!clocks || !official?.roof_tflops) return null;
-    const {sm_mhz, boost_mhz} = clocks;
-    if (![sm_mhz, boost_mhz].every(x => Number.isFinite(x) && x > 0)) return null;
-    const ratio = sm_mhz / boost_mhz;
-    return {
-      roof_tflops: official.roof_tflops * ratio,
-      ridge_ai: official.ridge_ai == null ? null : official.ridge_ai * ratio,
-      label: sm_mhz + tr(" MHz 折算上限", " MHz scaled ceiling")
-    };
+    if (ceiling !== officialCeiling() || !config?.roof_tflops ||
+        !(clocks?.sm_mhz > 0 && clocks.boost_mhz > 0)) return config;
+    // Scale compute only. Memory bandwidth is independent of the SM clock.
+    const ratio = clocks.sm_mhz / clocks.boost_mhz;
+    return {...config, roof_tflops: config.roof_tflops * ratio,
+      ridge_ai: config.ridge_ai == null ? null : config.ridge_ai * ratio,
+      sm_mhz: clocks.sm_mhz};
   }
 
   function theoreticalOnly() {
@@ -136,7 +131,7 @@ function mountApp(devices) {
     const mc = measuredCeiling();
     const oc = officialCeiling();
     const mp = precisionRoof(mc, precision);
-    const op = precisionRoof(oc, precision);
+    const op = referenceRoof(oc);
     const points = visiblePoints();
     const measured = points.filter(pt => pt.tflops > 0).length;
     const pending = points.length - measured;
@@ -151,28 +146,16 @@ function mountApp(devices) {
     const officialOnly = theoreticalOnly();
     const officialKey = document.querySelector(".official-key");
     officialKey.hidden = !op;
+    const clock = op?.sm_mhz ? op.sm_mhz + " MHz " : "";
+    setBilingualText(officialKey, clock + "理论上限", clock + "Theoretical ceiling");
     document.querySelector(".measured-key").hidden = officialOnly;
-    const scaled = frequencyRoof(op);
-    const frequencyKey = document.querySelector(".frequency-key");
-    frequencyKey.hidden = !scaled;
-    reading.frequency.hidden = !scaled;
     const unit = units();
-    const boost = scaled ? data.ceilings.frequency_scale.boost_mhz + " MHz " : "";
-    officialKey.textContent = boost + tr("理论上限", "Theoretical ceiling");
-    if (scaled) officialKey.textContent += " · " + op.roof_tflops + " " + unit.throughput;
     const items = [
-      [tr("理论算力", "Theoretical compute"), op?.roof_tflops != null ? op.roof_tflops + " " + unit.throughput : tr("未提供", "Unavailable")],
+      [tr("理论算力", "Theoretical compute"), op?.roof_tflops != null ? (op.sm_mhz ? op.roof_tflops.toFixed(2) : op.roof_tflops) + " " + unit.throughput : tr("未提供", "Unavailable")],
       [tr("理论带宽", "Theoretical bandwidth"), oc?.bandwidth_gbs ? oc.bandwidth_gbs + " GB/s" : tr("未提供", "Unavailable")],
     ];
     if (officialOnly && op?.ridge_ai) items.push([tr("理论拐点", "Theoretical ridge"), Number(op.ridge_ai.toPrecision(5)) + " " + unit.intensity]);
-    if (scaled) {
-      const peak = scaled.roof_tflops.toFixed(2) + " " + unit.throughput;
-      frequencyKey.textContent = scaled.label + " · " + peak;
-      reading.frequency.querySelector("dt").textContent = scaled.label;
-      items.push([scaled.label, peak]);
-      if (scaled.ridge_ai) items.push([tr("折算拐点", "Scaled ridge"), Number(scaled.ridge_ai.toPrecision(5)) + " " + unit.intensity]);
-    }
-    if (op?.peak_basis) items.push([tr("峰值推导", "Peak derivation"), op.peak_basis]);
+    if (op?.peak_basis && !op.sm_mhz) items.push([tr("峰值推导", "Peak derivation"), op.peak_basis]);
     if (!officialOnly) {
       items.unshift(
         [tr("实测算力", "Sustained compute"), mp.roof_tflops == null ? tr("未提供", "Unavailable") : mp.roof_tflops + " " + unit.throughput],
@@ -192,7 +175,8 @@ function mountApp(devices) {
     setSwitch("precision-switch", precision);
   }
 
-  function showReference(row, ceiling, pt, config = precisionRoof(ceiling, precision)) {
+  function showReference(row, ceiling, pt) {
+    const config = referenceRoof(ceiling);
     const value = row.querySelector(".ceiling-value");
     const attainment = row.querySelector(".attainment-value");
     const limit = roofAt(ceiling, config, pt.ai);
@@ -203,8 +187,7 @@ function mountApp(devices) {
       return;
     }
     const percent = pt.tflops / limit * 100;
-    const digits = limit < 5 ? 3 : (row === reading.frequency ? 2 : 1);
-    value.textContent = limit.toFixed(digits) + " " + units().throughput;
+    value.textContent = limit.toFixed(limit < 5 ? 3 : 1) + " " + units().throughput;
     attainment.textContent = percent.toFixed(1) + "%";
   }
 
@@ -213,14 +196,15 @@ function mountApp(devices) {
     reading.detail.hidden = !pt;
     reading.name.textContent = pt ? [operatorName(pt), operatorShape(pt)].filter(Boolean).join(" ") : "";
     if (!pt) return;
-    if (pt.shared) reading.name.textContent += tr(" · 共享测量", " · Shared GPU");
-    if (pt.accumulation && pt.kernel) reading.name.textContent += " · " + pt.kernel;
-    const label = reading.throughput.previousElementSibling;
-    if (pt.statistic === "replay_p50") setBilingualText(label, "重放 P50 吞吐", "Replay P50");
-    else setBilingualText(label, "平均吞吐", "Mean");
     const unit = units();
     const digits = pt.tflops < 5 ? 4 : 2;
     const rate = value => value == null ? "—" : value.toFixed(digits) + " " + unit.throughput;
+    const label = reading.throughput.previousElementSibling;
+    if (pt.statistic === "replay_p50") setBilingualText(label, "重放 P50 吞吐", "Replay P50");
+    else if (pt.max_tflops == null && pt.p50_ms == null) setBilingualText(label, "吞吐", "Throughput");
+    else setBilingualText(label, "平均吞吐", "Mean");
+    reading.maximum.parentElement.hidden = pt.max_tflops == null;
+    reading.p50.parentElement.hidden = pt.p50_ms == null;
     reading.throughput.textContent = rate(pt.tflops);
     reading.maximum.textContent = rate(pt.max_tflops);
     reading.p50.textContent = pt.p50_ms == null ? "—" : pt.p50_ms.toPrecision(6) + " ms";
@@ -228,18 +212,14 @@ function mountApp(devices) {
     reading.coordinate.textContent = Number(pt.ai.toPrecision(6)) + " " + unit.intensity;
     reading.sustained.hidden = theoreticalOnly();
     if (!reading.sustained.hidden) showReference(reading.sustained, measuredCeiling(), pt);
-    const oc = officialCeiling();
-    const op = precisionRoof(oc, precision);
-    if (!reading.frequency.hidden) showReference(reading.frequency, oc, pt, frequencyRoof(op));
-    showReference(reading.theoretical, oc, pt, op);
+    showReference(reading.theoretical, officialCeiling(), pt);
   }
 
   function renderChart() {
     const mc = measuredCeiling();
     const oc = officialCeiling();
     const mp = precisionRoof(mc, precision);
-    const op = precisionRoof(oc, precision);
-    const scaled = frequencyRoof(op);
+    const op = referenceRoof(oc);
     const allPts = visiblePoints();
     const activePts = allPts.filter(p => Number.isFinite(p.tflops) && p.tflops > 0);
 
@@ -256,8 +236,7 @@ function mountApp(devices) {
     const ridgeX = knee?.ridge_ai ?? 0;
     const minSpanX = activePts.length ? ridgeX : ridgeX * 2.2;
     const fullX = 1.1 * Math.max(1, minSpanX, op?.ridge_ai ?? 0, ...activePts.map(pt => pt.ai));
-    const fullY = 1.1 * Math.max(1, knee?.roof_tflops ?? 0, op?.roof_tflops ?? 0, scaled?.roof_tflops ?? 0,
-      roofAt(oc, op, fullX) ?? 0, ...activePts.map(pt => pt.tflops));
+    const fullY = 1.1 * Math.max(1, knee?.roof_tflops ?? 0, op?.roof_tflops ?? 0, roofAt(oc, op, fullX) ?? 0, ...activePts.map(pt => pt.tflops));
     const [[xMin, xMax], [yMin, yMax]] = zoom ?? [[0, fullX], [0, fullY]];
     resetBtn.setAttribute("aria-disabled", String(!zoom));
 
@@ -324,9 +303,6 @@ function mountApp(devices) {
         class: "roof-line roof-official", d: buildCurve(oc, op)
       }));
     }
-    if (scaled) area.append(svgEl("path", {
-      class: "roof-line roof-frequency", d: buildCurve(oc, scaled)
-    }));
     if (!officialOnly) area.append(svgEl("path", {
       class: "roof-line", d: buildCurve(mc, mp)
     }));
@@ -342,7 +318,7 @@ function mountApp(devices) {
         x: kneeLeft ? kx - 6 : kx + 6,
         y: bounds.bottom - 10,
         "text-anchor": kneeLeft ? "end" : "start"
-      }, `${scaled && officialOnly ? tr("理论拐点", "Official ridge") : tr("拐点", "Ridge")} = ${ridgeX.toFixed(0)}`));
+      }, `${tr("拐点", "Ridge")} = ${ridgeX.toFixed(0)}`));
     }
 
     svg.append(area);
@@ -378,7 +354,6 @@ function mountApp(devices) {
       item.append(label);
       const outside = hasValue && !visibleIds.has(pt.id);
       const caption = shape ? [shape] : [];
-      if (pt.shared) caption.push(tr("共享", "Shared"));
       if (outside) caption.push(tr("图外", "Outside view"));
       if (!hasValue) caption.push(tr("待测", "Pending"));
       if (caption.length) {
