@@ -6,20 +6,33 @@ from l1_autotune import hardware
 from l1_autotune.backends import NAMES, Unsupported
 from l1_autotune.backends.cublaslt import _alignments
 from l1_autotune.backends.cutlass import _parallel_args, parse, requests
-from l1_autotune.contracts import physical, read_config, workspace_bytes
+from l1_autotune.contracts import DEFAULT, physical, read_config, workspace_bytes
 from l1_autotune.discovery import discovery_key
 from l1_autotune.evaluation.timing import decide, orders, relation
 from l1_autotune.models.llama import projection_groups
+from l1_autotune.pipeline import register
 
 
 class CoreTests(unittest.TestCase):
     def test_entry_points(self):
-        self.assertEqual(set(NAMES), {"cutlass", "cublaslt", "triton"})
+        defaults = {"cutlass", "cublaslt", "triton"}
+        self.assertEqual(set(NAMES), defaults | {"cutlass_evt"})
         self.assertEqual(set(read_config()["tools"]), set(NAMES))
+        self.assertEqual(set(read_config(DEFAULT.with_name("smoke.json"))["tools"]), defaults)
         for name in NAMES:
             tool = hardware.module(name)
             for entry, count in (("probe", 2), ("tune", 3), ("load", 3)):
                 self.assertEqual(len(inspect.signature(getattr(tool, entry)).parameters), count)
+
+    def test_smoke_is_bounded(self):
+        cfg = read_config(DEFAULT.with_name("smoke.json"))
+        self.assertEqual(cfg["limit_per_family_phase"], 1)
+        self.assertEqual(cfg["load"]["decode"], 2)
+        self.assertEqual(cfg["precisions"], ["BF16"])
+        self.assertEqual(cfg["tools"]["cublaslt"]["recommendations"], 4)
+        self.assertEqual(read_config()["tools"]["cublaslt"]["recommendations"], "auto")
+        with self.assertRaisesRegex(ValueError, "bounded config"):
+            register(read_config(), None, functional=True)
 
     def test_projection_roles(self):
         roles = lambda merged: [name for _, _, names in projection_groups(merged) for name in names]
@@ -31,9 +44,10 @@ class CoreTests(unittest.TestCase):
         plan = hardware.preview(cfg, {"device": None, "tools": {}})
         self.assertEqual(plan["families"], {"INT8": ["scale"], "INT4": ["scale", "pack"]})
 
-    def test_unknown_backend_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "unknown tuning backend"):
-            hardware.module("unknown")
+    def test_disabled_backends(self):
+        for name in ("tilelang", "tvm"):
+            with self.assertRaisesRegex(ValueError, "unknown tuning backend"):
+                hardware.module(name)
 
     def test_workspace_and_discovery(self):
         op = dict(family="matrix", m=2048, n=14336, k=4096, precision="INT8",
@@ -76,6 +90,9 @@ class CoreTests(unittest.TestCase):
             for _, _, args in requests(op, {}):
                 self.assertFalse(any(arg.startswith(("--split", "--swizzle", "--raster", "--cluster"))
                                      for arg in args))
+        smoke = read_config(DEFAULT.with_name("smoke.json"))["tools"]["cutlass"]
+        self.assertFalse(smoke["schedule_extensions"])
+        self.assertEqual(smoke["bf16_split_k"], [1])
 
     def test_fp8_profiler_and_fast_accumulation(self):
         op = dict(precision="FP8", m=1, n=1024, k=4096)
@@ -89,6 +106,12 @@ class CoreTests(unittest.TestCase):
                    alpha="1", beta="0", batch_count="1", split_k_mode="serial", split_k_slices="1",
                    Runtime="0.02", cta_m="256", cta_n="128", cta_k="64", stages="3")
         self.assertTrue(parse(row, op, "column")["transpose"])
+        self.assertNotIn("warp_count", parse(row, op, "column"))
+        tensor = dict(row, op_class="tensorop", warps_m="4", warps_n="2", warps_k="1",
+                      inst_m="16", inst_n="8", inst_k="32")
+        geometry = parse(tensor, op, "column")
+        self.assertEqual(geometry["warp_count"], [4, 2, 1])
+        self.assertEqual(geometry["instruction"], [16, 8, 32])
         stream = dict(row, Operation=name.replace("cutlass_", "cutlass_stream_k_"), split_k_slices="4")
         self.assertTrue(parse(stream, op, "column")["stream_k"])
         self.assertEqual(parse(stream, op, "column")["split"], 4)
@@ -98,6 +121,7 @@ class CoreTests(unittest.TestCase):
         self.assertIsNone(parse(dict(row, B="fe5m2:column"), op, "column"))
         row["Operation"] = name.replace("16832gemm", "16832fastaccumgemm")
         self.assertIsNone(parse(row, op, "column"))
+        self.assertIsNotNone(parse(row, dict(op, allow_fp8_fast_accum=True), "column"))
 
     def test_fp8_scheduler_axes(self):
         op = dict(precision="FP8", m=2048, n=1024, k=4096)
@@ -113,7 +137,7 @@ class CoreTests(unittest.TestCase):
         self.assertIn("--split_k_slices=2,4,8,16,28", _parallel_args(parallel, {32: 28}))
         self.assertEqual(_parallel_args(serial, {32: 28}), serial)
         self.assertIn("--split_k_slices=2,4,8,16", _parallel_args(parallel, {32: 16}))
-        self.assertFalse(any(s.startswith("--swizzle_size") for args in calls for s in args))
+        self.assertIn("--swizzle_size=1,2,4,8", serial)
         with self.assertRaises(ValueError):
             list(requests(op, {"fp8_split_k": [1, 0]}))
 
@@ -124,8 +148,10 @@ class CoreTests(unittest.TestCase):
                 op = dict(precision=precision, m=m, n=4096, k=k)
                 for _, _, args in requests(op, options):
                     axis = [s for s in args if s.startswith("--split")]
-                    expected = [] if precision == "BF16" else ["--split_k_slices=1,2,4,8,16,32"]
-                    self.assertEqual(axis, expected)
+                    if precision == "BF16":
+                        self.assertIn(axis, ([], ["--split_k_mode=parallel", "--split_k_slices=2,4,8,16,32"]))
+                    else:
+                        self.assertEqual(axis, ["--split_k_slices=1,2,4,8,16,32"])
 
     def test_pairing_and_reversal(self):
         for i in range(3):
@@ -156,5 +182,6 @@ class CoreTests(unittest.TestCase):
         for name in ("a", "z"):
             formal, replay = (series(stage, name, .99005) for stage in ("formal", "replay"))
             self.assertEqual(decide(formal, replay, "model", cfg), dict(status="retained", selected="model"))
+            self.assertEqual(decide(formal, replay, "model", cfg, legacy=True)["status"], "no_common_winner")
             self.assertEqual(decide(series("formal", name, .99), series("replay", name, .99),
                                     "model", cfg)["selected"], name)

@@ -48,7 +48,9 @@ class Session:
         from transformers.cache_utils import DynamicCache
 
         self.p, self.execute = precision, execute
-        self.workspace = workspace_bytes(cfg, torch.cuda.get_device_properties(0).total_memory)
+        device = torch.cuda.current_device()
+        self.workspace = workspace_bytes(cfg, torch.cuda.get_device_properties(device).total_memory)
+        self.allow_fast = cfg.get("allow_fp8_fast_accum", False)
         self.cache, self.step = DynamicCache(), 0
         self.model = model = AutoModelForCausalLM.from_pretrained(
             cfg["checkpoint"], torch_dtype=torch.bfloat16, local_files_only=True,
@@ -80,7 +82,8 @@ class Session:
             phase = "prefill" if owner.step == 0 else "decode"
 
             def call(family, *args):
-                op = contract(owner.p, phase, family, flat.shape[0], n, k, args, owner.workspace)
+                op = contract(owner.p, phase, family, flat.shape[0], n, k, args, owner.workspace,
+                              allow_fp8_fast_accum=owner.allow_fast)
                 return owner.execute(op, args, site, owner.step)
 
             activation = encode(owner.p, flat, call)
@@ -128,15 +131,26 @@ class Session:
         return logits
 
 
-def collect(cfg, precision, execute):
+def collect(cfg, precision, execute, *, session=None):
     import torch
-    ids, starts = tokens(cfg)
     length = cfg["load"]["prefill"]
     with torch.inference_mode():
-        model = Session(cfg, precision, execute)
+        if session is None:
+            model = Session(cfg, precision, execute)
+            ids, starts = tokens(cfg)
+        else:
+            from transformers.cache_utils import DynamicCache
+            if not session:
+                session.update(model=Session(cfg, precision, execute), window=tokens(cfg))
+            model = session["model"]
+            model.cache, model.step, model.execute = DynamicCache(), 0, execute
+            ids, starts = session["window"]
         gpu = ids.cuda()
         model.forward(gpu[:, :length])
         for i in range(length, ids.shape[1]):
             model.forward(gpu[:, i:i+1])
-        return dict(starts=starts, tokens=digest(ids.tolist()), steps=model.step,
-                    kv_length=int(model.cache.get_seq_length()), head="last_position")
+        result = dict(starts=starts, tokens=digest(ids.tolist()), steps=model.step,
+                      kv_length=int(model.cache.get_seq_length()), head="last_position")
+        # Release the previous capture's callbacks and KV buffers between passes.
+        model.execute = model.cache = None
+        return result

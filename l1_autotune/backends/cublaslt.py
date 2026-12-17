@@ -63,6 +63,12 @@ class Plan:
                      op["workspace"], *_alignments(op), C.byref(self.obj)), "descriptor")
         weakref.finalize(self, function(lib, "lt_close", P, result=None), self.obj)
 
+    def check_mode(self, expected):
+        value = I()
+        check(function(self.lib, "lt_fast_accum", P, P)(self.obj, C.byref(value)), "FAST_ACCUM")
+        if value.value != int(expected):
+            raise Unsupported("FP8 accumulation descriptor mismatch")
+
     def algorithm(self, index, token=None):
         raw = C.create_string_buffer(self.size)
         if token is not None:
@@ -73,7 +79,10 @@ class Plan:
         if rc == -2:
             raise Unsupported("split reduction precision differs from accumulator")
         check(rc, "AlgoCheck")
-        return dict(level="P0", token=raw.raw.hex(), version=self.version, attributes=list(info)), required.value
+        swizzle = I()
+        rc = function(self.lib, "lt_swizzle", P, P)(self.obj, C.byref(swizzle))
+        return dict(level="P0", token=raw.raw.hex(), version=self.version, attributes=list(info),
+                    swizzle=None if rc else swizzle.value), required.value
 
 
 def _scales(args):
@@ -81,12 +90,31 @@ def _scales(args):
 
 
 def tune(op, args, ctx):
+    if op["precision"] != "FP8" or not op.get("allow_fp8_fast_accum"):
+        yield from _recommend(op, args, ctx, False)
+        return
+    # Two independent Heuristic requests. A missing mode must not hide the other.
+    for fast in (False, True):
+        try:
+            yield from _recommend(op, args, ctx, fast)
+        except Exception as error:
+            ctx.record("capability_gap" if isinstance(error, Unsupported) else "mode_error",
+                       fast_accum=fast, reason=str(error)[:500])
+
+
+def _recommend(op, args, ctx, fast_accum):
     if op["family"] != "matrix":
         raise Unsupported("cuBLASLt matmul only")
-    so = build(ctx, "lt.cpp", ["-lcublasLt"])
-    plan = Plan(op, ctx.root / so)
+    flags = ["-DL1_AUTOTUNE_FP8_FAST"] if fast_accum else []
+    so = build(ctx, "lt.cpp", [*flags, "-lcublasLt"])
+    import torch
+    # Do not offer the Heuristic space already occupied by model and inputs.
+    budget = min(op["workspace"], torch.cuda.mem_get_info()[0])
+    plan = Plan(dict(op, workspace=budget), ctx.root / so)
     if ctx.probed and plan.version != ctx.probed.get("version", plan.version):
         raise ValueError("cuBLASLt differs from probe")
+    if op["precision"] == "FP8":
+        plan.check_mode(fast_accum)
     limit = ctx.options.get("recommendations", "auto")
     requested = 32 if limit == "auto" else limit
     if type(requested) is not int or requested < 1:
@@ -95,28 +123,29 @@ def tune(op, args, ctx):
     while True:
         returned = I()
         rc = plan.recommend(plan.obj, requested, *_scales(args), C.byref(returned))
-        ctx.record("heuristic", level="P0", requested=requested, returned=returned.value if not rc else None,
-                   status=rc, version=plan.version, alignment_xw=_alignments(op), workspace=op["workspace"],
+        ctx.record("heuristic", level="P0", fast_accum=fast_accum, requested=requested, returned=returned.value if not rc else None,
+                   status=rc, version=plan.version, alignment_xw=_alignments(op), workspace=budget,
                    reduction="compute_type" if op["precision"] == "BF16" else "default",
                    possibly_truncated=not rc and requested == returned.value)
         check(rc, "Heuristic")
         for i in range(returned.value):
             try:
                 cfg, used = plan.algorithm(i)
-                if used > op["workspace"]:
+                if used > budget:
                     raise Unsupported("algorithm workspace")
             except (RuntimeError, Unsupported) as exc:
-                ctx.record("rejected", rank=i, reason=str(exc))
+                ctx.record("rejected", rank=i, fast_accum=fast_accum, reason=str(exc))
                 continue
             if cfg["token"] in seen:
                 continue
             seen.add(cfg["token"])
-            swizzle = I()
-            rc = function(plan.lib, "lt_swizzle", P, P)(plan.obj, C.byref(swizzle))
             ctx.record("recommended", rank=i, attributes=cfg["attributes"], bytes=used,
-                       token=cfg["token"], swizzle=None if rc else swizzle.value)
+                       token=cfg["token"], swizzle=cfg["swizzle"], fast_accum=fast_accum)
+            if fast_accum:
+                cfg["fast_accum"] = True
             yield Candidate("cublaslt", "upstream", cfg, (so,), used)
-        # Only auto mode grows the result buffer of the same Heuristic call.
+        # Increase only the result buffer of the same Heuristic call. An explicit
+        # user limit, including the bounded smoke setting, is always respected.
         if limit != "auto" or returned.value < requested:
             return
         requested *= 2
@@ -125,11 +154,15 @@ def tune(op, args, ctx):
 def load(op, candidate, ctx):
     import torch
     plan = Plan(op, ctx.root / candidate.files[0])
+    if op["precision"] == "FP8":
+        plan.check_mode(candidate.config.get("fast_accum", False))
     if plan.version != candidate.config["version"]:
         raise ValueError("cuBLASLt version differs")
 
     def restore():
         cfg, used = plan.algorithm(-1, candidate.config["token"])
+        if candidate.config.get("fast_accum"):
+            cfg["fast_accum"] = True
         if cfg != candidate.config or used != candidate.workspace or used > op["workspace"]:
             raise ValueError("algorithm identity or workspace differs")
 

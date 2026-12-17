@@ -34,6 +34,18 @@ struct Plan {
 }
 extern "C" size_t lt_version(){return cublasLtGetVersion();}
 extern "C" size_t lt_size(){return sizeof(cublasLtMatmulAlgo_t);}
+extern "C" int lt_fast_accum(Plan* p, int* value) {
+#if CUDART_VERSION >= 12000
+    int8_t mode = 0;
+    size_t written = 0;
+    OK(cublasLtMatmulDescGetAttribute(p->desc, CUBLASLT_MATMUL_DESC_FAST_ACCUM,
+                                     &mode, sizeof(mode), &written));
+    *value = int(mode);
+#else
+    *value = 0;
+#endif
+    return 0;
+}
 extern "C" void lt_close(Plan* p){delete p;}
 extern "C" int lt_open(int precision, int m, int n, int k, size_t cap,
                        uint32_t x_align, uint32_t w_align, Plan** out) {
@@ -73,9 +85,15 @@ extern "C" int lt_open(int precision, int m, int n, int k, size_t cap,
 #endif
 #if CUDART_VERSION >= 12000
     if(precision == 3) {
+#ifdef L1_AUTOTUNE_FP8_FAST
+        int8_t fast = 1;
+#else
         int8_t fast = 0;
+#endif
         OK(cublasLtMatmulDescSetAttribute(p->desc,CUBLASLT_MATMUL_DESC_FAST_ACCUM,&fast,sizeof(fast)));
     }
+#elif defined(L1_AUTOTUNE_FP8_FAST)
+    return CUBLAS_STATUS_NOT_SUPPORTED;
 #endif
     OK(cublasLtMatmulPreferenceCreate(&p->pref));
     OK(cublasLtMatmulPreferenceSetAttribute(p->pref,CUBLASLT_MATMUL_PREF_MAX_WORKSPACE_BYTES,&cap,sizeof(cap)));
@@ -114,7 +132,12 @@ extern "C" int lt_check(Plan* p, int index, void* token, size_t* bytes, int* det
     for (auto key : {CUBLASLT_ALGO_CONFIG_ID,CUBLASLT_ALGO_CONFIG_TILE_ID,CUBLASLT_ALGO_CONFIG_STAGES_ID,
                      CUBLASLT_ALGO_CONFIG_SPLITK_NUM,CUBLASLT_ALGO_CONFIG_REDUCTION_SCHEME}) {
         size_t written = 0;
-        OK(cublasLtMatmulAlgoConfigGetAttribute(&p->algo,key,&details[i++],sizeof(int),&written));
+        auto rc = cublasLtMatmulAlgoConfigGetAttribute(&p->algo,key,&details[i],sizeof(int),&written);
+        if (rc != CUBLAS_STATUS_SUCCESS) {
+            if (p->narrow && (i == 3 || (i == 4 && details[3] > 1))) return int(rc);
+            details[i] = -1;  // Optional reporting attribute, not a legality test.
+        }
+        ++i;
     }
     if (p->narrow && details[3] > 1 && details[4] != CUBLASLT_REDUCTION_SCHEME_COMPUTE_TYPE) return -2;
     return 0;

@@ -1,5 +1,6 @@
 """Agent-facing commands and evidence checks without a GPU or recorded winners."""
 import io
+from functools import lru_cache
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,10 +10,9 @@ from unittest.mock import patch
 from l1_autotune import pipeline, policy
 from l1_autotune.__main__ import main
 from l1_autotune.backends import Candidate, Context, Unsupported, cublaslt, cutlass, triton
-from l1_autotune.backends.cutlass_catalog import split_options
-from l1_autotune.contracts import digest, physical, read_config
+from l1_autotune.contracts import DEFAULT, digest, physical, read_config
 from l1_autotune.discovery import discovery_key
-from l1_autotune.evaluation import audit
+from l1_autotune.evaluation import audit, functional
 from l1_autotune.evaluation.numerics import check_evidence
 from l1_autotune import records
 from l1_autotune.records import code_id
@@ -21,13 +21,15 @@ from l1_autotune.runtime import identity
 
 class PolicyTests(unittest.TestCase):
     def setUp(self):
-        self.cfg = read_config()
+        self.cfg = read_config(DEFAULT.with_name("smoke.json"))
 
     def test_plan_cannot_change_contract_or_insert_winners(self):
         for plan in ({"measurement": {"peak": 0.8}}, {"precisions": ["INT4"]},
                      {"tools": {"cublaslt": {"token": "guess"}}},
+                     {"tools": {"cutlass": {"diagnostic_fast": True}}},
                      {"tools": {"cutlass": {"tile": [16, 32, 32]}}},
                      {"tools": {"triton": {"site": "layer_0"}}},
+                     {"tools": {"tvm": {"meta_schedule": {"space": "custom"}}}},
                      {"tools": {"cublaslt": {"recommendations": False}}},
                      {"tools": {"cutlass": {"integer_split_k": [1, 0]}}},
                      {"tools": {"cutlass": {"fp8_split_k": [2, 4], "split_k_policy": "underfilled"}}},
@@ -36,25 +38,37 @@ class PolicyTests(unittest.TestCase):
                 policy.apply(self.cfg, plan)
 
     def test_narrow_selection_without_mutating_defaults(self):
-        original_budget = self.cfg["budget"].copy()
         plan = dict(tools={"cutlass": {"precisions": ["BF16"]}}, budget={"search_s": 15}, reason="pilot")
         result = policy.apply(self.cfg, plan)
-        self.assertEqual(result["tools"], plan["tools"])
+        self.assertEqual(result["tools"], {"cutlass": dict(self.cfg["tools"]["cutlass"], precisions=["BF16"])})
         self.assertEqual(result["agent_reason"], "pilot")
-        self.assertEqual(result["budget"], dict(original_budget, search_s=15))
-        self.assertEqual(self.cfg["budget"], original_budget)
+        self.assertEqual(result["budget"], {"search_s": 15, "tool_timeout_s": 300})
+        self.assertEqual(self.cfg["budget"]["search_s"], 1200)
         self.assertEqual(len(self.cfg["tools"]), 3)
 
-    def test_unknown_tool_is_rejected_by_config_and_policy(self):
-        unknown = {"tools": {"unknown": {}}}
-        with patch("sys.stdin", io.StringIO(json.dumps(unknown))):
+    def test_partial_overrides_preserve_axes_and_explicit_scope(self):
+        defaults = read_config()
+        self.assertEqual(policy.apply(defaults, {"budget": {"search_s": 10}})["tools"], defaults["tools"])
+        override = {"tools": {"cutlass": {"profiler_iterations": 2}, "cutlass_evt": {}}}
+        with patch("sys.stdin", io.StringIO(json.dumps(override))):
+            cfg = read_config("-")
+        self.assertEqual(set(cfg["tools"]), {"cutlass", "cutlass_evt"})
+        self.assertEqual(cfg["tools"]["cutlass_evt"], defaults["tools"]["cutlass_evt"])
+        result = policy.apply(cfg, {"tools": {"cutlass": {"swizzle_size": [1]}}})
+        self.assertEqual(result["tools"]["cutlass"], dict(defaults["tools"]["cutlass"],
+                                                         profiler_iterations=2, swizzle_size=[1]))
+
+    def test_disabled_tool_has_no_import_or_config_path(self):
+        from importlib.util import find_spec
+        self.assertIsNone(find_spec("l1_autotune.backends.tvm"))
+        for name in ("tvm", "tilelang"):
+            with patch("sys.stdin", io.StringIO(json.dumps({"tools": {name: {}}}))):
+                with self.assertRaisesRegex(ValueError, "tools"):
+                    read_config("-")
             with self.assertRaisesRegex(ValueError, "tools"):
-                read_config("-")
-        with self.assertRaisesRegex(ValueError, "tools"):
-            policy.apply(self.cfg, unknown)
+                policy.apply(self.cfg, {"tools": {name: {}}})
 
     def test_plan_does_not_drop_an_existing_tool_limit(self):
-        self.cfg["tools"]["cublaslt"]["recommendations"] = 4
         selected = policy.apply(self.cfg, {"tools": {"cublaslt": {}}})
         self.assertEqual(selected["tools"]["cublaslt"]["recommendations"], 4)
         for value in (5, "auto"):
@@ -78,7 +92,8 @@ class PolicyTests(unittest.TestCase):
             with patch("sys.stdin", io.StringIO('{"tools":{"cutlass":{}}}')):
                 self.assertEqual(main(["probe", "--precision", "BF16", "--policy", "-"]), 0)
             plan = json.loads(out.getvalue())["plan"]
-            self.assertEqual(plan["tools"], {"cutlass": {}})
+            self.assertEqual(plan["tools"], {"cutlass": read_config()["tools"]["cutlass"]})
+            self.assertEqual(plan["projections"]["BF16"], "split")
             self.assertEqual(plan["requested"], ["BF16"])
             with self.assertRaises(ValueError):
                 main(["run", "--config", "-", "--policy", "-"])
@@ -91,7 +106,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(policy.eligibility(op, {}, {"available": False})[0], "missing")
         self.assertEqual(policy.eligibility(dict(op, precision="BF16"), {}, available)[0], "eligible")
 
-    def test_triton_cost_model_is_only_omitted_on_explicit_policy(self):
+    def test_triton_early_only_preserves_upstream_pruning_and_configs(self):
         kernel = SimpleNamespace(configs=[object(), object()], keys=["M", "N", "K"],
                                  early_config_prune=object(), fn=object(), perf_model=object())
         self.assertEqual(triton._matrix_tuner(kernel, "upstream"), (kernel, "P0"))
@@ -108,19 +123,198 @@ class PolicyTests(unittest.TestCase):
             with self.assertRaises(Unsupported):
                 triton._matrix_tuner(kernel, "early_only")
 
-    def test_optional_grid_cut_has_no_device_name_or_unknown_tile_fallback(self):
+    def test_triton_telemetry_uses_cuda_uuid_for_both_sources(self):
+        device = {"uuid": "0123456789abcdef0123456789abcdef"}
+        target = "GPU-01234567-89ab-cdef-0123-456789abcdef"
+        with patch.object(triton.subprocess, "check_output", return_value=f"{target}, 1234\n") as smi:
+            self.assertEqual(triton._sm_clock(device)["max_sm_mhz"], 1234)
+            self.assertEqual(smi.call_args.args[0][1:3], ["-i", target])
+            smi.return_value = "GPU-other, 999\n"
+            with self.assertRaisesRegex(RuntimeError, "UUID mismatch"):
+                triton._sm_clock(device)
+            smi.return_value = f"{target}, [N/A]\n"
+            nvml = SimpleNamespace(nvmlInit=lambda: None, nvmlShutdown=lambda: None, NVML_CLOCK_SM="sm",
+                                   NVMLError=RuntimeError,
+                                   nvmlDeviceGetHandleByUUID=lambda uuid: "handle" if uuid == target.encode() else None,
+                                   nvmlDeviceGetMaxClockInfo=lambda h, c: 987 if (h, c) == ("handle", "sm") else -1)
+            with patch.dict("sys.modules", pynvml=nvml):
+                self.assertEqual(triton._sm_clock(device), dict(uuid=target, max_sm_mhz=987, source="nvml"))
+                with patch.object(nvml, "nvmlInit", side_effect=OSError("NVML unavailable")), \
+                        self.assertRaisesRegex(triton._ClockUnavailable, "NVML unavailable"):
+                    triton._sm_clock(device)
+            with patch.dict("sys.modules", pynvml=None), self.assertRaises(triton._ClockUnavailable):
+                triton._sm_clock(device)
+
+    def test_triton_auto_uses_lazy_clock_and_only_retries_model_gaps(self):
         events = []
-        opts = dict(fp8_split_k=[1, 2, 4], split_k_policy="underfilled")
-        ctx = Context(None, {"sms": 20}, opts, lambda event, **kw: events.append(kw))
-        op = dict(precision="FP8", m=2048, n=4096)
-        self.assertEqual(split_options(op, ctx, [(128, 256)])["fp8_split_k"], [1])
-        self.assertEqual(events[-1]["min_ctas"], 256)
-        self.assertEqual(split_options(dict(op, m=1), ctx, [(128, 256)]), opts)
-        self.assertEqual(split_options(op, ctx, [(0, 0)]), opts)
-        self.assertEqual(split_options(op, ctx, []), opts)
-        self.assertEqual(opts["fp8_split_k"], [1, 2, 4])
-        ctx.options = dict(fp8_split_k=[1, 2, 4])
-        self.assertEqual(split_options(op, ctx, [(128, 256)]), ctx.options)
+        ctx = Context(None, {}, {}, lambda event, **kw: events.append((event, kw)))
+        entry = SimpleNamespace(configs=[], perf_model=object(), early_config_prune=None, configs_top_k=10)
+        fallback = SimpleNamespace(configs=[], perf_model=None, early_config_prune=None)
+        def original(attrs):
+            return [999]
+
+        model = SimpleNamespace(nvsmi=original)
+        model.get_clock_rate_in_khz = lru_cache()(lambda: model.nvsmi(["clocks.max.sm"])[0] * 1000)
+        self.assertEqual(model.get_clock_rate_in_khz(), 999000)
+
+        def search(launch):
+            return triton._search_matrix(entry, ctx, False, launch)
+
+        with patch.dict("sys.modules", {"kernels.matmul_perf_model": model}), \
+                patch.object(triton, "_matrix_sources", return_value={}), \
+                patch.object(triton, "_sm_clock", return_value=dict(max_sm_mhz=1234)) as clock:
+            self.assertIs(search(lambda k: k)[0], entry)
+            clock.assert_not_called()
+            self.assertEqual(search(lambda k: model.get_clock_rate_in_khz())[0], 1234000)
+            self.assertEqual(events[-2], ("triton_clock", dict(adapter="host_uuid", fast_accum=False, max_sm_mhz=1234)))
+            self.assertIs(model.nvsmi, original)
+            self.assertEqual(model.get_clock_rate_in_khz(), 999000)
+            clock.side_effect = triton._ClockUnavailable("N/A")
+            calls = []
+
+            def launch(kernel):
+                calls.append(kernel)
+                return model.get_clock_rate_in_khz() if kernel is entry else "winner"
+
+            with patch.object(triton, "_matrix_tuner", side_effect=lambda k, p:
+                              (entry, "P0") if p == "upstream" else (fallback, "P1")):
+                events.clear()
+                self.assertEqual(search(launch), ("winner", fallback, "P1"))
+                self.assertEqual(calls, [entry, fallback])
+                self.assertEqual([e for e, _ in events], ["capability_gap", "native"])
+                self.assertEqual(events[-1][1]["level"], "P1")
+                self.assertIs(model.nvsmi, original)
+                clock.side_effect = RuntimeError("dtype not supported")
+                with self.assertRaisesRegex(RuntimeError, "dtype not supported"):
+                    search(launch)
+                ctx.options["pruning"] = "upstream"
+                clock.side_effect = triton._ClockUnavailable("N/A")
+                with self.assertRaises(triton._ClockUnavailable):
+                    search(launch)
+                ctx.options["pruning"] = "early_only"
+                self.assertEqual(search(launch), ("winner", fallback, "P1"))
+                self.assertEqual(calls, [entry, fallback, entry, entry, fallback])
+
+                def reject_dtype():
+                    raise RuntimeError("dtype not supported")
+
+                model.get_max_tensorcore_tflops = reject_dtype
+                ctx.options.clear()
+                result = search(lambda k: reject_dtype() if k is entry else "winner")
+                self.assertEqual(result, ("winner", fallback, "P1"))
+
+                def bandwidth():
+                    return props["mem_bus_width"] * props["mem_clock_rate"]
+
+                def estimate(throughput=1):
+                    return 1 / throughput + 1 / bandwidth()
+
+                model.get_dram_gbps = bandwidth
+                model.estimate_matmul_time = estimate
+                for props in ({}, {"mem_bus_width": 1}, {"mem_bus_width": 1, "mem_clock_rate": 0}):
+                    self.assertEqual(search(lambda k: estimate() if k is entry else "winner")[2], "P1")
+                    self.assertIn("DRAM", events[-2][1]["reason"])
+                events.clear()
+                props = {"mem_bus_width": 1, "mem_clock_rate": 1}
+                with self.assertRaises(ZeroDivisionError):
+                    search(lambda k: estimate(0) if k is entry else "winner")
+                with self.assertRaises(KeyError):
+                    search(lambda k: {}["mem_clock_rate"] if k is entry else "winner")
+                self.assertEqual(events, [])
+
+    def test_policy_cannot_increase_split_scope(self):
+        with self.assertRaisesRegex(ValueError, "bf16_split_k"):
+            policy.apply(self.cfg, {"tools": {"cutlass": {"bf16_split_k": [1, 2]}}})
+
+    def test_per_phase_tool_options_narrowing_and_discovery_isolation(self):
+        import tempfile
+        from pathlib import Path
+        from l1_autotune import discovery
+        defaults = read_config()
+        plan = {
+            "tools": {
+                "cutlass": {
+                    "prefill": {"bf16_split_k": [1, 2], "integer_split_k": [1, 2], "fp8_split_k": [1, 2],
+                                "stream_k_splits": [1, 2], "schedule_extensions": False},
+                    "decode": {"bf16_split_k": [1, 2, 4, 8, 16, 32]},
+                },
+                "cublaslt": {},
+                "triton": {"prefill": {"pruning": "upstream"}, "decode": {"pruning": "early_only"}},
+            },
+            "reason": "Prefill skips large Split-K; Decode retains full Split-K",
+        }
+        applied = policy.apply(defaults, plan)
+        cut_opts = applied["tools"]["cutlass"]
+        self.assertEqual(policy.tool_options(cut_opts, "prefill")["bf16_split_k"], [1, 2])
+        self.assertFalse(policy.tool_options(cut_opts, "prefill")["schedule_extensions"])
+        self.assertEqual(policy.tool_options(cut_opts, "decode")["bf16_split_k"], [1, 2, 4, 8, 16, 32])
+        self.assertTrue(policy.tool_options(cut_opts, "decode")["schedule_extensions"])
+
+        # Cannot expand prefill's narrowed ceiling via top-level or phase block; CAN narrow decode or global within both.
+        with self.assertRaisesRegex(ValueError, "bf16_split_k"):
+            policy.apply(applied, {"tools": {"cutlass": {"bf16_split_k": [1, 2, 4]}}})
+        with self.assertRaisesRegex(ValueError, "bf16_split_k"):
+            policy.apply(applied, {"tools": {"cutlass": {"prefill": {"bf16_split_k": [1, 2, 4]}}}} )
+        with self.assertRaisesRegex(ValueError, "schedule_extensions"):
+            policy.apply(applied, {"tools": {"cutlass": {"prefill": {"schedule_extensions": True}}}})
+        narrow_both = policy.apply(applied, {"tools": {"cutlass": {"bf16_split_k": [1]}}})
+        self.assertEqual(policy.tool_options(narrow_both["tools"]["cutlass"], "prefill")["bf16_split_k"], [1])
+        self.assertEqual(policy.tool_options(narrow_both["tools"]["cutlass"], "decode")["bf16_split_k"], [1])
+        decode_only = policy.apply(applied, {"tools": {"cutlass": {"phases": ["decode"], "bf16_split_k": [1, 2, 4, 8]}}})
+        self.assertEqual(policy.eligibility(dict(precision="BF16", family="matrix", phase="prefill"),
+                                            decode_only["tools"]["cutlass"], {"available": True, "families": ["matrix"]})[0],
+                         "excluded")
+        with self.assertRaisesRegex(ValueError, "phases"):
+            policy.apply(decode_only, {"tools": {"cutlass": {"phases": ["prefill", "decode"]}}})
+        for invalid in ({"cutlass": {"phases": ["unknown"]}},
+                        {"cutlass": {"prefill": {"phases": ["prefill"]}}},
+                        {"cutlass": {"prefill": {"decode": {}}}}):
+            with self.assertRaises(ValueError):
+                policy.validate(invalid)
+
+        # Identical-shape M=1 lm_head: uniform tools still share one discovery_key, while phase-specific tools isolate keys.
+        head_pre = dict(precision="BF16", family="matrix", phase="prefill", m=1, n=128256, k=4096, workspace=1 << 20)
+        head_dec = dict(head_pre, phase="decode")
+        self.assertEqual(discovery_key(head_pre, "cublaslt", applied["tools"]["cublaslt"]),
+                         discovery_key(head_dec, "cublaslt", applied["tools"]["cublaslt"]))
+        self.assertEqual(discovery_key(head_pre, "cublaslt", applied["tools"]["cublaslt"]),
+                         discovery_key(head_pre, "cublaslt"))
+        k_pre = discovery_key(head_pre, "cutlass", cut_opts)
+        k_dec = discovery_key(head_dec, "cutlass", cut_opts)
+        self.assertNotEqual(k_pre, k_dec)
+        self.assertNotEqual(discovery_key(head_pre, "cutlass", decode_only["tools"]["cutlass"]),
+                            discovery_key(head_dec, "cutlass", decode_only["tools"]["cutlass"]))
+
+        # _invoke passes resolved per-phase options to tune(), and audit._check_sources enforces per-phase schedule_extensions.
+        seen_opts = {}
+        reg = dict(config=applied, schema=8, environment={"device": {}, "tools": {"cutlass": {"available": True}}})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "results.jsonl").write_text("")
+            fake_mod = SimpleNamespace(tune=lambda op_, args_, ctx_: (seen_opts.setdefault(op_["phase"], dict(ctx_.options)) and ()))
+            with patch.object(discovery.hardware, "module", return_value=fake_mod):
+                discovery._invoke(root, "cutlass", reg, head_pre, (), 30, 0.0)
+                discovery._invoke(root, "cutlass", reg, head_dec, (), 30, 0.0)
+        self.assertEqual(seen_opts["prefill"]["bf16_split_k"], [1, 2])
+        self.assertNotIn("prefill", seen_opts["prefill"])
+        self.assertEqual(seen_opts["decode"]["bf16_split_k"], [1, 2, 4, 8, 16, 32])
+
+        from l1_autotune.backends.cutlass import nomination
+        variant_cfg = dict(kernel="cutlass_identity2_bf16", transpose=False, output_order="row",
+                           split=1, parallel=False, stream_k=False, swizzle=1, raster="heuristic",
+                           cluster=[1, 1, 1, 1, 1, 1], tile=[64, 64, 32], stages=3,
+                           schedule_variant=True, compile_swizzle="Identity2", level="P1", library_sha256="lib1")
+        impl = dict(backend="cutlass", source="official_template", config=variant_cfg,
+                    files=["lib.so"], sha256={"lib.so": "lib1"}, workspace=0)
+        reg_audit = dict(config=applied, schema=8,
+                         environment={"tools": {"cutlass": {"library_sha256": "lib1",
+                                                            "schedules": {"cutlass_identity2_bf16": {"variant": True, "swizzle": "Identity2"}}}}})
+        ev = {k_dec: {("lib1", nomination(variant_cfg))}, k_pre: {("lib1", nomination(variant_cfg))}}
+        audit._check_sources(None, {"discovery": {k_dec: {"backend": "cutlass", "implementations": [impl]}}},
+                             ev, {k_dec: head_dec}, reg_audit)
+        with self.assertRaisesRegex(ValueError, "schedule variant not authorized"):
+            audit._check_sources(None, {"discovery": {k_pre: {"backend": "cutlass", "implementations": [impl]}}},
+                                 ev, {k_pre: head_pre}, reg_audit)
 
     def test_config_edits_do_not_change_core(self):
         with patch("l1_autotune.records.file_hash", side_effect=lambda p: p.name) as hashed:
@@ -157,7 +351,7 @@ class AuditTests(unittest.TestCase):
                      baseline={"backend": "model"})
         capture = dict(groups={self.key: group}, request={"observed_contracts": 3})
         self.state = dict(capture={"BF16": capture}, discovery={}, formal={}, replay={})
-        self.reg = dict(schema=records.SCHEMA, config=dict(precisions=["BF16"], tools={"cublaslt": {}}),
+        self.reg = dict(schema=2, config=dict(precisions=["BF16"], tools={"cublaslt": {}}),
                         environment=dict(device={"sms": 20}, tools={
                             "cublaslt": dict(available=True, families=["matrix"])}))
 
@@ -195,8 +389,22 @@ class AuditTests(unittest.TestCase):
             self.assertEqual(report["observations"][uid][0]["requested"], ["--split_k_mode=parallel"])
             row.update(exit=0, sha256="expected")
             with patch.object(audit, "file_hash", return_value="changed"):
+                self.assertFalse(audit.coverage(Path("."), self.reg, self.state, False, deep=False)["source_audit"])
                 with self.assertRaisesRegex(ValueError, "CSV changed"):
                     audit.coverage(Path("."), self.reg, self.state, True)
+
+    def test_functional_requires_separate_evidence_even_for_the_first_lt_token(self):
+        data = dict(backend="cublaslt", config={"token": "same", "level": "P0"},
+                    source="upstream", sha256={}, files=[], workspace=0)
+        group = self.state["capture"]["BF16"]["groups"][self.key]
+        group["baseline"] = dict(data, source="baseline")
+        self.state["discovery"][self.uid] = dict(backend="cublaslt", status="returned", implementations=[data])
+        self.state["validation"] = {(self.key, identity(data), "baseline"): dict(
+            event="validated", backend="cublaslt", graph_input="a/0", numeric={"a/0": {}})}
+        with patch.object(functional, "rows", return_value=[]):
+            report = functional.summary(None, self.reg, self.state)
+        self.assertEqual(report["failures"]["missing_validation"], 1)
+        self.assertFalse(report["validated"])
 
     def test_full_forward_checks_every_call_without_fallback(self):
         expected = dict(steps=2, kv_length=9, tokens="frozen")
@@ -214,7 +422,7 @@ class AuditTests(unittest.TestCase):
                 pipeline._static_forward({"sites": ["a"]}, "BF16", original, table)
 
     def comparison(self):
-        self.reg["runtime"] = "test"
+        self.reg.update(schema=3, runtime="test")
         self.reg["config"]["measurement"] = policy = read_config()["measurement"]
         group = self.state["capture"]["BF16"]["groups"][self.key]
         base = dict(backend="model", config={}, source="baseline", sha256={}, workspace=0, files=[])
@@ -249,6 +457,57 @@ class AuditTests(unittest.TestCase):
         with patch.object(audit, "rows", return_value=self.rows):
             return pipeline.build_table(None, self.reg, self.state)
 
+    def test_projection_table_requires_every_layer_and_matching_site(self):
+        from l1_autotune.contracts import binding_key
+        group, screen, formal, replay = self.comparison()
+        self.reg["schema"] = 5
+        key = binding_key(self.op, "a")
+        group["role"] = "a"
+        group["calls"] = [["layer.0.a", 0], ["layer.1.a", 0]]
+        for record in (group["inputs"], formal["numeric"], screen["numeric"]):
+            record.pop("b/0", None)
+        screen["key"] = key
+        formal.update(capture_sha256=digest(group), screen_sha256={screen["id"]: digest(screen)},
+                      qualified={screen["id"]: 2})
+        replay["formal_sha256"] = digest(formal)
+        for data in (self.state["capture"]["BF16"]["groups"], self.state["formal"], self.state["replay"]):
+            data[key] = data.pop(self.key)
+        table, _, _ = self.build()
+        self.assertEqual(table["entries"][key]["role"], "a")
+        formal["qualified"][screen["id"]] = 1
+        with self.assertRaisesRegex(ValueError, "qualification"):
+            self.build()
+        group["calls"][1][0] = "layer.1.b"
+        with self.assertRaisesRegex(ValueError, "projection"):
+            self.build()
+
+    def test_winner_role_timings_have_separate_inputs(self):
+        _, screen, formal, replay = self.comparison()
+        self.reg["schema"] = 4
+        with self.assertRaisesRegex(ValueError, "role replay"):
+            self.build()
+        samples = dict(replay["timing"]["samples_ms"])
+        samples[screen["id"]] = [0.7] * 7
+        replay["additional_inputs"] = {"b/0": dict(replay["timing"], samples_ms=samples)}
+        with patch.object(audit, "rows", return_value=self.rows):
+            group = audit.coverage(None, self.reg, self.state, True)["groups"][self.key]
+        self.assertEqual(group["role_timings"]["b/0"]["p50_ms"], 0.7)
+        self.assertEqual(group["role_timings"]["a/0"]["p50_ms"], 0.9)
+        self.assertEqual(group["tools"]["cublaslt"]["stages"]["P0"],
+                         dict(exported=1, screened=1, formal=1, replay=1, selected=1))
+        replay["additional_inputs"]["b/0"]["samples_ms"].pop(formal["baseline"])
+        with self.assertRaisesRegex(ValueError, "timing"):
+            self.build()
+
+    def test_final_heuristic_truncation_is_per_mode(self):
+        self.comparison()
+        for regular, fast in ((True, False), (False, False), (False, True)):
+            queries = [dict(self.rows[0], fast_accum=m, possibly_truncated=t)
+                       for m,t in [(False, True), (False, regular), (True, fast)]]
+            with patch.object(audit, "rows", return_value=queries + self.rows[1:]):
+                info = audit.coverage(None, self.reg, self.state, True)
+            self.assertEqual(info["tools"]["cublaslt"]["possibly_truncated"], regular or fast)
+
     def test_missing_nomination_screen_or_replay_binding_fails_closed(self):
         _, screen, _, replay = self.comparison()
         table, decisions, coverage = self.build()
@@ -265,10 +524,13 @@ class AuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different comparison"):
             self.build()
 
-    def test_screens_require_actual_checks_and_timing(self):
-        _, screen, _, _ = self.comparison()
+    def test_old_screens_still_require_actual_checks_and_timing(self):
+        _, screen, formal, replay = self.comparison()
+        self.reg["schema"] = 2
+        del screen["input"], formal["capture_sha256"], formal["screen_sha256"]
+        replay["formal_sha256"] = digest(formal)
         self.build()
-        self.rows[-1] = dict(event="screen", key=self.key, id=screen["id"], input=screen["input"])
+        self.rows[-1] = dict(event="screen", key=self.key, id=screen["id"])
         with self.assertRaisesRegex(ValueError, "numeric"):
             self.build()
         self.rows[-1] = screen

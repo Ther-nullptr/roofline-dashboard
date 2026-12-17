@@ -8,6 +8,28 @@ from . import hardware, pipeline, policy, runtime
 from .contracts import DEFAULT, ROUTES, read_config
 
 
+def _summary(entry):
+    op, impl = entry["contract"], entry["implementation"]
+    cfg = impl["config"]
+    row = {field: op[field] for field in ("precision", "phase", "family", "m", "n", "k")}
+    if entry.get("role"):
+        row["role"] = entry["role"]
+    row.update(backend=impl["backend"], source=impl["source"], level=cfg.get("level"), status=entry["status"])
+    if op["family"] != "matrix":
+        return row
+    if op["precision"] == "FP8" and impl["backend"] in ("cutlass", "cutlass_evt", "cublaslt"):
+        row["accumulation"] = "FastAccum" if cfg.get("fast_accum") else "regular"
+    if impl["backend"] == "cublaslt":
+        row.update(zip(("algo_id", "tile_id", "stages_id", "split", "reduction"), cfg["attributes"]))
+        row["cta_swizzle"] = cfg.get("swizzle")
+    if impl["backend"] in ("cutlass", "cutlass_evt"):
+        row.update({k: cfg[k] for k in ("kernel", "origin", "tile", "stages", "compile_swizzle",
+                                        "stream_k", "split", "parallel") if k in cfg})
+        if "swizzle" in cfg:
+            row.update(reported_swizzle=cfg["swizzle"], reported_raster=cfg["raster"])
+    return row
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python3 -B -m l1_autotune")
     commands = parser.add_subparsers(required=True, dest="command")
@@ -18,11 +40,15 @@ def main(argv=None):
         cmd.add_argument("--precision", choices=ROUTES, help="run just this precision")
         if action != "probe":
             cmd.add_argument("--name", help="new directory name under runs/")
+        if action == "run":
+            cmd.add_argument("--functional", action="store_true",
+                             help="smoke only: load and check native results in a fresh process, without ranking or a table")
     for action in ("resume", "verify"):
         cmd = commands.add_parser(action)
         cmd.add_argument("run", type=Path)
         if action == "verify":
             cmd.add_argument("--execute", action="store_true", help="also execute the table on real CUDA inputs")
+            cmd.add_argument("--linear-core", action="store_true", help="time frozen matrix calls in two CUDA processes")
             cmd.add_argument("--details", action="store_true", help="include coverage by contract and tool")
     lookup = commands.add_parser("lookup")
     lookup.add_argument("table", type=Path)
@@ -40,29 +66,33 @@ def main(argv=None):
             report = hardware.probe(config)
             result = dict(**report, plan=hardware.preview(config, report))
         else:
-            run_dir = pipeline.register(config, args.name, inspect=args.command == "inspect")
-            result = pipeline.run(run_dir)
+            result = pipeline.run(pipeline.register(config, args.name, inspect=args.command == "inspect",
+                                                    functional=getattr(args, "functional", False)))
     elif args.command == "resume":
         result = pipeline.run(args.run.resolve(), resume=True)
     elif args.command == "verify":
         result = pipeline.verify(args.run.resolve(), details=args.details)
+        if args.linear_core:
+            from .evaluation import linear_core
+            if result.get("mode") or result["missing"]:
+                raise ValueError("Linear Core requires a published matrix table")
+            result["linear_core"] = linear_core.verify(args.run.resolve())
         if args.execute:
-            if result.get("mode") == "inspect":
+            if result.get("mode") in ("inspect", "functional"):
                 raise ValueError("this run has no deployment table. Use verify without --execute.")
             result["execution"] = pipeline.execute_table(args.run.resolve())
     elif args.key:
         result = runtime.lookup(args.table, args.key)
     else:
         entries = json.loads(args.table.read_text())["entries"]
-        result = {k: {**{field: e["contract"][field] for field in ("precision", "phase", "family", "m", "n", "k")},
-                      "backend": e["implementation"]["backend"], "source": e["implementation"]["source"],
-                      "level": e["implementation"]["config"].get("level"), "status": e["status"]}
-                  for k, e in entries.items()}
+        result = {k: _summary(e) for k, e in entries.items()}
     print(json.dumps(result, indent=2, ensure_ascii=False))
     if result.get("mode") == "inspect":
         return 2 if result["missing"] or not result["groups"] else 0
+    if result.get("mode") == "functional":
+        return 2 if result["missing"] or result["failures"] or not result["validated"] else 0
     if args.command in ("run", "resume", "verify") and (
-            result["missing"] or not result["entries"] or result["decisions"].get("unverified")):
+            result["missing"] or not result["entries"] or result["entries"] != sum(result["decisions"].values())):
         return 2
     return 0
 

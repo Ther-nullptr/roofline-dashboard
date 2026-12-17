@@ -25,6 +25,15 @@ def digest(value):
     return hashlib.sha256(encode(value).encode()).hexdigest()
 
 
+def role_for(op, site):
+    return site.rsplit(".", 1)[-1] if op["family"] == "matrix" and site else None
+
+
+def binding_key(op, role=None):
+    # Only deployment and numerical qualification depend on the projection.
+    return digest([op, role]) if role else digest(op)
+
+
 def file_hash(path):
     h = hashlib.sha256()
     with Path(path).open("rb") as stream:
@@ -42,10 +51,16 @@ def read_config(path=DEFAULT):
         if not isinstance(cfg.get(key, {}), dict) or set(cfg.get(key, {})) - set(defaults[key]):
             raise ValueError(f"unknown {key} option")
         cfg[key] = {**defaults[key], **cfg.get(key, {})}
+    if "tools" in cfg:
+        cfg["tools"] = policy.select_tools(defaults["tools"], cfg["tools"])
     cfg = {**defaults, **cfg}
     if cfg["model"] != defaults["model"]:
         raise ValueError("this model adapter requires Llama-3-8B")
     policy.validate(cfg["tools"])
+    if type(cfg["allow_fp8_fast_accum"]) is not bool:
+        raise ValueError("allow_fp8_fast_accum must be boolean")
+    if type(cfg["adaptive_screen"]) is not bool:
+        raise ValueError("adaptive_screen must be boolean")
     for field in ("precisions", "families", "merged_projections"):
         values = cfg[field]
         if (not isinstance(values, list) or not all(isinstance(v, str) for v in values)
@@ -66,7 +81,7 @@ def read_config(path=DEFAULT):
         if key in ("tie", "drift", "relative_l2", "peak"):
             if type(num) not in (int, float) or not 0 < num < 1:
                 raise ValueError(f"invalid fraction {key}")
-        elif type(num) is not int or num < (0 if key == "offset" else 1):
+        elif type(num) is not int or num < (0 if key in ("offset", "drift_retries") else 1):
             raise ValueError(f"invalid count {key}")
     if type(cfg["limit_per_family_phase"]) is not int or cfg["limit_per_family_phase"] < 0:
         raise ValueError("limit_per_family_phase must be a non-negative integer")
@@ -96,7 +111,7 @@ def layout(tensor):
                 dtype=str(tensor.dtype).split(".")[-1], alignment=min(ptr & -ptr, 256))
 
 
-def contract(precision, phase, family, m, n, k, args, workspace):
+def contract(precision, phase, family, m, n, k, args, workspace, *, allow_fp8_fast_accum=False):
     acc, recipe, steps = ROUTES[precision]
     matrix = family == "matrix"
     if not matrix and family not in steps:
@@ -110,6 +125,8 @@ def contract(precision, phase, family, m, n, k, args, workspace):
                 recipe=recipe, inputs=[layout(t) for t in args], workspace=workspace,
                 accumulator=acc if matrix else None,
                 boundary="prepacked_to_bf16_rne" if matrix else "activation_step")
+    if matrix and precision == "FP8" and allow_fp8_fast_accum:
+        op["allow_fp8_fast_accum"] = True
     shape, dtype = output_spec(op)
     op["output"] = dict(shape=list(shape), dtype=dtype, layout="contiguous")
     return op
@@ -127,9 +144,11 @@ def output_spec(op):
     }[op["family"]]
 
 
-def physical(op):
+def physical(op, backend=None):
     """Account for one reusable slab and the FP32 rescaling buffer, in bytes."""
     p, rows, n = op["precision"], op["m"], op["n"]
+    if backend == "cutlass_evt" and op["family"] == "matrix":
+        return dict(op, staging=0, slabs=1, path="fused_bf16")
     if op["family"] != "matrix" or p == "BF16":
         return dict(op, staging=0, slabs=1)
     per_row = n * (8 if p.startswith("INT") else 4)
@@ -146,7 +165,7 @@ def physical(op):
 
 def blocks(op, args):
     """Matrix input order is A,W,sA,sW[,A_K16,W_K16]. Tool inputs exclude global scales."""
-    if op["family"] != "matrix" or op["precision"] == "BF16":
+    if op.get("path") == "fused_bf16" or op["family"] != "matrix" or op["precision"] == "BF16":
         yield args
         return
     for i in range(op["slabs"]):

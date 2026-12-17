@@ -15,7 +15,57 @@ static const cl::Manifest* registry() {
     return rc == Status::kSuccess ? &manifest : nullptr;
 }
 
+// Require the same partial type and reduction that execute() will bind.
+static const char* parallel_type(const cl::Operation* op) {
+    if (op->description().kind != cl::OperationKind::kGemm) return "-";
+    auto& d = static_cast<const cl::GemmDescription&>(op->description());
+    using T = cl::NumericTypeID;
+    const auto acc = d.tile_description.math_instruction.element_accumulator;
+    if (d.A.element != d.B.element) return "-";
+    const char* type = nullptr;
+    if (d.A.element == T::kBF16 && d.D.element == T::kBF16 && acc == T::kF32) type = "BF16";
+    if (d.D.element == T::kS32 && acc == T::kS32) {
+        if (d.A.element == T::kS8) type = "INT8";
+        if (d.A.element == T::kS4) type = "INT4";
+    }
+    if (!type) return "-";
+    const cl::ReductionFunctionalKey key(cl::Provider::kCUTLASS,acc,acc,d.D.element,d.element_epilogue);
+    auto& table = cl::Singleton::get().operation_table.reduction_operations;
+    return table.count(key) && cl::find_gemm_operation_for_parallel_reduction(op) ? type : "-";
+}
+
 // Read-only inventory. Only a timed Profiler row can nominate an operation.
+static std::string operation_route(const cl::Operation* op) {
+    auto& base = op->description();
+    using T = cl::NumericTypeID;
+#ifdef HAS_BLOCK
+    if (base.kind == cl::OperationKind::kBlockScaledGemm) {
+        std::string name(base.name);
+        if (name.find("ue4m3xf4") != std::string::npos && name.find("vs16") != std::string::npos)
+            return "NVFP4:*";
+        return "-";
+    }
+#endif
+    if (base.kind != cl::OperationKind::kGemm) return "-";
+    auto& d = static_cast<const cl::GemmDescription&>(base);
+    if (d.gemm_kind != cl::GemmKind::kUniversal || d.A.element != d.B.element ||
+        d.A.layout != cl::LayoutTypeID::kRowMajor || d.B.layout != cl::LayoutTypeID::kColumnMajor)
+        return "-";
+    const auto acc = d.tile_description.math_instruction.element_accumulator;
+    const char* p = nullptr;
+    if (d.A.element == T::kBF16 && d.D.element == T::kBF16 && acc == T::kF32) p = "BF16";
+    else if (d.A.element == T::kS8 && d.D.element == T::kS32 && acc == T::kS32) p = "INT8";
+    else if (d.A.element == T::kS4 && d.D.element == T::kS32 && acc == T::kS32) p = "INT4";
+#ifdef HAS_FE4M3
+    else if (d.A.element == T::kFE4M3 && d.D.element == T::kF32 && acc == T::kF32) p = "FP8";
+#endif
+    else if (d.A.element == T::kBF16 && d.D.element == T::kF32 && acc == T::kF32) return "-";
+    else return "*:*";
+    if (d.D.layout == cl::LayoutTypeID::kRowMajor) return std::string(p) + ":row";
+    if (d.D.layout == cl::LayoutTypeID::kColumnMajor) return std::string(p) + ":column";
+    return std::string(p) + ":*";
+}
+
 extern "C" const char* manifest_inventory() {
     auto* manifest = registry();
     if (!manifest) return nullptr;
@@ -29,8 +79,24 @@ extern "C" const char* manifest_inventory() {
             && d.kind != cl::OperationKind::kBlockScaledGemm
 #endif
         ) continue;
-        auto& t = d.tile_description.threadblock_shape;
-        rows << d.name << '\t' << t.m() << '\t' << t.n() << '\n';
+        auto& td = d.tile_description;
+        auto& t = td.threadblock_shape;
+        auto& w = td.warp_count;
+        auto& inst = td.math_instruction.instruction_shape;
+        int cm = 1, cn = 1, ck = 1;
+#if defined(HAS_TD_CLUSTER) || defined(HAS_CLUSTER)
+        // Preserve 0 for dynamic clusters so Python never assumes a 1x1x1 CTA grid.
+        cm = td.cluster_shape.m();
+        cn = td.cluster_shape.n();
+        ck = td.cluster_shape.k();
+#else
+        if (std::string(d.name).rfind("cutlass3x_", 0) == 0) cm = cn = ck = 0;
+#endif
+        rows << d.name << '\t' << t.m() << '\t' << t.n() << '\t' << parallel_type(op.get())
+             << '\t' << operation_route(op.get()) << '\t' << t.k() << '\t' << td.threadblock_stages
+             << '\t' << w.m() << ',' << w.n() << ',' << w.k()
+             << '\t' << inst.m() << ',' << inst.n() << ',' << inst.k()
+             << '\t' << cm << ',' << cn << ',' << ck << '\n';
     }
     inventory = rows.str();
     return inventory.c_str();
@@ -49,6 +115,7 @@ int execute(const cl::Operation* op, Args& a, const int* v, const void* x, const
             void* out, void* workspace, size_t* bytes, cudaStream_t stream, int query) {
     const int m=v[0], n=v[1], k=v[2], split=v[4];
     const bool transpose=v[3], parallel=v[5];
+    if (parallel && v[6]) return -8;  // Stream-K owns its reduction.
     auto* gemm = parallel ? cl::find_gemm_operation_for_parallel_reduction(op) : op;
     if (!gemm) return -2;
     cl::GemmUniversalConfiguration c{};

@@ -4,18 +4,35 @@
   "dataset": "${L1_WIKITEXT}",
   "load": {"batch": 1, "prefill": 2048, "decode": 2, "offset": 3072},
   "precisions": ["BF16", "INT8", "INT4", "FP8", "NVFP4"],
-  "merged_projections": ["FP8", "NVFP4"],
+  "allow_fp8_fast_accum": true,
+  "merged_projections": ["NVFP4"],
   "families": [],
   "limit_per_family_phase": 0,
   "workspace_mib": null,
   "tools": {
-    "cutlass": {"integer_split_k": [1, 2, 4, 8, 16, 32], "fp8_split_k": [1, 2, 4, 8, 16, 32]},
+    "cutlass": {
+      "nvmmh": true,
+      "profiler_batch_size": 64,
+      "schedule_extensions": true,
+      "bf16_split_k": [1, 2, 4, 8, 16, 32],
+      "integer_split_k": [1, 2, 4, 8, 16, 32],
+      "fp8_split_k": [1, 2, 4, 8, 16, 32],
+      "stream_k_splits": [1, 2, 4, 8, 16, 32],
+      "swizzle_size": [1, 2, 4, 8],
+      "raster_order": ["heuristic", "along_m", "along_n"]
+    },
+    "cutlass_evt": {
+      "nvmmh": true,
+      "schedule_extensions": true,
+      "stream_k_splits": [1, 2, 4, 8, 16, 32]
+    },
     "cublaslt": {"recommendations": "auto"},
     "triton": {}
   },
-  "budget": {"tool_timeout_s": 1200, "search_s": 64800},
+  "budget": {"tool_timeout_s": 7200, "search_s": 64800},
+  "adaptive_screen": true,
   "measurement": {
     "warmup": 3, "settle_ms": 400, "screen": 7, "formal": 21, "replay": 7, "per_tool": 2,
-    "tie": 0.01, "drift": 0.20, "points": 512, "relative_l2": 0.0045, "peak": 0.009
+    "tie": 0.01, "drift": 0.20, "drift_retries": 1, "points": 512, "relative_l2": 0.0045, "peak": 0.009
   }
 }

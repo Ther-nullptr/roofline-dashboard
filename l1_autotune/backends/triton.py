@@ -1,12 +1,17 @@
 """Run the decorated upstream GEMM as a unit, or autotune a named project template."""
+from contextlib import contextmanager
 import ctypes as C
 from hashlib import sha256
 import importlib
 import importlib.metadata
 import importlib.util
+import inspect
 import math
+import os
 from pathlib import Path
 import re
+import subprocess
+from uuid import UUID
 import weakref
 
 from . import Candidate, Unsupported
@@ -14,18 +19,58 @@ from .host import I, P, function, stream
 from ..contracts import output_spec, file_hash
 from ..hardware import driver
 
-OPTIONS = {"pruning": lambda v: v in ("upstream", "early_only")}
+OPTIONS = {"pruning": lambda v: v in ("auto", "upstream", "early_only")}
 
 
 def _matrix_sources():
     # Inspect the optional distribution without importing its CUDA decorators
-    # into the capture or inference process.
+    # into the capture or inference process. Support newer commits where helper modules evolved.
     spec = importlib.util.find_spec("kernels")
     for path in (spec and spec.submodule_search_locations) or ():
-        files = [Path(path) / name for name in ("matmul.py", "matmul_perf_model.py")]
-        if all(p.is_file() for p in files):
+        root = Path(path)
+        if (root / "matmul.py").is_file():
+            files = sorted(p for p in root.glob("matmul*.py") if p.is_file())
             return {p.name: file_hash(p) for p in files}
     return {}
+
+
+class _ClockUnavailable(RuntimeError):
+    """Neither UUID-addressed telemetry source reported the maximum SM clock."""
+
+
+def _sm_clock(device):
+    # CUDA ordinals can be remapped independently of nvidia-smi's device order.
+    target = "GPU-" + str(UUID(device["uuid"]))
+    try:
+        row = subprocess.check_output(
+            ["nvidia-smi", "-i", target, "--query-gpu=uuid,clocks.max.sm",
+             "--format=csv,noheader,nounits"], text=True, timeout=5, stderr=subprocess.PIPE)
+        actual, value = map(str.strip, row.split(","))
+        if actual.lower() != target.lower():
+            raise RuntimeError(f"SM clock UUID mismatch: expected {target}, received {actual}")
+        mhz = int(value)
+        if mhz > 0:
+            return dict(uuid=target, max_sm_mhz=mhz, source="nvidia-smi")
+        reason = f"invalid SM clock {value}"
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        reason = str(exc)
+
+    try:
+        import pynvml as nvml
+    except (ImportError, OSError) as exc:
+        raise _ClockUnavailable(f"{target}: {reason}; pynvml unavailable") from exc
+    try:
+        nvml.nvmlInit()
+        try:
+            handle = nvml.nvmlDeviceGetHandleByUUID(target.encode("ascii"))
+            mhz = nvml.nvmlDeviceGetMaxClockInfo(handle, nvml.NVML_CLOCK_SM)
+        finally:
+            nvml.nvmlShutdown()
+    except (nvml.NVMLError, OSError) as exc:
+        raise _ClockUnavailable(f"{target}: {reason}; NVML: {exc}") from exc
+    if mhz <= 0:
+        raise _ClockUnavailable(f"{target}: {reason}; invalid NVML SM clock {mhz}")
+    return dict(uuid=target, max_sm_mhz=mhz, source="nvml")
 
 
 def probe(device, options):
@@ -36,25 +81,26 @@ def probe(device, options):
     sources = _matrix_sources()
     telemetry = {}
     if device and sources:
-        # Inspect the same optional input used by the upstream performance
-        # model. A failed query is evidence for the agent, never a mode switch.
         try:
-            from triton.testing import nvsmi
-            telemetry["max_sm_mhz"] = nvsmi(["clocks.max.sm"])[0]
-        except Exception as exc:
+            telemetry = _sm_clock(device)
+        except RuntimeError as exc:
             telemetry["reason"] = f"{type(exc).__name__}: {exc}"[:300]
+    from .. import policy
+    modes = {ph: policy.tool_options(options, ph).get("pruning", "auto")
+             for ph in options.get("phases", policy.PHASES)}
+    pruning = next(iter(modes.values())) if len(set(modes.values())) == 1 else modes
     return dict(available=True, families=["matrix", "amax", "scale", "quantize", "pack"], version=version,
-                matrix_precisions=["BF16", "INT8"] if sources else [],
+                matrix_precisions=["BF16", "INT8", "FP8"] if sources else [],
                 matrix_gap=None if sources else "triton-lang/kernels missing",
                 gemm="triton-lang/kernels" if sources else None,
-                pruning=options.get("pruning", "upstream"), cost_model_telemetry=telemetry,
+                pruning=pruning, cost_model_telemetry=telemetry,
                 upstream_sha256=sources, quantization="project_template")
 
 
 def _matrix_tuner(kernel, pruning):
     if pruning == "upstream":
         return kernel, "P0"
-    # Explicit alternative for environments without cost-model telemetry.
+    # Only for an explicit request or a confirmed performance-model gap.
     # Preserve the upstream JIT, heuristics, configurations and resource pruning.
     # Triton still owns all timing and selection. No mutated global decorator.
     import triton
@@ -68,27 +114,191 @@ def _matrix_tuner(kernel, pruning):
     return tune(kernel.fn), "P1"
 
 
-def _upstream(op, a, w, out, ctx):
+@contextmanager
+def _clock_input(model, ctx, fast):
+    # The isolated discovery worker owns this import. Bind only the I/O name
+    # used by the upstream cached clock getter, never triton.testing or the tuner.
+    original = model.nvsmi
+    clear = model.get_clock_rate_in_khz.cache_clear
+
+    def query(attrs):
+        if list(attrs) != ["clocks.max.sm"]:
+            raise Unsupported(f"unrecognized Triton telemetry request: {attrs}")
+        clock = _sm_clock(ctx.device)
+        ctx.record("triton_clock", adapter="host_uuid", fast_accum=fast, **clock)
+        return [clock["max_sm_mhz"]]
+
+    clear()
+    model.nvsmi = query
+    try:
+        yield
+    finally:
+        model.nvsmi = original
+        clear()
+
+
+def _model_gap(exc, model):
+    if isinstance(exc, _ClockUnavailable):
+        return str(exc)
+    # Only identify failures at their upstream source, never by message alone.
+    tb = exc.__traceback__
+    while tb.tb_next:
+        tb = tb.tb_next
+
+    def origin(name):
+        return tb.tb_frame.f_code is getattr(getattr(model, name, None), "__code__", None)
+
+    if str(exc) == "dtype not supported" and (
+            origin("get_max_tensorcore_tflops") or origin("get_max_simd_tflops")):
+        return str(exc)
+    if isinstance(exc, KeyError) and origin("get_dram_gbps") and exc.args in (
+            ("mem_clock_rate",), ("mem_bus_width",)):
+        return f"missing DRAM property {exc}"
+    # The estimator also divides by compute throughput. Only on failure,
+    # confirm zero bandwidth via Triton's own current-device query.
+    if isinstance(exc, ZeroDivisionError) and origin("estimate_matmul_time") and model.get_dram_gbps() == 0:
+        return "zero DRAM bandwidth"
+
+
+class _LaunchAttr(C.Structure):
+    _fields_ = [("id", C.c_int), ("pad", C.c_char * 4),
+                ("cx", C.c_uint), ("cy", C.c_uint), ("cz", C.c_uint),
+                ("rest", C.c_char * 52)]
+
+
+class _LaunchConfig(C.Structure):
+    _fields_ = [("gx", C.c_uint), ("gy", C.c_uint), ("gz", C.c_uint),
+                ("bx", C.c_uint), ("by", C.c_uint), ("bz", C.c_uint),
+                ("shared", C.c_uint), ("stream", P), ("attrs", P), ("num_attrs", C.c_uint)]
+
+
+def _kernel_arg_names(kernel):
+    """Read parameter names across Autotuner -> Heuristics -> JITFunction stacks."""
+    names = getattr(kernel, "arg_names", None)
+    if names is not None:
+        return set(names)
+    fn = kernel
+    while hasattr(fn, "fn"):
+        fn = fn.fn
+        names = getattr(fn, "arg_names", None)
+        if names is not None:
+            return set(names)
+    return set(inspect.signature(fn).parameters) if callable(fn) else set()
+
+
+def _matrix_kwargs(kernel, op, fast, sms):
+    import triton.language as tl
+    integer = op["precision"] == "INT8"
+    fp8 = op["precision"] == "FP8"
+    names = _kernel_arg_names(kernel)
+    tuned = {k for cfg in getattr(kernel, "configs", ()) for k in getattr(cfg, "kwargs", ())}
+    candidates = dict(
+        acc_dtype=tl.int32 if integer else tl.float32,
+        input_precision=None,
+        fp8_fast_accum=fast if fp8 else True,
+        FAST_ACCUM=fast if fp8 else True,
+        GROUP_M=8,
+        GROUP_SIZE_M=8,
+        NUM_SMS=sms,
+        AB_DTYPE=None if fp8 else tl.int8 if integer else tl.bfloat16,
+    )
+    return {k: v for k, v in candidates.items() if k in names and k not in tuned}
+
+
+def _supports_fast_flag():
+    module = importlib.import_module("kernels.matmul")
+    return bool({"fp8_fast_accum", "FAST_ACCUM"} & _kernel_arg_names(module._kernel))
+
+
+def _scratch_layout(grid, num_ctas, meta):
+    """Conservative per-CTA scratch capacity (grid * num_ctas * size) plus worst-case alignment padding."""
+    total_ctas = math.prod(grid) * num_ctas
+    g_per_cta = int(getattr(meta, "global_scratch_size", 0) or 0)
+    p_per_cta = int(getattr(meta, "profile_scratch_size", 0) or 0)
+    g_align = max(int(getattr(meta, "global_scratch_align", 128) or 128), 1)
+    p_align = max(int(getattr(meta, "profile_scratch_align", 128) or 128), 1)
+    g_bytes = total_ctas * g_per_cta
+    p_bytes = total_ctas * p_per_cta
+    workspace = ((g_bytes + g_align - 1) if g_bytes else 0) + ((p_bytes + p_align - 1) if p_bytes else 0)
+    return dict(workspace=workspace, global_bytes=g_bytes, profile_bytes=p_bytes,
+                per_cta_global=g_per_cta, per_cta_profile=p_per_cta,
+                global_align=g_align, profile_align=p_align)
+
+
+def _install_tune_allocator(limit_bytes):
+    import torch
+    import triton
+    if not hasattr(triton, "set_allocator"):
+        return
+
+    def allocate(size, alignment, stream):
+        if limit_bytes and size > limit_bytes:
+            raise RuntimeError("Triton scratch exceeds workspace")
+        pad = max(0, (alignment or 1) - 1)
+        buf = torch.empty(size + pad, device="cuda", dtype=torch.uint8)
+        if alignment and buf.data_ptr() % alignment:
+            off = alignment - (buf.data_ptr() % alignment)
+            buf = buf[off:off + size]
+        elif pad:
+            buf = buf[:size]
+        return buf
+
+    triton.set_allocator(allocate)
+
+
+def _search_matrix(entry, ctx, fast, launch):
+    mode = ctx.options.get("pruning", "auto")
+    sources = _matrix_sources()
+
+    def attempt(pruning):
+        kernel, level = _matrix_tuner(entry, pruning)
+        program = launch(kernel)
+        ctx.record("native", entry="kernels.matmul._kernel", fast_accum=fast, level=level,
+                   pruning=pruning, upstream_sha256=sources, offered=len(kernel.configs),
+                   early_prune=getattr(kernel.early_config_prune, "__name__", None),
+                   performance_model=getattr(kernel.perf_model, "__name__", None),
+                   top_k=kernel.configs_top_k if kernel.perf_model else None, observations="winner")
+        return program, kernel, level
+
+    if mode != "early_only":
+        if entry.perf_model is None:
+            return attempt("upstream")
+        model = importlib.import_module("kernels.matmul_perf_model")
+        try:
+            with _clock_input(model, ctx, fast):
+                return attempt("upstream")
+        except (RuntimeError, KeyError, ZeroDivisionError) as exc:
+            reason = _model_gap(exc, model) if mode == "auto" else None
+            if not reason:
+                raise
+            ctx.record("capability_gap", fast_accum=fast, pruning="early_only",
+                       reason=f"upstream performance model: {reason}"[:500])
+    return attempt("early_only")
+
+
+def _upstream(op, a, w, out, ctx, fast):
     # Use the whole decorated entry from triton-lang/kernels. Its Python
     # matmul() wrapper returns only C and discards the compiled program.
-    import triton.language as tl
-
     module = importlib.import_module("kernels.matmul")
-    kernel, level = _matrix_tuner(module._kernel, ctx.options.get("pruning", "upstream"))
+    if fast:
+        # The upstream M/N/K cache key omits accumulation. Use a fresh
+        # decorated entry for the second mode, never change its search state.
+        module = importlib.reload(module)
+    _install_tune_allocator(op.get("workspace"))
     m, n, k = op["m"], op["n"], op["k"]
     scalars = [m, n, k, *a.stride(), *w.T.stride(), *out.stride()]
-    integer = op["precision"] == "INT8"
+    kwargs = _matrix_kwargs(module._kernel, op, fast, ctx.device.get("sms", 1))
 
     def grid(meta):
-        return (math.ceil(m / meta["BLOCK_M"]) * math.ceil(n / meta["BLOCK_N"]), meta["SPLIT_K"])
+        bm = meta.get("BLOCK_M", meta.get("BLOCK_SIZE_M"))
+        bn = meta.get("BLOCK_N", meta.get("BLOCK_SIZE_N"))
+        tiles = math.ceil(m / bm) * math.ceil(n / bn)
+        if "NUM_SMS" in kwargs and "SPLIT_K" not in meta:
+            return (min(kwargs["NUM_SMS"], tiles),)
+        return (tiles, meta.get("SPLIT_K", 1))
 
-    ctx.record("native", entry="kernels.matmul._kernel", level=level, upstream_sha256=_matrix_sources(),
-               offered=len(kernel.configs), early_prune=kernel.early_config_prune.__name__,
-               performance_model=getattr(kernel.perf_model, "__name__", None),
-               top_k=kernel.configs_top_k if kernel.perf_model else None, observations="winner")
-    program = kernel[grid](a, w.T, out, *scalars, acc_dtype=tl.int32 if integer else tl.float32,
-                           input_precision=None, fp8_fast_accum=True, GROUP_M=8,
-                           AB_DTYPE=tl.int8 if integer else tl.bfloat16)
+    program, kernel, level = _search_matrix(
+        module._kernel, ctx, fast, lambda tuner: tuner[grid](a, w.T, out, *scalars, **kwargs))
     winner = kernel.best_config
     timings = getattr(kernel, "configs_timings", {})
     if timings:
@@ -98,34 +308,33 @@ def _upstream(op, a, w, out, ctx):
         ctx.record("triton_timings", attempted=len(timings), valid=sum(map(valid, timings.values())))
         if winner not in timings or not valid(timings[winner]):
             raise Unsupported("winner lacks positive finite Triton timings")
-    if not integer and winner.kwargs["SPLIT_K"] != 1:
+    if op["precision"] == "BF16" and winner.kwargs.get("SPLIT_K", 1) != 1:
         raise Unsupported("atomic BF16 output would round intermediate sums")
     return program, winner, grid(winner.kwargs), scalars, level
 
 
-def _quant_template(op, args, out, ctx):
+def _template(op, args, out, ctx, reciprocal):
     from ._triton_ops import make_quant_kernels
-
     m, k = op["m"], op["k"]
     family, p = op["family"], op["precision"]
     triton, amax, scale, quantize, pack = make_quant_kernels()
     limit = 127 if p == "INT8" else 7
     kernel, axis, count, constants = {
         "amax": (amax, "ROWS", m, dict(M=m, K=k, COLS=triton.next_power_of_2(k))),
-        "scale": (scale, "BLOCK", m, dict(M=m, LIMIT=limit, MULTIPLY_RECIPROCAL=True)),
+        "scale": (scale, "BLOCK", m, dict(M=m, LIMIT=limit, MULTIPLY_RECIPROCAL=reciprocal)),
         "quantize": (quantize, "BLOCK", m*k, dict(COUNT=m*k, K=k, LIMIT=limit, SCALAR=False)),
         "pack": (pack, "BLOCK", m*k//2, dict(COUNT=m*k//2)),
     }[family]
     sizes = (1, 2, 4) if axis == "ROWS" else (128, 256, 512, 1024)
     configs = [triton.Config({axis: size}, num_warps=w) for size in sizes for w in (4, 8)]
+    origin = "project integer quantization"
 
     def grid(meta):
         return (math.ceil(count / meta[axis]),)
-
-    ctx.record("native", entry="triton.autotune", level="P2", template=family,
-               config_source="project integer quantization", offered=len(configs), observations="winner")
     tuner = triton.autotune(configs=configs, key=[])(kernel)
     program = tuner[grid](*args, out, **constants)
+    ctx.record("native", entry="triton.autotune", level="P2", template=family, config_source=origin,
+               offered=len(configs), observations="winner")
     return program, tuner.best_config, grid(tuner.best_config.kwargs), []
 
 
@@ -142,7 +351,48 @@ def _abi(ptx, pointers, scalars):
     raise Unsupported("no exact CUDA launch ABI for this Triton version")
 
 
+def _exec_signature(candidate):
+    cfg = candidate.config
+    return (candidate.files, cfg["entry"], cfg["grid"], cfg["threads"], cfg["shared"],
+            cfg["scalars"], cfg.get("cluster", [1, 1, 1]), candidate.workspace)
+
+
 def tune(op, args, ctx):
+    if op["family"] == "scale":
+        # Rounding changes bytes. Validate both existing template modes independently.
+        for reciprocal in (True, False):
+            try:
+                yield _compile(op, args, ctx, False, reciprocal)
+            except Exception as exc:
+                ctx.record("mode_error", reciprocal=reciprocal, reason=str(exc)[:500])
+    elif op["family"] == "matrix" and op["precision"] == "FP8" and op.get("allow_fp8_fast_accum"):
+        regular_sig = None
+        for fast in (False, True):
+            if fast and _matrix_sources():
+                try:
+                    if not _supports_fast_flag():
+                        ctx.record("capability_gap", fast_accum=True,
+                                   reason="upstream Triton kernel has no FastAccum parameter")
+                        continue
+                except Exception:
+                    pass
+            try:
+                cand = _compile(op, args, ctx, fast)
+            except Exception as exc:
+                ctx.record("mode_error", fast_accum=fast, reason=str(exc)[:500])
+                continue
+            sig = _exec_signature(cand)
+            if fast and regular_sig is not None and sig == regular_sig:
+                ctx.record("pruning", duplicate_fp8_mode=True, reason="identical compiled cubin and launch geometry")
+                continue
+            if not fast:
+                regular_sig = sig
+            yield cand
+    else:
+        yield _compile(op, args, ctx, False)
+
+
+def _compile(op, args, ctx, fast, reciprocal=None):
     import torch
     from .host import raw_output
 
@@ -153,30 +403,49 @@ def tune(op, args, ctx):
     shape, dtype = output_spec(op)
     out = raw_output(op) if matrix else torch.empty(shape, dtype=getattr(torch, dtype), device="cuda")
     if matrix:
-        if op["precision"] not in ("BF16", "INT8") or not _matrix_sources():
+        if not _matrix_sources():
             raise Unsupported("missing upstream Triton matrix template for this encoding")
-        program, best, grid, scalars, level = _upstream(op, *args, out, ctx)
+        program, best, grid, scalars, level = _upstream(op, *args, out, ctx, fast)
         source = "upstream"
     else:
-        program, best, grid, scalars = _quant_template(op, args, out, ctx)
+        program, best, grid, scalars = _template(op, args, out, ctx, reciprocal)
         source, level = "project_template", "P2"
     meta = program.metadata
     if (meta.num_warps * ctx.device["warp"] > ctx.device["threads"]
             or meta.shared > max(ctx.device["smem_static"], ctx.device["smem_optin"])):
         raise Unsupported("compiled launch exceeds the device thread or shared-memory limit")
-    if meta.num_ctas != 1 or any(getattr(meta, x, 0) for x in ("global_scratch_size", "profile_scratch_size")):
-        raise Unsupported("winner requires a cluster or nonzero compiler scratch")
-    values, nulls = _abi(program.asm["ptx"], len(args)+1, scalars)
+    num_ctas = int(getattr(meta, "num_ctas", 1) or 1)
+    cluster = list(getattr(meta, "cluster_dims", None) or (num_ctas, 1, 1))[:3]
+    if len(cluster) != 3 or math.prod(cluster) != num_ctas:
+        raise Unsupported("inconsistent Triton cluster dimensions")
+    values, nulls = _abi(program.asm["ptx"], len(args) + 1, scalars)
+    scratch = _scratch_layout(grid, num_ctas, meta)
+    needed_ptrs = 2 if scratch["profile_bytes"] else int(bool(scratch["global_bytes"]))
+    if needed_ptrs > nulls:
+        raise Unsupported("Triton PTX lacks scratch pointer slots for requested compiler scratch")
+    if scratch["workspace"] > op["workspace"]:
+        raise Unsupported("Triton compiler scratch exceeds workspace")
     blob = program.asm["cubin"]
-    rel = "artifacts/" + sha256(blob).hexdigest() + ".cubin"
+    cubin_sha = sha256(blob).hexdigest()
+    rel = "artifacts/" + cubin_sha + ".cubin"
     path = ctx.root / rel
     if not path.exists():
+        path.parent.mkdir(exist_ok=True)
         path.write_bytes(blob)
     cfg = dict(entry=program.name, grid=list(grid), threads=meta.num_warps * ctx.device["warp"],
-               level=level,
-               shared=meta.shared, scalars=values, nulls=nulls, constants=best.kwargs,
-               stages=best.num_stages, warps=best.num_warps)
-    yield Candidate("triton", source, cfg, (rel,))
+               level=level, shared=meta.shared, scalars=values, nulls=nulls,
+               constants=dict(best.kwargs), stages=best.num_stages, warps=best.num_warps)
+    if num_ctas > 1:
+        cfg["cluster"] = cluster
+    if scratch["global_bytes"] or scratch["profile_bytes"]:
+        cfg.update(global_scratch=scratch["global_bytes"], profile_scratch=scratch["profile_bytes"],
+                   per_cta_global_scratch=scratch["per_cta_global"], per_cta_profile_scratch=scratch["per_cta_profile"],
+                   global_align=scratch["global_align"], profile_align=scratch["profile_align"])
+    if reciprocal is not None:
+        cfg["multiply_reciprocal"] = reciprocal
+    if fast:
+        cfg["fast_accum"] = True
+    return Candidate("triton", source, cfg, (rel,), scratch["workspace"])
 
 
 def load(op, candidate, ctx):
@@ -186,6 +455,10 @@ def load(op, candidate, ctx):
 
     lib = driver()
     cfg = candidate.config
+    cluster = cfg.get("cluster", [1, 1, 1])
+    use_cluster = math.prod(cluster) > 1
+    if use_cluster and not hasattr(lib, "cuLaunchKernelEx"):
+        raise Unsupported("CUDA driver lacks cuLaunchKernelEx for cluster launch")
     mod, kernel = P(), P()
 
     def check(rc):
@@ -196,9 +469,30 @@ def load(op, candidate, ctx):
     check(lib.cuModuleGetFunction(C.byref(kernel), mod, cfg["entry"].encode()))
     if cfg["shared"] > ctx.device["smem_static"]:
         check(lib.cuFuncSetAttribute(kernel, 8, cfg["shared"]))
-    launch = function(lib, "cuLaunchKernel", P, *([C.c_uint] * 7), P, P, P)
+    if math.prod(cluster) > 8:
+        check(lib.cuFuncSetAttribute(kernel, 14, 1))
+    launch = (function(lib, "cuLaunchKernelEx", P, P, P, P) if use_cluster
+              else function(lib, "cuLaunchKernel", P, *([C.c_uint] * 7), P, P, P))
     dimensions = [*cfg["grid"], 1, 1][:3]
     shape, dtype = output_spec(op)
+    scratch = torch.empty(candidate.workspace, dtype=torch.uint8, device="cuda") if candidate.workspace else None
+    g_bytes, p_bytes = cfg.get("global_scratch", 0), cfg.get("profile_scratch", 0)
+    g_align, p_align = cfg.get("global_align", 128), cfg.get("profile_align", 128)
+    g_ptr = p_ptr = None
+    if scratch is not None and (g_bytes or p_bytes):
+        raw_base = base = scratch.data_ptr()
+        if g_bytes:
+            if base % g_align:
+                base += g_align - (base % g_align)
+            g_ptr = base
+            base += g_bytes
+        if p_bytes:
+            if base % p_align:
+                base += p_align - (base % p_align)
+            p_ptr = base
+            base += p_bytes
+        if base - raw_base > candidate.workspace:
+            raise RuntimeError("aligned Triton scratch exceeds frozen workspace")
 
     def run(*args):
         out = raw_output(op) if op["family"] == "matrix" else torch.empty(
@@ -206,9 +500,24 @@ def load(op, candidate, ctx):
         if cfg["constants"].get("SPLIT_K", 1) > 1:
             out.zero_()  # Same C initialization as the official split-K pre-hook.
         params = [P(t.data_ptr()) for t in (*args, out)] + [I(n) for n in cfg["scalars"]]
-        params.extend(P() for _ in range(cfg["nulls"]))
+        extra = []
+        if cfg["nulls"] >= 1:
+            extra.append(P(g_ptr) if g_ptr is not None else P())
+        if cfg["nulls"] >= 2:
+            extra.append(P(p_ptr) if p_ptr is not None else P())
+        extra.extend(P() for _ in range(max(0, cfg["nulls"] - len(extra))))
+        params.extend(extra)
         pointers = (P * len(params))(*(C.addressof(arg) for arg in params))
-        check(launch(kernel, *dimensions, cfg["threads"], 1, 1, cfg["shared"], stream(), pointers, None))
+        if use_cluster:
+            attr = _LaunchAttr()
+            attr.id = 4  # CU_LAUNCH_ATTRIBUTE_CLUSTER_DIMENSION
+            attr.cx, attr.cy, attr.cz = cluster
+            lcfg = _LaunchConfig(dimensions[0] * cluster[0], dimensions[1] * cluster[1], dimensions[2] * cluster[2],
+                                 cfg["threads"], 1, 1, cfg["shared"], stream(), C.addressof(attr), 1)
+            check(launch(C.byref(lcfg), kernel, pointers, None))
+        else:
+            check(launch(kernel, *dimensions, cfg["threads"], 1, 1, cfg["shared"], stream(), pointers, None))
         return out
+    run.workspace = scratch
     weakref.finalize(run, lib.cuModuleUnload, mod)
     return run

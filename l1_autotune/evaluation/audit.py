@@ -1,22 +1,24 @@
 """Offline views of the same recorded calls, from input inspection to publication."""
 from collections import Counter, defaultdict
+from pathlib import Path
+from statistics import median, mean
 import re
 
 from .. import policy
 from ..backends import Unsupported
-from ..contracts import digest, file_hash, physical
+from ..contracts import binding_key, role_for, digest, file_hash, physical
 from ..discovery import discovery_key
 from ..records import rows
 from ..runtime import identity
-from .numerics import check_evidence
-from .timing import check_measurement
+from .numerics import check_evidence, sample_seed, error_contract
+from .timing import check_measurement, select_winner
 
 
 def _groups(state):
     for precision, capture in state["capture"].items():
         for key, group in capture["groups"].items():
             op = group["contract"]
-            if key != digest(op) or precision != op["precision"]:
+            if key != binding_key(op, group.get("role")) or precision != op["precision"]:
                 raise ValueError("contract key changed")
             yield key, group, op
 
@@ -31,14 +33,20 @@ def inspection(root, registration, state):
     for key, group, op in _groups(state):
         info = dict(contract=op, calls=len(group["calls"]), samples=list(group["inputs"]),
                     baseline=group["baseline"]["backend"], tools={})
-        try:
-            native = physical(op)
-            info["physical"] = {k: native[k] for k in ("m", "n", "k", "slabs", "staging", "workspace")}
-            for name, options in cfg["tools"].items():
-                status, reason = policy.eligibility(op, options, env["tools"][name])
-                info["tools"][name] = dict(status=status, reason=reason, discovery=discovery_key(native, name))
-        except Unsupported as exc:
-            info["blocked"] = str(exc)
+        if group.get("role"):
+            info["role"] = group["role"]
+        for name, options in cfg["tools"].items():
+            try:
+                native = physical(op, name)
+            except Unsupported as exc:
+                info["tools"][name] = dict(status="unsupported", reason=str(exc))
+                continue
+            layout = {k: native[k] for k in ("m", "n", "k", "slabs", "staging", "workspace")}
+            if "path" not in native:
+                info["physical"] = layout
+            status, reason = policy.eligibility(op, options, env["tools"][name])
+            info["tools"][name] = dict(status=status, reason=reason, discovery=discovery_key(native, name, options),
+                                       physical=layout, path=native.get("path", "default"))
         groups[key] = info
     return dict(run=str(root), mode="inspect", device=env["device"],
                 missing=sorted(set(cfg["precisions"]) - state["capture"].keys()),
@@ -55,38 +63,72 @@ def _check_screen(row, group, registration):
     op = group["contract"]
     policy = registration["config"]["measurement"]
     base = identity(group["baseline"])
-    if (not group["calls"] or row["id"] == base
-            or row.get("input") != _sample_tag(group["calls"][0])):
+    if not group["calls"] or row["id"] == base or (
+            registration["schema"] >= 3 and row.get("input") != _sample_tag(group["calls"][0])):
         raise ValueError("invalid screen candidate or input")
     check_evidence(op, group["inputs"], row.get("numeric"), row.get("backend"), policy)
+    if row.get("timing", {}).get("shortened"):
+        if (registration["schema"] < 5 or not registration["config"].get("adaptive_screen")
+                or row["backend"] not in ("cutlass", "cutlass_evt") or policy["warmup"] >= policy["screen"]):
+            raise ValueError("unexpected shortened screen")
+        policy = dict(policy, screen=policy["warmup"])
     check_measurement(row.get("timing"), {base, row["id"]}, "screen", op["phase"], policy)
 
 
-def _tool_stats(root, state, registration, details):
+def _tool_stats(root, state, registration, details, deep):
+    strict = registration.get("schema", 1) >= 2
     stats = defaultdict(Counter)
     evidence = defaultdict(set)
     screens = defaultdict(dict)
     observations = defaultdict(list)
-    returned = {}
+    returned, truncated = {}, {}
     problems = {}
     groups = {}
-    for key, group, op in _groups(state):
-        groups[key] = group
-        try:
-            native = physical(op)
-        except Unsupported:
-            continue
-        problems[discovery_key(native, "cutlass")] = native
+    if strict:
+        for key, group, op in _groups(state):
+            if registration.get("schema", 1) >= 5 and (not group["calls"] or any(
+                    group.get("role") != role_for(op, site) for site, _ in group["calls"])):
+                raise ValueError("projection differs from recorded calls")
+            groups[key] = group
+            if bool(op.get("allow_fp8_fast_accum")) != bool(
+                    op["family"] == "matrix" and op["precision"] == "FP8"
+                    and registration["config"].get("allow_fp8_fast_accum")):
+                raise ValueError("FP8 contract differs from registration")
+            for backend, opts in registration["config"]["tools"].items():
+                try:
+                    native = physical(op, backend)
+                except Unsupported:
+                    continue
+                problems[discovery_key(native, backend, opts)] = native
     for row in rows(root):
         event, key = row["event"], row.get("key")
+        if event == "shortlist":
+            stats[key]["initially_deferred"] = row.get("deferred", 0)
+        if event == "drift_retry":
+            stats[key]["drift_retries"] += 1
+            if details:
+                observations[key].append(row)
+        if event == "qualification_rejected":
+            stats[key, row["backend"]]["qualification_rejected"] += 1
+        if event in ("qualification_rejected", "replay_rejected") and details:
+            observations[key].append({k: v for k, v in row.items() if k not in ("key", "time_ns")})
+        if event == "rejected" and "id" in row and details:
+            observations[key].append(dict(event=event, backend=row["backend"], id=row["id"], reason=row["reason"],
+                                          numeric=row.get("numeric")))
         if event == "screen":
-            _check_screen(row, groups[key], registration)
+            if strict:
+                _check_screen(row, groups[key], registration)
+            if row.get("timing", {}).get("shortened"):
+                stats[key, row["backend"]]["shortened"] += 1
             # Retain only a receipt, not all samples from every search attempt.
-            screens[key][row["id"]] = (row.get("backend"), row.get("source"), digest(row))
+            screens[key][row["id"]] = (row.get("backend"), row.get("source"), digest(row) if strict else None)
+        if details and event in ("mode_error", "model_control"):
+            observations[key].append(row)
         if row.get("backend") == "model":
             continue  # baseline recommendations never count as search evidence
-        if details and event in ("catalog", "pruning", "heuristic", "native", "skipped", "no_result",
-                                  "triton_timings"):
+        if details and event in ("catalog", "pruning", "nvmmh", "heuristic", "native", "skipped", "no_result",
+                                  "triton_clock", "triton_timings", "capability_gap", "generation_failure", "compile_failure",
+                                  "unbound", "dlight_error"):
             observations[key].append({k: v for k, v in row.items() if k not in ("key", "time_ns", "backend")})
         if event == "profiler":
             counts = stats[key]
@@ -95,61 +137,126 @@ def _tool_stats(root, state, registration, details):
             if row["exit"]:
                 counts["failed"] += 1
                 counts[f"exit_{row['exit']}"] += 1
-            from ..backends.cutlass import timed_rows
-            if row.get("sha256") and file_hash(root / row["csv"]) != row["sha256"]:
-                raise ValueError("Profiler CSV changed")
-            counts["rows"] += row["rows"]
-            counts["malformed"] += row["malformed"]
-            counts["valid_timings"] += row["valid_timings"]
-            counts["missing_csv"] += int(not row.get("sha256"))
-            if not row["exit"] and row.get("sha256"):
-                configs, total, bad = timed_rows(root / row["csv"], problems[key], row["view"])
-                if (total, bad, len(configs)) != (row["rows"], row["malformed"], row["valid_timings"]):
-                    raise ValueError("Profiler counts differ from the recorded CSV")
-                evidence[key].update(configs)
-            counts["empty_success"] += int(not row["exit"] and not row["valid_timings"])
+            if strict:
+                from ..backends.cutlass import timed_rows
+                if deep and row.get("sha256") and file_hash(root / row["csv"]) != row["sha256"]:
+                    raise ValueError("Profiler CSV changed")
+                counts["rows"] += row["rows"]
+                counts["malformed"] += row["malformed"]
+                counts["valid_timings"] += row["valid_timings"]
+                counts["missing_csv"] += int(not row.get("sha256"))
+                if deep and not row["exit"] and row.get("sha256"):
+                    configs, total, bad = timed_rows(root / row["csv"], problems[key], row["view"])
+                    if (total, bad, len(configs)) != (row["rows"], row["malformed"], row["valid_timings"]):
+                        raise ValueError("Profiler counts differ from the recorded CSV")
+                    if registration.get("schema", 1) >= 4:
+                        evidence[key].update((row["library_sha256"], token) for token in configs)
+                    else:
+                        evidence[key].update(configs)
+                counts["empty_success"] += int(not row["exit"] and not row["valid_timings"])
             if details:
                 item = {k: row[k] for k in ("event", "exit", "view", "csv", "rows", "valid_timings", "diagnostic")
                         if k in row}
                 item["requested"] = [arg for arg in row["command"] if arg.startswith(
                     ("--split_k_", "--swizzle_size=", "--raster_order=", "--cluster_"))]
-                item["reported"] = {k: sorted({c[k] for c in configs.values()})
-                                    for k in ("split", "parallel", "swizzle", "raster")}
+                if strict:
+                    item["reported"] = {k: sorted({c[k] for c in configs.values()})
+                                        for k in ("split", "parallel", "swizzle", "raster")}
                 observations[key].append(item)
+        elif event in ("generation_failure", "compile_failure", "capability_gap"):
+            stats[key][event] += 1
+        elif event == "evt_export":
+            if not 0 < row["profiler_ms"] < float("inf"):
+                raise ValueError("invalid EVT time")
+            evidence[key].add((row["id"], row["generated_sha256"]))
         elif event == "unbound":
             stats[key]["unbound"] += 1
         elif event == "heuristic":
             stats[key]["queries"] += 1
             stats[key]["zero_recommendations"] += int(row["returned"] == 0)
             stats[key]["failed"] += int(bool(row["status"]))
-            stats[key]["possibly_truncated"] = int(row.get("possibly_truncated", False))
-            returned[key] = row["returned"] if not row["status"] else 0
+            truncated[key, row.get("fast_accum", False)] = bool(row.get("possibly_truncated", False))
+            returned[key, row.get("fast_accum", False)] = row["returned"] if not row["status"] else 0
         elif event == "recommended" and "token" in row:
-            if 0 <= row.get("rank", -1) < returned.get(key, 0) and not row.get("fast_accum"):
-                evidence[key].add(row["token"])
+            mode = row.get("fast_accum", False)
+            if 0 <= row.get("rank", -1) < returned.get((key, mode), 0):
+                evidence[key].add((mode, row["token"]))
         elif event == "rejected" and "rank" in row:
             stats[key]["rejected_algorithms"] += 1
-    return stats, evidence, screens, observations
+    for (key, _), value in truncated.items():
+        stats[key]["possibly_truncated"] |= int(value)
+    return stats, evidence, screens, observations, problems
 
 
-def _check_sources(state, evidence):
+def _check_sources(root, state, evidence, problems, registration):
+    from ..backends import check_route
     for key, batch in state["discovery"].items():
         name = batch["backend"]
         for data in batch["implementations"]:
             if data["backend"] != name or data["source"] == "baseline":
                 raise ValueError("tool/source mismatch")
-            if name not in ("cutlass", "cublaslt"):
+            if name not in ("cutlass", "cutlass_evt", "cublaslt"):
                 continue
             cfg = data["config"]
-            if data["source"] != "upstream" or cfg.get("level") != "P0" or cfg.get("fast_accum"):
-                raise ValueError("unexpected extended implementation")
-            if name == "cutlass":
+            opts = policy.tool_options(registration["config"]["tools"][name], problems[key].get("phase"))
+            check_route(problems[key], name, data["source"], cfg, opts)
+            if name == "cutlass_evt":
+                source = (identity(data), cfg["generated_sha256"])
+                path = "artifacts/" + cfg["generated_sha256"] + ".h"
+                if file_hash(Path(root) / path) != cfg["generated_sha256"]:
+                    raise ValueError("generated EVT source changed")
+            elif name == "cutlass":
                 from ..backends.cutlass import nomination
+                from ..backends.cutlass import extension_name
+                tool = registration["environment"]["tools"][name]
+                if cfg.get("embedded"):
+                    tool = registration["cutlass_build"]
+                    if data["sha256"].get("artifacts/cutlass/native_gemm.so") != tool["library_sha256"]:
+                        raise ValueError("supplemental Manifest differs from registration")
+                meta = tool.get("schedules", {}).get(cfg["kernel"], {})
+                if (bool(cfg.get("schedule_variant")) != bool(meta.get("variant")) or
+                        cfg.get("compile_swizzle") != meta.get("swizzle") or
+                        (extension_name(cfg["kernel"]) and not meta.get("variant"))):
+                    raise ValueError("schedule differs from the registered library")
+                if "library_sha256" in tool and cfg.get("library_sha256") != tool["library_sha256"]:
+                    raise ValueError("CUTLASS library differs from registration")
                 source = nomination(cfg)
+                if registration["schema"] >= 4:
+                    source = (cfg["library_sha256"], source)
             else:
-                source = cfg["token"]
+                source = (cfg.get("fast_accum", False), cfg["token"])
             if source not in evidence[key]:
                 raise ValueError(f"no {name} nomination for this implementation")
+
+
+def _check_calls(row, ids, group, finalists, policy, stage):
+    checks, calls, op = row.get("checks", {}), group["calls"], group["contract"]
+    if checks.keys() != ids:
+        raise ValueError(f"wrong {stage} numeric participants")
+    for i, receipts in checks.items():
+        if not isinstance(receipts, list) or len(receipts) != len(calls):
+            raise ValueError(f"incomplete {stage} numerical coverage")
+        check_evidence(op, dict.fromkeys(range(len(calls))), dict(enumerate(receipts)),
+                       finalists[i]["backend"], policy)
+        if op["family"] == "matrix" and any(
+                receipt.get("seed") != sample_seed(stage, *call) for call, receipt in zip(calls, receipts)):
+            raise ValueError(f"{stage} reference sample differs from captured call")
+
+
+def _summary(checks, calls):
+    result = {}
+    for i, items in checks.items():
+        entry = result[i] = dict(calls=len(items))
+        if "exact_bytes" in items[0]:
+            entry["exact_bytes"] = sum(r["exact_bytes"] for r in items)
+            continue
+        for field in ("points", "int32_checked"):
+            entry[field] = sum(r[field] for r in items)
+        for field in ("relative_l2", "peak"):
+            j = max(range(len(items)), key=lambda j: items[j][field])
+            site, step = calls[j]
+            entry[field] = dict(value=items[j][field], site=site, step=step, seed=items[j]["seed"])
+    return result
 
 
 def _check_comparison(registration, group, offered, screens, formal, replay):
@@ -176,23 +283,99 @@ def _check_comparison(registration, group, offered, screens, formal, replay):
         if (not isinstance(hashes, list) or len(hashes) != len(op["inputs"])
                 or not all(isinstance(h, str) and re.fullmatch("[0-9a-f]{64}", h) for h in hashes)):
             raise ValueError("incomplete captured input fingerprints")
-    if formal.get("capture_sha256") != digest(group):
-        raise ValueError("formal comparison belongs to a different capture")
-    if formal.get("screen_sha256") != {i: screens[i][2] for i in selected}:
-        raise ValueError("formal comparison belongs to different screens")
+    if registration["schema"] >= 3:
+        if formal.get("capture_sha256") != digest(group):
+            raise ValueError("formal comparison belongs to a different capture")
+        if formal.get("screen_sha256") != {i: screens[i][2] for i in selected}:
+            raise ValueError("formal comparison belongs to different screens")
+    if registration["schema"] == 5 and formal.get("qualified") != {i: len(group["calls"]) for i in selected}:
+        raise ValueError("incomplete qualification")
     check_evidence(op, inputs, formal.get("numeric"), group["baseline"]["backend"], policy)
     check_measurement(formal.get("timing"), finalists.keys(), "formal", op["phase"], policy)
+    single = registration["schema"] >= 6
+    if single:
+        _check_calls(formal, finalists.keys(), group, finalists, policy, "qualification")
+        if formal.get("selection") != select_winner(formal, op, policy):
+            raise ValueError("formal selection changed")
     if replay:
         if replay.get("formal_sha256") != digest(formal):
             raise ValueError("replay belongs to a different comparison")
+        winner = replay["decision"]["selected"]
+        if registration["schema"] >= 4 and winner and op["family"] == "matrix":
+            extra = replay.get("additional_inputs", {})
+            if extra.keys() != inputs.keys() - {formal["input"]}:
+                raise ValueError("missing or unexpected role replay")
+            for timing in extra.values():
+                check_measurement(timing, {winner} if single else {base, winner}, "replay", op["phase"], policy)
         if type(replay.get("verified")) is not int or replay["verified"] != len(group["calls"]):
             raise ValueError("incomplete replay call coverage")
-        check_measurement(replay.get("timing"), finalists.keys(), "replay", op["phase"], policy)
+        failed = replay.get("disqualified", {})
+        if failed and (registration["schema"] < 5 or not failed.keys() <= selected or not all(failed.values())):
+            raise ValueError("invalid replay exclusions")
+        ids = finalists.keys() - failed.keys()
+        if single:
+            ids = {formal["selection"]["selected"]}
+            _check_calls(replay, ids, group, finalists, policy, "replay")
+        check_measurement(replay.get("timing"), ids, "replay", op["phase"], policy)
 
 
-def coverage(root, registration, state, details):
-    stats, evidence, screens, observations = _tool_stats(root, state, registration, details)
-    _check_sources(state, evidence)
+def _stages(candidates, screens, formal, replay, fp8):
+    """Count only this tool's nominations, even when one matches the model baseline."""
+    by_route = defaultdict(Counter)
+    for candidate in candidates:
+        uid = identity(candidate)
+        cfg = candidate["config"]
+        route = cfg.get("level", candidate["source"])
+        if fp8:
+            route += "/fast" if cfg.get("fast_accum") else "/regular"
+        valid = uid in screens
+        finalist = valid and formal is not None and uid in formal["finalists"]
+        by_route[route].update(exported=1, screened=int(valid), formal=int(finalist),
+                               replay=int(finalist and replay is not None and uid in replay["timing"]["samples_ms"]),
+                               selected=int(finalist and replay is not None and uid == replay["decision"]["selected"]))
+    return dict(by_route)
+
+
+def _axes(candidates, screens):
+    """Report joint configurations. Never infer an unobserved Cartesian product."""
+    from .contest import scheduler
+    axes = defaultdict(Counter)
+    for c in candidates:
+        cfg = c["config"]
+        if c["backend"] in ("cutlass", "cutlass_evt"):
+            fields = dict(tile=cfg.get("tile"), stages=cfg.get("stages"), scheduler=scheduler(cfg),
+                          compile_swizzle=cfg.get("compile_swizzle"), split=cfg.get("split"),
+                          effective_split=cfg.get("effective_split"), reported_swizzle=cfg.get("swizzle"),
+                          reported_raster=cfg.get("raster"), transpose=cfg.get("transpose"))
+        elif c["backend"] == "cublaslt":
+            fields = dict(zip(("algo", "tile_id", "stages_id", "split", "reduction"), cfg.get("attributes", [])))
+            fields["cta_swizzle"] = cfg.get("swizzle")
+        else:
+            continue
+        fields["fast_accum"] = cfg.get("fast_accum", False)
+        token = tuple((k, tuple(v) if isinstance(v, list) else v) for k, v in fields.items() if v is not None)
+        axes[token].update(exported=1, screened=int(identity(c) in screens))
+    return [dict(fields, **counts) for fields, counts in axes.items()]
+
+
+def _role_times(op, formal, replay):
+    winner = replay["decision"]["selected"]
+    timings = {formal["input"]: replay["timing"], **replay.get("additional_inputs", {})}
+    result = {}
+    for tag, timing in timings.items():
+        samples = timing["samples_ms"][winner]
+        work = 2 * op["m"] * op["n"] * op["k"] / 1e9
+        result[tag] = dict(samples=len(samples), p50_ms=median(samples),
+                           unit="TOPS" if op["precision"].startswith("INT") else "TFLOP/s",
+                           mean=mean(work / ms for ms in samples), maximum=work / min(samples))
+    return result
+
+
+def coverage(root, registration, state, details, *, deep=True):
+    strict = registration.get("schema", 1) >= 2
+    stats, evidence, screens, observations, problems = _tool_stats(root, state, registration, details, deep)
+    if strict and deep:
+        _check_sources(root, state, evidence, problems, registration)
     tools = defaultdict(Counter)
     for key, batch in state["discovery"].items():
         counts = tools[batch["backend"]]
@@ -208,14 +391,16 @@ def coverage(root, registration, state, details):
         counts.update(selected=1, calls=calls)
         info = dict(precision=op["precision"], phase=op["phase"], family=op["family"],
                     shape=[op["m"], op["n"], op["k"]], calls=calls, tools={})
+        if group.get("role"):
+            info["role"] = group["role"]
+        formal, replay = state["formal"].get(key), state["replay"].get(key)
         offered = {}
-        try:
-            native = physical(op)
-        except Unsupported as exc:
-            native = None
-            info["blocked"] = str(exc)
-        for name in registration["config"]["tools"]:
-            uid = discovery_key(native, name) if native else None
+        for name, opts in registration["config"]["tools"].items():
+            try:
+                uid = discovery_key(physical(op, name), name, opts)
+            except Unsupported as exc:
+                info["tools"][name] = dict(status="unsupported", reason=str(exc))
+                continue
             batch = state["discovery"].get(uid)
             if batch is None:
                 info["tools"][name] = dict(status="not_run")
@@ -224,19 +409,48 @@ def coverage(root, registration, state, details):
             offered.update((identity(c), c) for c in candidates)
             info["tools"][name] = dict(status=batch["status"], reason=batch["reason"],
                                        discovery=uid, offered=len(candidates), **stats[uid])
-        formal, replay = state["formal"].get(key), state["replay"].get(key)
-        _check_comparison(registration, group, offered, screens[key], formal, replay)
+            if details and candidates:
+                info["tools"][name]["axes"] = _axes(candidates, screens[key])
+                info["tools"][name].update(stats[key, name])
+                info["tools"][name]["stages"] = _stages(
+                    candidates, screens[key], formal, replay, op["precision"] == "FP8")
+                info["tools"][name]["levels"] = dict(Counter(c["config"].get("level") for c in candidates))
+                if op["precision"] == "FP8":
+                    info["tools"][name]["accumulation"] = dict(Counter(
+                        "fast" if c["config"].get("fast_accum") else "regular" for c in candidates))
+        if strict:
+            _check_comparison(registration, group, offered, screens[key], formal, replay)
         info["screened"] = len(screens[key])
+        if details:
+            info.update(stats[key])
+            info["error_contract"] = error_contract(op, registration["config"]["measurement"]) if strict and "measurement" in registration["config"] else None
+            info["inputs"] = sorted(group["inputs"])
+            if formal and registration.get("schema", 1) >= 6:
+                info["selection"] = formal["selection"]
+                info["numeric"] = dict(qualification=_summary(formal["checks"], group["calls"]))
+                if replay:
+                    info["numeric"]["replay"] = _summary(replay["checks"], group["calls"])
         if replay:
+            if details and replay.get("disqualified"):
+                info["disqualified"] = replay["disqualified"]
             info["decision"] = replay["decision"]["status"]
             counts["replayed_calls"] += replay["verified"]
             if replay["decision"]["selected"] is not None:
                 counts["published_calls"] += calls
+                if details and op["family"] == "matrix":
+                    choice = replay["decision"]["selected"]
+                    impl = formal["finalists"][choice]
+                    info["winner"] = dict(id=choice, backend=impl["backend"], source=impl["source"])
+                    info["role_timings"] = _role_times(op, formal, replay)
         if not offered:
             counts["without_tool_export"] += 1
         if details:
             groups[key] = info
-    report = dict(**counts, tools=tools, errors=_errors(root))
+    report = dict(**counts, tools=tools, errors=_errors(root), source_audit=deep and strict)
+    if registration.get("cutlass_build"):
+        build = registration["cutlass_build"]
+        report["cutlass_build"] = dict(available=build["available"], reason=build.get("reason"),
+                                       registered=len(build.get("schedules", {})))
     if details:
         report["groups"] = groups
         report["observations"] = observations

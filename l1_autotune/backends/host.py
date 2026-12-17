@@ -1,6 +1,7 @@
 """Build a host adapter once per run. Frozen calls only dlopen the recorded file."""
 import ctypes as C
 import hashlib
+from functools import lru_cache
 import os
 from pathlib import Path
 import shutil
@@ -9,8 +10,12 @@ import subprocess
 P, I, U = C.c_void_p, C.c_int, C.c_size_t
 
 
+def nvcc_path():
+    return shutil.which(os.environ.get("NVCC") or "nvcc")
+
+
 def toolkit():
-    nvcc = shutil.which("nvcc")
+    nvcc = nvcc_path()
     return Path(os.getenv("CUDA_HOME") or (Path(nvcc).resolve().parents[1] if nvcc else "/usr/local/cuda"))
 
 
@@ -22,11 +27,17 @@ def cutlass():
     return Path(path).resolve()
 
 
+@lru_cache
+def cuda_target(cc, compiler):
+    from ..hardware import compile_target
+    return compile_target({"cc": cc}, compiler)
+
+
 def build(ctx, filename, flags=(), *, cuda=False):
     src = Path(__file__).with_name(filename)
     prefix = toolkit()
-    tool = (os.environ.get("NVCC") or shutil.which("nvcc") or str(prefix / "bin/nvcc")) if cuda else os.getenv("CXX", "c++")
-    switches = (["-Xcompiler=-fPIC", "-arch=" + ctx.device["target"]] if cuda else ["-fPIC"])
+    tool = (nvcc_path() or str(prefix / "bin/nvcc")) if cuda else os.getenv("CXX", "c++")
+    switches = (["-Xcompiler=-fPIC", "-arch=" + cuda_target(ctx.device["cc"], tool)] if cuda else ["-fPIC"])
     if (prefix / "include/cccl").is_dir():
         switches.append("-I" + str(prefix / "include/cccl"))
     cmd = [tool, "-std=c++17", "-shared", "-O2", *switches, "-I" + str(prefix / "include"),

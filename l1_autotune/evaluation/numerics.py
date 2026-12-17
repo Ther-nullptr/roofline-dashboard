@@ -2,7 +2,17 @@
 import math
 import random
 
-from ..contracts import output_spec
+from ..contracts import digest, output_spec
+
+
+def error_contract(op, policy):
+    """Describe implementation error against identical encoded operands."""
+    if op["family"] != "matrix":
+        return dict(level="N0", output="exact_bytes")
+    integer = op["precision"].startswith("INT")
+    return dict(level="N0" if integer else "N1", output="exact_bf16" if integer else "bounded_bf16",
+                accumulator="exact_int32_when_exposed" if integer else "fp32",
+                relative_l2=0 if integer else policy["relative_l2"], peak=0 if integer else policy["peak"])
 
 
 def check_evidence(op, inputs, numeric, backend, policy):
@@ -17,25 +27,42 @@ def check_evidence(op, inputs, numeric, backend, policy):
             raise ValueError("incomplete quantization byte check")
         return
 
+    limits = error_contract(op, policy)
     points = min(policy["points"], op["m"] * op["n"])
     integer = op["precision"].startswith("INT")
-    # The fused model EVT does not expose its accumulator. Staged tools do.
-    checked = points if integer and backend != "model" else 0
+    # Only the staged execution path exposes its accumulator.
+    checked = points if integer and backend not in ("model", "cutlass_evt") else 0
     for item in numeric.values():
         if (not isinstance(item, dict) or type(item.get("points")) is not int or item["points"] != points
                 or type(item.get("int32_checked")) is not int or item["int32_checked"] != checked):
             raise ValueError("incomplete matrix or INT32 checks")
         for field in ("relative_l2", "peak"):
             value = item.get(field)
-            if type(value) not in (int, float) or not 0 <= value <= (0 if integer else policy[field]):
+            if type(value) not in (int, float) or not 0 <= value <= limits[field]:
                 raise ValueError(f"invalid matrix {field} evidence")
 
 
-def positions(m, n, count):
-    rng = random.Random(20261212)
+def sample_seed(stage, site, step):
+    return int(digest([stage, site, step])[:16], 16)
+
+
+def positions(m, n, count, seed=20261212, boundaries=()):
+    rng = random.Random(seed)
     size = min(count, m * n)
+    if size == m * n:
+        return [divmod(i, n) for i in range(size)]
     corners = [(0, 0), (m-1, n-1), (m-1, 0), (0, n-1), (m//2, n//2)]
     points = set(corners[:size])
+    # Include both sides of real tile/slab edges without increasing the
+    # numerical budget or assigning different points to competitors.
+    for height, width in boundaries:
+        for dim, span, axis in ((m, height, 0), (n, width, 1)):
+            if not span or span >= dim:
+                continue
+            for edge in (span, (dim - 1) // span * span):
+                for j in (edge - 1, edge):
+                    if len(points) < size:
+                        points.add((j, n - 1) if axis == 0 else (m - 1, j))
     while len(points) < size:
         points.add(divmod(rng.randrange(m*n), n))
     return sorted(points)
@@ -81,7 +108,7 @@ def _quantization(op, args):
     if kind == "amax":
         return norm(x, 1)
     if kind == "scale":
-        return torch.where(x > 0, x * (1.0 / limit), torch.ones_like(x))
+        return torch.where(x > 0, torch.div(x, float(limit)), torch.ones_like(x))
     if kind == "quantize":
         y = x * torch.ones_like(args[1]).div(args[1])[:, None]
         base = y.floor()
@@ -92,11 +119,11 @@ def _quantization(op, args):
         pairs = x.view(m, -1, 2).long().remainder(16)
         return (pairs[:, :, 1] * 16 + pairs[:, :, 0]).byte()
     if kind == "fp8_scale":
-        return norm(x, 1).clamp_min(1e-12) * (1.0 / 448)
+        return torch.div(norm(x, 1).clamp_min(1e-12), 448)
     if kind == "fp8_encode":
         return torch.div(x, args[1].view(-1, 1)).clip(-448, 448).to(torch.float8_e4m3fn)
     if kind == "global_scale":
-        return norm(x.flatten(), 0).clamp_min(1e-12).reshape(1) * (1.0 / 2688)
+        return torch.div(norm(x.flatten(), 0).clamp_min(1e-12).reshape(1), 2688)
     index = _block_indices(torch.arange(m, device=x.device), k)
     if kind == "block_scale":
         blocks = norm(x.view(m, -1, 16), 2) / (args[1] * 6)
@@ -116,15 +143,23 @@ def _quantization(op, args):
     raise ValueError(kind)
 
 
+class NumericError(ValueError):
+    def __init__(self, message, **evidence):
+        super().__init__(message)
+        self.evidence = evidence
+
+
 class Reference:
-    def __init__(self, op, args, policy):
+    def __init__(self, op, args, policy, *, seed=20261212, boundaries=()):
         import torch
         self.op, self.policy = op, policy
         if op["family"] != "matrix":
             self.expected = _quantization(op, args)
             return
         p, k = op["precision"], op["k"]
-        points = positions(op["m"], op["n"], policy["points"])
+        self.seed = seed
+        points = positions(op["m"], op["n"], policy["points"], seed, boundaries)
+        self.boundaries = list(boundaries)
         self.row, self.col = (torch.tensor(v) for v in zip(*points))
         a = _decode(args[0], p, self.row, k, args[4] if p == "NVFP4" else None)
         w = _decode(args[1], p, self.col, k, args[5] if p == "NVFP4" else None)
@@ -147,7 +182,8 @@ class Reference:
             mask = (self.row >= start) & (self.row < end)
             got = raw[self.row[mask]-start, self.col[mask]].cpu()
             if got.dtype != torch.int32 or not torch.equal(got.long(), self.dot[mask]):
-                raise ValueError("incorrect INT32 partial result")
+                raise NumericError("incorrect INT32 partial result", kind="int32_dot", seed=self.seed,
+                                   rows=[start, end], mismatches=int((got.long() != self.dot[mask]).sum()))
             checked += got.numel()
 
         out = binding.run(args, observe if integer else None)
@@ -163,17 +199,27 @@ class Reference:
             raise ValueError("output layout or dtype differs")
         if self.op["family"] != "matrix":
             if not torch.equal(out.view(torch.uint8), self.expected.view(torch.uint8)):
-                raise ValueError("quantization bytes differ")
+                different = out.view(torch.uint8) != self.expected.view(torch.uint8)
+                raise NumericError("quantization bytes differ", kind="encoding", mismatched_bytes=int(different.sum()),
+                                   total_bytes=different.numel())
             return dict(exact_bytes=out.numel() * out.element_size())
         if not torch.isfinite(out).all().item():
-            raise ValueError("non-finite matrix output")
+            raise NumericError("non-finite matrix output", kind="nonfinite", seed=self.seed,
+                               nonfinite=int((~torch.isfinite(out)).sum()))
         actual = out[self.row, self.col].cpu()
-        if integer and not torch.equal(actual, self.expected):
-            raise ValueError("incorrect integer rescaling")
         ref = self.expected.double()
         delta = actual.double() - ref
         l2 = float(delta.norm()) / max(float(ref.norm()), 1e-30)
         peak = float(delta.abs().max()) / max(float(ref.abs().max()), 1e-30)
-        if not (l2 <= self.policy["relative_l2"] and peak <= self.policy["peak"]):
-            raise ValueError(f"matrix error L2={l2:g} peak={peak:g}")
-        return dict(points=len(ref), int32_checked=checked, relative_l2=l2, peak=peak)
+        result = dict(points=len(ref), int32_checked=checked, relative_l2=l2, peak=peak, seed=self.seed)
+        if self.boundaries:
+            result["boundaries"] = self.boundaries
+        limits = error_contract(self.op, self.policy)
+        failed = [k for k in ("relative_l2", "peak") if not result[k] <= limits[k]]
+        if integer and not torch.equal(actual, self.expected) or failed:
+            j = int(delta.abs().argmax())
+            raise NumericError(f"matrix error L2={l2:g} peak={peak:g}", **result,
+                               kind="bf16_writeback" if integer else "matrix_error", failed=failed, limits=limits,
+                               position=[int(self.row[j]), int(self.col[j])],
+                               actual=float(actual[j]), expected=float(ref[j]))
+        return result

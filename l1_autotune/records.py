@@ -5,7 +5,7 @@ import time
 
 from .contracts import encode, file_hash, digest
 
-SCHEMA = 3
+SCHEMA = 8
 
 
 def code_id():
@@ -25,7 +25,7 @@ def verified_registration(root):
     first = next(rows(root), {})
     if first.get("event") != "registered" or first.get("registration") != digest(registration):
         raise ValueError("registration changed")
-    if registration.get("schema") != SCHEMA or registration.get("mode") not in (None, "inspect"):
+    if registration.get("schema") != SCHEMA or registration.get("mode") not in (None, "inspect", "functional"):
         raise ValueError("unsupported run format")
     return registration
 
@@ -46,8 +46,10 @@ def rows(root, offset=0):
 
 
 def index(root):
-    saved = dict(capture={}, discovery={}, formal={}, replay={})
+    saved = dict(capture={}, discovery={}, shortlist={}, formal={}, replay={}, validation={})
     for row in rows(root):
-        if row["event"] in saved:
+        if row["event"] in ("validated", "validation_error"):
+            saved["validation"][row["key"], row["id"], row["source"]] = row
+        elif row["event"] in saved:
             saved[row["event"]][row["key"]] = row
     return saved
