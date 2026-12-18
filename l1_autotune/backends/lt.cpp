@@ -1,4 +1,4 @@
-// cuBLASLt host binding. Only the recommendation API supplies choices.
+// Host-only cuBLASLt bridge. CustomFind is enabled only for Extended searches.
 #include <cuda_runtime.h>
 #include <cublasLt.h>
 #include <cstdint>
@@ -13,6 +13,8 @@ struct Plan {
     cublasLtMatrixLayout_t w{}, x{}, d{};
     cublasLtMatmulPreference_t pref{};
     bool integer{}, nv4{}, narrow{};
+    cudaDataType_t input{}, output{}, scale{};
+    cublasComputeType_t compute{};
     std::vector<cublasLtMatmulHeuristicResult_t> rows;
     cublasLtMatmulAlgo_t algo{};
     ~Plan() {
@@ -67,9 +69,12 @@ extern "C" int lt_open(int precision, int m, int n, int k, size_t cap,
     if(p->nv4) return CUBLAS_STATUS_NOT_SUPPORTED;
 #endif
     auto dtype = p->integer ? CUDA_R_32I : (precision == 0 ? CUDA_R_16BF : CUDA_R_32F);
+    p->input = in;
+    p->output = dtype;
+    p->compute = p->integer ? CUBLAS_COMPUTE_32I : CUBLAS_COMPUTE_32F;
+    p->scale = p->integer ? CUDA_R_32I : CUDA_R_32F;
     OK(cublasLtCreate(&p->lt));
-    OK(cublasLtMatmulDescCreate(&p->desc, p->integer ? CUBLAS_COMPUTE_32I : CUBLAS_COMPUTE_32F,
-                                  p->integer ? CUDA_R_32I : CUDA_R_32F));
+    OK(cublasLtMatmulDescCreate(&p->desc, p->compute, p->scale));
     cublasOperation_t t = CUBLAS_OP_T;
     OK(cublasLtMatmulDescSetAttribute(p->desc,CUBLASLT_MATMUL_DESC_TRANSA,&t,sizeof(t)));
     // D^T = W X^T. All layouts below are column-major aliases of row-major storage.
@@ -116,6 +121,77 @@ extern "C" int lt_recommend(Plan* p, int count, const void* sa, const void* sw, 
     p->rows.resize(count);
     OK(cublasLtMatmulAlgoGetHeuristic(p->lt,p->desc,p->w,p->x,p->d,p->d,p->pref,count,p->rows.data(),n));
     return 0;
+}
+// Follow NVIDIA LtMatmulCustomFind using the SAME descriptors as Heuristic.
+// Keep a single algorithm ID's combinations in memory. lt_check validates each.
+extern "C" int lt_ids(Plan* p, int capacity, int* ids, int* count) {
+    return int(cublasLtMatmulAlgoGetIds(p->lt,p->compute,p->scale,p->input,p->input,
+                                        p->output,p->output,capacity,ids,count));
+}
+using Algo = cublasLtMatmulAlgo_t;
+static int capability(const Algo& a, cublasLtMatmulAlgoCapAttributes_t key) {
+    int value = 0;
+    size_t bytes = 0;
+    return cublasLtMatmulAlgoCapGetAttribute(&a,key,&value,sizeof(value),&bytes)
+        == CUBLAS_STATUS_SUCCESS ? value : 0;
+}
+static std::vector<int> choices(const Algo& a, cublasLtMatmulAlgoCapAttributes_t key) {
+    size_t bytes = 0;
+    // -1 leaves a non-selectable field at its AlgoInit default.
+    if (cublasLtMatmulAlgoCapGetAttribute(&a,key,nullptr,0,&bytes) != CUBLAS_STATUS_SUCCESS
+            || !bytes) return {-1};
+    std::vector<int> ids(bytes / sizeof(int));
+    if (cublasLtMatmulAlgoCapGetAttribute(&a,key,ids.data(),bytes,&bytes) != CUBLAS_STATUS_SUCCESS)
+        return {-1};
+    return ids;
+}
+static bool set_option(Algo& a, cublasLtMatmulAlgoConfigAttributes_t key, int value) {
+    return value == -1 || cublasLtMatmulAlgoConfigSetAttribute(&a,key,&value,sizeof(value))
+        == CUBLAS_STATUS_SUCCESS;
+}
+extern "C" int lt_expand(Plan* p, int id, int* count) {
+    Algo base{};
+    p->rows.clear();
+    OK(cublasLtMatmulAlgoInit(p->lt,p->compute,p->scale,p->input,p->input,p->output,p->output,id,&base));
+    auto tiles = choices(base,CUBLASLT_ALGO_CAP_TILE_IDS);
+    auto stages = choices(base,CUBLASLT_ALGO_CAP_STAGES_IDS);
+    int swizzle = capability(base,CUBLASLT_ALGO_CAP_CTA_SWIZZLING_SUPPORT);
+    int custom = capability(base,CUBLASLT_ALGO_CAP_CUSTOM_OPTION_MAX);
+    int mask = capability(base,CUBLASLT_ALGO_CAP_REDUCTION_SCHEME_MASK);
+    bool split = capability(base,CUBLASLT_ALGO_CAP_SPLITK_SUPPORT);
+    auto add = [&](const Algo& algo) {
+        cublasLtMatmulHeuristicResult_t row{};
+        row.algo = algo;
+        row.state = CUBLAS_STATUS_SUCCESS;
+        p->rows.push_back(row);
+    };
+    add(base);
+    for (int tile : tiles) for (int stage : stages)
+    for (int opt=0; opt<=custom; ++opt) for (int sw=0; sw<=swizzle; ++sw) {
+        Algo a = base;
+        if (!set_option(a,CUBLASLT_ALGO_CONFIG_TILE_ID,tile) ||
+            !set_option(a,CUBLASLT_ALGO_CONFIG_STAGES_ID,stage) ||
+            (custom && !set_option(a,CUBLASLT_ALGO_CONFIG_CUSTOM_OPTION,opt)) ||
+            (swizzle && !set_option(a,CUBLASLT_ALGO_CONFIG_CTA_SWIZZLING,sw))) continue;
+        add(a);
+        if (!split) continue;
+        for (int k : {2,3,4,5,6,8,12,16,24,32})
+        for (auto scheme : {CUBLASLT_REDUCTION_SCHEME_INPLACE, CUBLASLT_REDUCTION_SCHEME_COMPUTE_TYPE,
+                            CUBLASLT_REDUCTION_SCHEME_OUTPUT_TYPE}) {
+            if (!(mask & int(scheme)) || (p->narrow && scheme != CUBLASLT_REDUCTION_SCHEME_COMPUTE_TYPE))
+                continue;
+            Algo candidate = a;
+            if (set_option(candidate,CUBLASLT_ALGO_CONFIG_SPLITK_NUM,k) &&
+                set_option(candidate,CUBLASLT_ALGO_CONFIG_REDUCTION_SCHEME,int(scheme))) add(candidate);
+        }
+    }
+    *count = int(p->rows.size());
+    return 0;
+}
+extern "C" int lt_custom(Plan* p, int* value) {
+    size_t written = 0;
+    return cublasLtMatmulAlgoConfigGetAttribute(&p->algo,CUBLASLT_ALGO_CONFIG_CUSTOM_OPTION,
+                                                value,sizeof(*value),&written);
 }
 extern "C" int lt_check(Plan* p, int index, void* token, size_t* bytes, int* details) {
     if(index >= 0) {

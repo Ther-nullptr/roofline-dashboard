@@ -60,7 +60,7 @@ def universal_entries(cc, version, precisions):
             yield op
 
 
-def generate(out, cc, version, precisions, installed=()):
+def generate(out, cc, version, precisions, installed=(), schedules=False):
     from cutlass_library import generator, manifest
     from cutlass_library.library import DataType as T, GeneratorTarget
     args = generator.define_parser().parse_args([
@@ -69,17 +69,19 @@ def generate(out, cc, version, precisions, installed=()):
     registry = manifest.Manifest(args)
     operations = {}
     has_target = False
-    for op in universal_entries(cc, version, precisions):
-        name = op.procedural_name()
-        if name in installed:
-            continue
-        if name in operations:
-            raise ValueError(f"duplicate CUTLASS name {name}")
-        registry.append(op)
-        if name in registry.operations_by_name:
-            has_target |= not (op.A.element == getattr(T, "bf16", None) and op.C.element == T.f32)
-            operations[name] = dict(swizzle=op.swizzling_functor.name, variant=False,
-                                    origin=name, runtime_axes=[])
+    for base in universal_entries(cc, version, precisions):
+        companion = base.A.element == getattr(T, "bf16", None) and base.C.element == T.f32
+        for op, variant in variants(base, schedules and not companion):
+            name = op.procedural_name()
+            if name in installed:
+                continue
+            if name in operations:
+                raise ValueError(f"duplicate CUTLASS name {name}")
+            registry.append(op)
+            if name in registry.operations_by_name:
+                has_target |= not companion
+                operations[name] = dict(swizzle=op.swizzling_functor.name, variant=variant,
+                                        origin=base.procedural_name(), runtime_axes=[])
     if not has_target:
         return {}
     registry.emit(GeneratorTarget.Library)
@@ -92,7 +94,7 @@ def library_sources(root):
             "handle.cu", "reduction/init_reduction_operations.cu", "reduction/reduction_device.cu")]
 
 
-def build(out, precisions, jobs, *, installed=(), embedded=False):
+def build(out, precisions, jobs, *, installed=(), embedded=False, schedules=False):
     root = cutlass()
     facts = device()
     nvcc = nvcc_path()
@@ -100,7 +102,7 @@ def build(out, precisions, jobs, *, installed=(), embedded=False):
         [nvcc, "--version"], text=True))[1]
     out.mkdir(parents=True, exist_ok=False)
     sys.path.insert(0, str(root / "python"))
-    ops = generate(out, facts["cc"], version, precisions, installed)
+    ops = generate(out, facts["cc"], version, precisions, installed, schedules)
     if not ops:
         return 0
     lib, cli = root / "tools/library", root / "tools/profiler"
@@ -160,6 +162,8 @@ def prepare(root, cfg, environment):
     jobs = max((opts.get("build_jobs") or 0 for opts in active), default=0) or min(os.cpu_count() or 1, 4)
     cmd = [sys.executable, "-B", "-m", __name__, str(out), "--supplement", "--precisions",
            *precisions, "--jobs", str(jobs)]
+    if any(opts.get("schedule_extensions") for opts in active):
+        cmd.append("--schedules")
     try:
         with (root / "cutlass-build.log").open("w") as log:
             with subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True) as proc:
@@ -201,6 +205,7 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--precisions", nargs="+", choices=("BF16", "FP8", "INT8", "INT4"), required=True)
     parser.add_argument("--jobs", type=int, default=1)
+    parser.add_argument("--schedules", action="store_true")
     parser.add_argument("--supplement", action="store_true")
     args = parser.parse_args()
     out = args.out.resolve()
@@ -210,5 +215,5 @@ if __name__ == "__main__":
             installed = installed_names(out, args.precisions)
         except Exception as exc:
             print("Cannot inspect installed Manifest, generating a standalone set:", exc, file=sys.stderr)
-    print(build(out, args.precisions, args.jobs, installed=installed, embedded=args.supplement),
+    print(build(out, args.precisions, args.jobs, installed=installed, embedded=args.supplement, schedules=args.schedules),
           "registered operations")

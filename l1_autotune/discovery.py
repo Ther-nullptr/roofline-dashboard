@@ -66,11 +66,16 @@ def _invoke(root, name, registration, op, args, timeout, start, progress=None):
     def checked(candidate):
         if candidate.backend != name or candidate.source == "baseline":
             raise ValueError("a tool may only nominate its own non-baseline implementations")
-        if name in ("cutlass", "cutlass_evt", "cublaslt"):
+        if name in ("cutlass", "cutlass_evt", "cublaslt", "triton"):
             from .backends import check_route
             check_route(op, name, candidate.source, candidate.config, options)
         return freeze(candidate, root)
 
+    if resolved.get("fast_accum") == "off":
+        op = dict(op)
+        op.pop("allow_fp8_fast_accum", None)
+    if name == "cublaslt":
+        options["deadline"] = start + timeout
     ctx = Context(root, device, options, record, probed)
     offered = []
     reason = None
@@ -81,6 +86,8 @@ def _invoke(root, name, registration, op, args, timeout, start, progress=None):
                 os.write(progress, (encode(pair) + "\n").encode())
             offered.append(pair)
         status = "returned" if offered else "no_result"
+    except TimeoutError as e:
+        status, reason = "timeout", str(e)
     except Unsupported as e:
         status, reason = "unsupported", str(e)
     except Exception as e:

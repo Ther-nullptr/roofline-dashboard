@@ -5,6 +5,7 @@ import sys
 
 from .backends import NAMES
 
+EXTENSIONS = ("schedule_extensions", "custom_find", "expand_configs")
 PHASES = ("prefill", "decode")
 
 
@@ -58,6 +59,7 @@ def validate(tools):
         backend = module(name)
         phase_rules = dict(
             backend.OPTIONS,
+            fast_accum=lambda v: v in ("both", "off"),
             families=lambda v: series(v, lambda f: isinstance(f, str) and f in families),
             precisions=lambda v: series(v, lambda p: isinstance(p, str) and p in ROUTES),
         )
@@ -121,7 +123,9 @@ def apply(cfg, plan):
         for ph in current.get("phases", PHASES):
             cur_ph = tool_options(current, ph)
             base_ph = tool_options(base, ph)
-            for flag in ("schedule_extensions", "build_supplement"):
+            if base_ph.get("fast_accum") == "off" and cur_ph.get("fast_accum") != "off":
+                raise ValueError(f"fast_accum disabled for {name}")
+            for flag in (*EXTENSIONS, "build_supplement"):
                 if cur_ph.get(flag) and not base_ph.get(flag, flag == "build_supplement"):
                     raise ValueError(f"{flag} disabled for this workload")
             for field, value in base_ph.items():

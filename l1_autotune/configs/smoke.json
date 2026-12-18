@@ -6,6 +6,5 @@
     "cublaslt": {"recommendations": 4},
     "triton": {}
   },
-  "budget": {"tool_timeout_s": 300, "search_s": 1200},
-  "measurement": {"per_tool": 1}
+  "budget": {"tool_timeout_s": 300, "search_s": 1200}
 }

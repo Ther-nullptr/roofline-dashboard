@@ -8,8 +8,9 @@ from l1_autotune.backends.triton import _exec_signature
 from l1_autotune.backends import Candidate
 from l1_autotune.contracts import RAW, binding_key, blocks, contract, physical, read_config
 from l1_autotune.evaluation.linear_core import traffic
-from l1_autotune.evaluation.points import dashboard
-from l1_autotune.evaluation.audit import _check_raw, _stages
+from l1_autotune.evaluation.contest import matrix_selections
+from l1_autotune.evaluation.points import dashboard, compare
+from l1_autotune.evaluation.audit import _check_raw, _check_strict, _stages
 from l1_autotune.evaluation.numerics import NumericError, Reference
 from l1_autotune.evaluation.timing import selection, stability
 from l1_autotune.models import quantization as q
@@ -98,6 +99,161 @@ class ContractTests(unittest.TestCase):
         core = points["Decode Linear Core"]
         self.assertEqual((core["p50_ms"], core["unfused_p50_ms"], core["ai"]), (4., 11., 20))
         self.assertAlmostEqual(core["mean"], 2000 * (1/3 + 1/5) / 2e9)
+
+    def test_legacy_fp8_nominations_keep_separate_selections(self):
+        from l1_autotune.evaluation.numerics import sample_seed
+        policy = read_config()["measurement"]
+        op = contract("FP8", "decode", "matrix", 1, 4, 8, (), 0)
+        group = dict(contract=op, inputs={"q/1": []}, calls=[["q", 1]])
+        candidates = {k: dict(backend="triton") for k in ("a", "b")}
+        times = {k: [t] * policy["formal"] for k, t in (("a", 1.), ("b", 2.))}
+        def score(value):
+            return dict(relative_l2=value, peak=value, points=4, int32_checked=0,
+                        seed=sample_seed("qualification", "q", 1))
+        event = dict(input="q/1", finalists=candidates, timing=dict(samples_ms=times),
+                     checks={"a": [score(.002)], "b": [score(.0001)]},
+                     nominees=dict(loose=["a"], strict=["b"]),
+                     selection=selection({"a": times["a"]}, policy["tie"]),
+                     strict_selection=selection({"b": times["b"]}, policy["tie"]))
+        _check_raw(group, candidates, {}, event, None, policy)
+        _check_strict(group, event, None, policy)
+        event["checks"]["b"][0]["representative"] = score(.002)
+        with self.assertRaisesRegex(ValueError, "Strict nomination"):
+            _check_strict(group, event, None, policy)
+
+    def test_strict_nominee_can_win_loose_without_another_timing(self):
+        from l1_autotune.evaluation.numerics import sample_seed
+        policy = read_config()["measurement"]
+        op = contract("BF16", "decode", "matrix", 1, 4, 8, (), 0)
+        group = dict(contract=op, calls=[["q", 1]], inputs={"q/1": []})
+        candidates = {i: dict(backend="cublaslt") for i in ("algo21", "algo13")}
+        timing = dict(samples_ms={"algo21": [.061760] * 21, "algo13": [.058368] * 21})
+        score = dict(points=4, int32_checked=0, relative_l2=.0001, peak=.0002,
+                     seed=sample_seed("qualification", "q", 1))
+        checks = {"algo21": [dict(score, representative=dict(score, peak=.007))], "algo13": [score]}
+        loose, strict = matrix_selections(timing, checks, group["calls"], policy, "BF16")
+        self.assertEqual((loose["selected"], strict["selected"]), ("algo13", "algo13"))
+        event = dict(input="q/1", finalists=candidates, checks=checks, timing=timing,
+                     nominees=dict(loose=["algo21"], strict=["algo13"]),
+                     selection=loose, strict_selection=strict)
+        _check_raw(group, candidates, {}, event, None, policy, shared=True)
+        _check_strict(group, event, None, policy, shared=True)
+        event["selection"] = selection({"algo21": timing["samples_ms"]["algo21"]}, policy["tie"])
+        _check_raw(group, candidates, {}, event, None, policy)
+        with self.assertRaisesRegex(ValueError, "formal selection changed"):
+            _check_raw(group, candidates, {}, event, None, policy, shared=True)
+
+    def test_shared_selection_checks_every_call_and_representative(self):
+        policy = read_config()["measurement"]
+        valid = dict(relative_l2=0., peak=0.)
+        loose_only = dict(valid, representative=dict(valid, peak=.003))
+        timing = dict(samples_ms={"partial": [1.], "fast": [2.], "slow": [3.]})
+        checks = dict(partial=[valid], fast=[valid, loose_only], slow=[valid, valid])
+        loose, strict = matrix_selections(timing, checks, range(2), policy)
+        self.assertEqual((loose["selected"], strict["selected"]), ("fast", "slow"))
+        checks["slow"][0] = loose_only
+        self.assertIsNone(matrix_selections(timing, checks, range(2), policy)[1]["selected"])
+
+    def test_bf16_profile_changes_only_bf16(self):
+        from l1_autotune.evaluation.numerics import strict_policy
+        policy = read_config()["measurement"]
+        timing = dict(samples_ms={"x": [1.]})
+        checks = {"x": [dict(relative_l2=.0015, peak=.006)]}
+        for p in ("BF16", "FP8", "NVFP4"):
+            loose, strict = matrix_selections(timing, checks, [0], policy, p)
+            self.assertEqual(loose["selected"], "x")
+            self.assertEqual(strict["selected"], "x" if p == "BF16" else None)
+        old = {k: v for k, v in policy.items() if not k.startswith("bf16_")}
+        self.assertEqual(strict_policy(old, "BF16")["peak"], .0009)
+
+    def test_forward_reuses_strict_receipt_and_audits_failure(self):
+        from types import SimpleNamespace
+        from l1_autotune.evaluation.audit import _after_failures
+        from l1_autotune.evaluation.numerics import sample_seed
+        cfg = read_config()
+        limits = cfg["measurement"]
+        calls = [["q_proj", 0]]
+        samples = {"a": [1.], "b": [2.], "c": [3.]}
+        f = dict(timing=dict(samples_ms=samples), checks={
+            i: [dict(relative_l2=.001 if i == "a" else 0., peak=0.)] for i in samples},
+            selection=selection(samples, .01), strict_selection={"selected": "b"})
+        state = dict(formal={"k": f}, replay={"k": {"id": "a"}},
+                     strict_replay={"k": {"id": "b"}}, linear={})
+        failure = NumericError("L2", kind="matrix_error", relative_l2=.005, peak=0.,
+                               seed=sample_seed("static", "q_proj", 0))
+        failure.location = ("k", "q_proj", 0)
+        with patch.object(pipeline, "_chain", side_effect=[failure, None]) as run, \
+                patch.object(pipeline, "append", side_effect=lambda root, event, **kw: kw), \
+                patch.object(pipeline, "replay") as replay:
+            pipeline._forward_profile(None, dict(config=cfg), state, "FP8", {},
+                                      {"k": SimpleNamespace(calls=calls)}, strict=False)
+        self.assertEqual(run.call_count, 2)
+        replay.assert_not_called()
+        self.assertEqual(state["replay"]["k"]["id"], "b")
+        self.assertEqual(_after_failures(dict(calls=calls), f, "loose", samples, limits), f["selection"])
+        f["backfills"]["loose"][0]["numeric"]["relative_l2"] = .001
+        with self.assertRaisesRegex(ValueError, "invalid forward failure"):
+            _after_failures(dict(calls=calls), f, "loose", samples, limits)
+
+    def test_forward_exhaustion_never_crosses_profiles(self):
+        from l1_autotune.evaluation.contest import next_choice
+        policy = read_config()["measurement"]
+        f = dict(timing=dict(samples_ms={"a": [1.], "b": [2.]}),
+                 checks={i: [dict(relative_l2=0., peak=0.)] for i in "ab"},
+                 selection={"selected": "b"}, strict_selection={"selected": "b"},
+                 backfills={"loose": [{"failed": "a"}]})
+        self.assertIsNone(next_choice(f, [0], policy, "loose")["selected"])
+        self.assertEqual(next_choice(f, [0], policy, "strict")["selected"], "a")
+
+    def test_reselection_keeps_a_completed_forward_backfill(self):
+        from l1_autotune.evaluation import reselect
+        cfg = read_config()
+        group = dict(contract=dict(family="matrix", precision="FP8"))
+        state = dict(capture={"FP8": dict(groups={"q": group})},
+                     formal={"q": dict(backfills={"loose": [{"failed": "first"}]})},
+                     execution={"FP8": dict(worst=dict(relative_l2=.002, peak=.004))},
+                     aggregate={"FP8": "already measured"}, linear={}, strict_execution={},
+                     strict_aggregate={}, strict_linear={})
+        reg = dict(config=cfg, parent=dict(root="source", ledger="digest"))
+        with patch.object(reselect.records, "verified_registration"), \
+                patch.object(reselect, "file_hash", return_value="digest"), \
+                patch.object(reselect.records, "index", return_value=state):
+            self.assertEqual(reselect.inherit(reg)["aggregate"]["FP8"], "already measured")
+
+    def test_offline_comparison_pairs_profiles_and_flags_missing_points(self):
+        meta = dict(environment=dict(device={"uuid": "a"}), assets={})
+        runs = [dict(meta, config={"search": s}) for s in ("native", "extended")]
+        base = dict(workload="same", coverage=dict(tools={}, errors=[]), missing=[], incomplete=[])
+        reports = [dict(base, dashboard={"FP8": {"Q": dict(p50_ms=t, contract_id="q")},
+                                         "BF16": {"Q": dict(p50_ms=t, contract_id="b")}},
+                        strict={"dashboard": {"FP8": {"K": dict(p50_ms=2.)} if t == 2 else {},
+                                              "BF16": {"Q": dict(p50_ms=3., contract_id="b")}}})
+                   for t in (2., 1.)]
+        with patch("l1_autotune.records.verified_registration", side_effect=runs), \
+             patch.object(pipeline, "verify", side_effect=reports):
+            pairs = compare("a", "b")["points"]
+        self.assertEqual([(r["precision"], r["profile"], r["speedup"]) for r in pairs],
+                         [("BF16", "loose", 2.), ("BF16", "strict", 1.),
+                          ("FP8", "loose", 2.), ("FP8", "strict", None)])
+
+    def test_bf16_only_publishes_both_tables(self):
+        config = read_config()
+        config["precisions"] = ["BF16"]
+        reg = dict(config=config, schema=11)
+        group = dict(contract=dict(family="matrix"))
+        rec = dict(groups={"k": group}, request=dict(observed_contracts=1))
+        state = dict(capture={"BF16": rec}, discovery={}, formal={}, replay={}, execution={}, aggregate={}, linear={},
+                     strict_execution={}, strict_aggregate={}, strict_linear={})
+        table = dict(entries={}, runtime="test")
+        with patch.object(pipeline, "verified_registration", return_value=reg), \
+                patch.object(pipeline, "index", return_value=state), \
+                patch.object(pipeline, "build_table", return_value=(dict(table), {}, {})), \
+                patch.object(pipeline, "_raw_table", return_value=(dict(table), {}, {})), \
+                patch.object(Path, "write_text") as write, patch.object(Path, "replace") as move:
+            result = pipeline.verify(Path("runs"), publish=True)
+        self.assertEqual([m.args[0].name for m in move.call_args_list], ["lookup.json", "lookup.strict.json"])
+        self.assertIn('"profile":"strict"', write.call_args.args[0])
+        self.assertEqual(result["strict"]["missing_by_precision"], {"BF16": ["k"]})
 
     def test_diagnostic_uses_memory_only(self):
         registration = dict(mode="diagnostic", schema=9, config=dict(precisions=[]))

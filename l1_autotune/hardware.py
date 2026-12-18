@@ -88,7 +88,7 @@ def preview(cfg, report):
     from .contracts import ROUTES, workspace_bytes
     from .models.original import requirements
     scope = cfg.get("families")
-    return dict(device=report["device"], load=cfg["load"], requested=cfg["precisions"],
+    return dict(search=cfg.get("search", "native"), device=report["device"], load=cfg["load"], requested=cfg["precisions"],
                 allow_fp8_fast_accum=cfg.get("allow_fp8_fast_accum", False),
                 projections=dict.fromkeys(cfg["precisions"], "split"),
                 families={p: [f for f in ("matrix", *ROUTES[p][2]) if not scope or f in scope]

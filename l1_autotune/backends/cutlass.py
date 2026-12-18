@@ -74,7 +74,7 @@ def _stream_k(name):
     return "_stream_k" in name.lower() or "streamk" in name.lower()
 
 
-def parse(row, op, view):
+def parse(row, op, view, *, diagnostic_fast=False):
     mode = row["split_k_mode"]
     src, dst = TYPES[op["precision"]]
     order = "row" if view == "row" else "column"
@@ -98,7 +98,7 @@ def parse(row, op, view):
     if kind == "block_scaled_gemm" and ("ue4m3xf4" not in name or "vs16" not in name):
         return None
     fast = "fastaccum" in name.lower()
-    if fast and not (op["precision"] == "FP8" and op.get("allow_fp8_fast_accum")):
+    if fast and not (op["precision"] == "FP8" and (diagnostic_fast or op.get("allow_fp8_fast_accum"))):
         return None
     stream_k = _stream_k(name)
     if stream_k and mode == "parallel":
@@ -237,9 +237,8 @@ def _effective_runtime_axes(op, view, opts, name, desc):
 
 
 def _dedup_compile_swizzle(op, view, names, catalog, descriptors, pool=None):
-    """Collapse cataloged RowMajor 2.x IdentityN variants sharing origin and effective log-tile width."""
-    if view != "row":
-        return set(names), 0
+    """The legacy column-output adapter swaps M/N again inside the kernel."""
+    extent = op["m"] if view == "direct_column" else op["n"]
     universe = names if pool is None else (names | pool)
     buckets = {}
     passthrough = set()
@@ -253,7 +252,7 @@ def _dedup_compile_swizzle(op, view, names, catalog, descriptors, pool=None):
             if name in names:
                 passthrough.add(name)
             continue
-        eff = nvmmh._extent(int(match[1]), math.ceil(op["n"] / tn))
+        eff = nvmmh._extent(int(match[1]), math.ceil(extent / tn))
         buckets.setdefault((origin, eff, "fastaccum" in name.lower()), []).append(
             (bool(meta.get("variant")), int(match[1]), name))
     winners = {min(group)[2] for group in buckets.values()}
@@ -274,13 +273,13 @@ def nomination(cfg):
                                        "stream_k", "swizzle", "raster", "cluster", "tile", "stages")})
 
 
-def timed_rows(path, op, view):
+def timed_rows(path, op, view, diagnostic=False):
     configs, malformed, total = {}, 0, 0
     with path.open(newline="") as fh:
         for row in csv.DictReader(fh):
             total += 1
             try:
-                cfg = parse(row, op, view)
+                cfg = parse(row, op, view, diagnostic_fast=diagnostic)
             except (AttributeError, KeyError, TypeError, ValueError):
                 malformed += 1
                 continue
@@ -306,9 +305,10 @@ def profile_groups(op, options, registered, catalog, ctx, parallel_ready=(), des
         meta = catalog.get(name, {})
         if meta.get("variant") or extension_name(name):
             if not (meta.get("variant") and options.get("schedule_extensions")):
-                if not meta:
-                    unknown.append(name)
-                continue
+                if ctx.probed is not None or not options.get("diagnostic_fast"):
+                    if not meta:
+                        unknown.append(name)
+                    continue
             variants += 1
         # CUTLASS 3.x supports runtime controls through the Profiler. A standard
         # installation needs no project catalog. CSV reports requests, not effect.
@@ -319,17 +319,23 @@ def profile_groups(op, options, registered, catalog, ctx, parallel_ready=(), des
     if unknown:
         ctx.record("capability_gap", reason="unverified schedule names without matching catalog",
                    count=len(unknown), example=unknown[0])
-    if options.get("schedule_extensions") and not variants:
+    supplement = (ctx.probed or {}).get("supplement", {})
+    other_schedules = supplement.get("schedules", {}) if supplement.get("available") else {}
+    if options.get("schedule_extensions") and not variants and not any(
+            meta.get("variant") for meta in other_schedules.values()):
         ctx.record("capability_gap", reason="no registered schedule extensions for this library")
-    if options.get("stream_k_splits") and not any(stream for _, stream, _ in groups):
+    if (options.get("stream_k_splits") and not any(stream for _, stream, _ in groups)
+            and not any(meta.get("swizzle") == "StreamK" for meta in other_schedules.values())):
         ctx.record("capability_gap", reason="no legacy Stream-K functor available")
     if requested - available:
         ctx.record("capability_gap", reason="runtime scheduler fields not confirmed mutable",
                    axes=sorted(requested - available))
     pruned_swizzles, pruned_axes = 0, 0
-    fast_ok = op["precision"] == "FP8" and op.get("allow_fp8_fast_accum")
+    fast_ok = op["precision"] == "FP8" and (options.get("diagnostic_fast") or op.get("allow_fp8_fast_accum"))
     for (axes, stream, variant), names in groups.items():
         opts = {k: v for k, v in options.items() if k not in requested or k in axes}
+        if variant and not stream:
+            opts["integer_split_k"] = opts["fp8_split_k"] = opts["bf16_split_k"] = [1]
         if stream:
             opts["integer_split_k"] = opts["fp8_split_k"] = opts["bf16_split_k"] = None
         integer = op["precision"] in ("INT8", "INT4")
@@ -518,7 +524,7 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
         path = output.with_suffix(f".{kind}.csv")
         configs, total, malformed = {}, 0, 0
         if not proc.returncode and path.is_file():
-            configs, total, malformed = timed_rows(path, op, view)
+            configs, total, malformed = timed_rows(path, op, view, options.get("diagnostic_fast", False))
         failures += int(bool(proc.returncode or malformed))
         ctx.record("profiler", library_sha256=sha, level=level, view=view, command=cmd, csv=str(path.relative_to(ctx.root)),
                    exit=proc.returncode, sha256=file_hash(path) if path.is_file() else None,
@@ -532,6 +538,9 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
             meta = catalog.get(name, {})
             if meta:
                 cfg.update(compile_swizzle=meta["swizzle"], schedule_variant=meta["variant"])
+            elif extension_name(name):
+                # Historical diagnostic bundles have no build manifest.
+                cfg.update(compile_swizzle=extension_name(name), schedule_variant=True)
             if key in seen:
                 continue
             seen.add(key)
@@ -545,7 +554,8 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
                 continue
             split = cfg["split"]
             if ((op["precision"] == "FP8" or name in parallel or op["precision"].startswith("INT"))
-                    and name.startswith("cutlass_") and not cfg["parallel"] and not cfg["stream_k"]):
+                    and name.startswith("cutlass_") and not cfg["parallel"] and not cfg["stream_k"]
+                    and not cfg.get("schedule_variant")):
                 counts = partitions.setdefault((view, name), {})
                 _query_splits(op, cfg, ctx, so, args, counts, view)
                 if split == 1:

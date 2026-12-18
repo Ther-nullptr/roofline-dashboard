@@ -60,13 +60,14 @@ class SelectionTests(unittest.TestCase):
         group = dict(contract=self.op)
         state = dict(capture=dict(FP8=dict(groups={"key": group})), formal={},
                      discovery=dict(tool=dict(seconds=0, implementations=list(exports.values()))),
-                     shortlist=dict(key=dict(ranks=ranks)))
+                     shortlist=dict(key=dict(ranks=ranks, discoveries=["tool"])))
         visits = []
 
         def check(i, layer):
             visits.append((i, layer))
             if (i in "ab" and layer == 1) or (i == "c" and layer == 0):
                 raise ValueError("outside tolerance")
+            return dict(relative_l2=0, peak=0)
 
         sessions = []
         def collect(*args, session):
@@ -87,6 +88,14 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(set(result[2]), {"d", "e"})
         self.assertIn(("c", 0), visits)
         self.assertIn(("d", 1), visits)
+
+    def test_lt_source_is_local_to_the_discovery_that_nominated_it(self):
+        token = runtime.freeze(Candidate("cublaslt", "upstream", {"token": "ab"}), None)
+        custom = dict(token, source="capability_enumeration")
+        discovery = {"a": dict(implementations=[token]), "b": dict(implementations=[custom])}
+        for key, expected in (("a", token), ("b", custom)):
+            exports = qualification.contract_exports(dict(contract=self.op), {"discoveries": [key]}, discovery)
+            self.assertEqual(exports, {runtime.identity(token): expected})
 
     def test_timer_has_no_control_probes_or_per_sample_sync(self):
         from unittest.mock import Mock
@@ -294,6 +303,7 @@ class SelectionTests(unittest.TestCase):
         results = list(triton._ranked(tuner, "winner", lambda _: (1,), (), {}, [], "P1", Mock()))
         self.assertEqual([r[1] for r in results], [a, b])
         self.assertEqual(results[0][0], "winner")
+        self.assertEqual([r[-1] for r in results], [1., 2.])
         self.assertTrue(tuner.fn.run.call_args.kwargs["warmup"])
         self.assertEqual(tuner.fn.run.call_count, 1)
 
@@ -343,23 +353,65 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(error_contract(dict(self.op, precision=p), policy)["peak"], policy["peak"])
         self.assertEqual(error_contract(dict(self.op, family="pack"), policy)["output"], "exact_bytes")
 
-    def test_fp8_shared_quota_and_mode_replacement(self):
-        exports = {i: dict(backend="triton", config=dict(fast_accum=i in "de"), id=i) for i in "abcde"}
-        q = qualification.Qualifier("k", self.op, Context(None, {}, {}, None), [list(exports)], exports, 2)
-        def check(i, failed):
-            if i in failed:
+    def test_dual_limits_follow_error_for_every_float_and_tool(self):
+        limits = self.cfg["measurement"]
+        for precision in ("BF16", "FP8", "NVFP4"):
+            for backend in ("cutlass", "cublaslt", "triton"):
+                with self.subTest(precision=precision, backend=backend):
+                    exports = {i: dict(backend=backend, config={"fast_accum": precision == "FP8" and i == "a"},
+                                       id=i) for i in "ab"}
+                    q = qualification.Qualifier("k", dict(self.op, precision=precision),
+                                                Context(None, {}, {}, None), [["a", "b"]], exports, limits)
+                    calls = []
+                    def check(uid, _):
+                        calls.append(uid)
+                        return dict(relative_l2=.00045, peak=.001 if uid == "a" else .0009)
+                    with patch.object(qualification, "Bound", side_effect=lambda op, data, ctx: data["id"]):
+                        q.check(SimpleNamespace(check=check), (), "q", 0)
+                    self.assertEqual(q.nominees(), {"loose": ["a"], "strict": ["a" if precision == "BF16" else "b"]})
+                    self.assertEqual(calls, ["a"] if precision == "BF16" else ["a", "b"])
+
+    def test_integer_profiles_share_exact_check_and_backfill(self):
+        for precision in ("INT8", "INT4"):
+            exports = {i: dict(backend="cutlass", config={}, id=i) for i in "ab"}
+            q = qualification.Qualifier("k", dict(self.op, precision=precision), Context(None, {}, {}, None),
+                                        [["a", "b"]], exports, self.cfg["measurement"])
+            calls = []
+            def check(uid, _):
+                calls.append(uid)
+                if uid == "a":
+                    raise ValueError("integer mismatch")
+                return dict(relative_l2=0, peak=0)
+            with patch.object(qualification, "Bound", side_effect=lambda op, data, ctx: data["id"]), \
+                    patch.object(qualification, "append"):
+                q.check(SimpleNamespace(check=check), (), "q", 0)
+            self.assertEqual(q.nominees(), {"loose": ["b"], "strict": ["b"]})
+            self.assertEqual(calls, ["a", "b"])
+
+    def test_fp8_two_cursors_share_checks_and_promote_next_loose(self):
+        exports = {i: dict(backend="triton", config={}, id=i) for i in "abc"}
+        q = qualification.Qualifier("k", self.op, Context(None, {}, {}, None), [list(exports)], exports, self.cfg["measurement"])
+        calls = []
+        def check(i, layer):
+            calls.append((i, layer))
+            if i == "a" and layer == 1:
                 raise ValueError("bad")
+            return dict(relative_l2=.002 if i in "ab" else .0001, peak=.0002)
         with patch.object(qualification, "Bound", side_effect=lambda op, data, ctx: data["id"]), patch.object(qualification, "append"):
-            for failed, expected in [("", "ad"), ("d", "ae"), ("e", "ab")]:
-                q.check(SimpleNamespace(check=check), failed, "q", 0)
-                self.assertEqual(list(q.checked), list(expected))
+            for layer, loose in enumerate("ab"):
+                q.check(SimpleNamespace(check=check), layer, "q", 0)
+                self.assertEqual(q.nominees(), {"strict": ["c"], "loose": [loose]})
+            self.assertEqual(calls.count(("a", 0)), 1)
+            self.assertEqual(len(q.checked["b"]), 1)
+            self.assertEqual(len(q.checked["c"]), 2)
 
     def test_budget_exhaustion_keeps_only_checked_candidates(self):
         exports = {i: dict(backend="cutlass", config={}, id=i) for i in "ab"}
-        q = qualification.Qualifier("k", self.op, Context(None, {}, {}, None), [list(exports)], exports, 2, deadline=1)
+        q = qualification.Qualifier("k", self.op, Context(None, {}, {}, None), [list(exports)], exports, self.cfg["measurement"])
+        q.deadline = 1
         with patch.object(qualification, "monotonic", side_effect=[0, 2]), patch.object(qualification, "Bound"), \
                 patch.object(qualification, "append") as record:
-            q.check(SimpleNamespace(check=lambda *_: True), (), "q", 0)
+            q.check(SimpleNamespace(check=lambda *_: dict(relative_l2=.001, peak=.001)), (), "q", 0)
         self.assertEqual(list(q.checked), ["a"])
         self.assertEqual(record.call_args.args[1], "budget_exhausted")
 
@@ -444,7 +496,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(cutlass._effective_runtime_axes(decode, "row", opts, "cutlass3x_unk", {"tile": [128, 128, 64]}),
                          ([1, 2, 4, 8], ["heuristic", "along_m", "along_n"]))
 
-        # Compile-time IdentityN dedup applies only on RowMajor view with explicit catalog origin and 1x1x1 cluster.
+        # IdentityN dedup requires catalog origin and a 1x1x1 cluster.
         narrow = dict(prefill, n=512)  # ceil(512 / 256) = 2 tiles -> Identity2/4/8 all map to width 2.
         base = "cutlass_tensorop_s16832gemm_e4m3_128x256_64x3_tn_align16"
         catalog = {base: dict(swizzle="Identity8", variant=False, origin=base, runtime_axes=[])}
@@ -459,12 +511,14 @@ class SelectionTests(unittest.TestCase):
         kept_row, pruned_row = cutlass._dedup_compile_swizzle(narrow, "row", all_fp8, catalog, descriptors)
         self.assertEqual(pruned_row, 2)
         self.assertEqual(kept_row, {base, base.replace("cutlass_", "cutlass_identity1_"), "uncataloged_id4"})
-        # Column view never collapses 2.x IdentityN because GemmUniversalAdapter transposes internally.
+        # The column adapter transposes the CLI problem back to the original N.
         kept_col, pruned_col = cutlass._dedup_compile_swizzle(decode, "column", set(catalog), catalog, descriptors)
         self.assertEqual((len(kept_col), pruned_col), (4, 0))
 
-        # Equivalence pool must stay within the executable route: if only Identity2 supports parallel
-        # Split-K reduction, Identity8 (serial-only P0) must NOT eliminate Identity2 on the parallel route.
+        self.assertEqual(cutlass._dedup_compile_swizzle(narrow, "column", set(catalog), catalog, descriptors)[1], 2)
+        self.assertEqual(cutlass._dedup_compile_swizzle(dict(decode, m=1), "direct_column",
+                                                        set(catalog), catalog, descriptors)[1], 3)
+        # Additional Identity variants are single-slice only.
         int8_narrow = dict(precision="INT8", family="matrix", phase="prefill", m=2048, n=512, k=4096)
         base_i8 = "cutlass_tensorop_s16832gemm_s8_128x256_64x3_tn_align16"
         id2_i8 = base_i8.replace("cutlass_", "cutlass_identity2_")
@@ -481,7 +535,7 @@ class SelectionTests(unittest.TestCase):
         parallel_row = [names for _, view, params, names, _ in calls_i8
                         if view == "row" and "--split_k_mode=parallel" in params]
         self.assertEqual(serial_row, [{base_i8}])
-        self.assertEqual(parallel_row, [{id2_i8}])
+        self.assertEqual(parallel_row, [])
 
     def test_workspace_flag_and_both_phases_keep_native_rank(self):
         from l1_autotune.backends import cutlass
@@ -493,11 +547,12 @@ class SelectionTests(unittest.TestCase):
         c = runtime.freeze(Candidate("cutlass", "upstream", {"kernel": "c"}), None)
         for phase in ("prefill", "decode"):
             group = SimpleNamespace(op=dict(family="matrix", phase=phase), samples={"q/1": ()})
-            batch = dict(implementations=[a, b, a, c])
+            batch = dict(key="query", implementations=[a, b, a, c])
             with patch.object(contest, "discover", return_value=batch), patch.object(contest, "Timer") as timer, \
                     patch.object(contest, "append", side_effect=lambda root, ev, **kw: kw):
                 result = contest.compete(None, dict(config=dict(tools={"cutlass": {}})), {}, "k", group)
                 self.assertEqual(result["ranks"], [list(map(runtime.identity, (a,b,c)))])
+                self.assertEqual(result["discoveries"], ["query"])
                 timer.assert_not_called()
 
     def test_pre_rank_serial_split_preservation_and_full_evt_evaluation(self):

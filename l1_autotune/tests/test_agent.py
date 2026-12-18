@@ -320,7 +320,7 @@ class PolicyTests(unittest.TestCase):
 
     def test_config_edits_do_not_change_core(self):
         with patch("l1_autotune.records.file_hash", side_effect=lambda p: p.name) as hashed:
-            code_id()
+            code_id(core=True)
             folders = {call.args[0].parent.name for call in hashed.call_args_list}
             self.assertFalse({"tests", "configs"} & folders)
             self.assertTrue({"models", "backends", "runtime", "evaluation"} <= folders)

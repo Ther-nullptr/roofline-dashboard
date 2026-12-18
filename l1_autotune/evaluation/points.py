@@ -69,4 +69,44 @@ def _point(key, op, entry, times):
     shape = [op[a] for a in ("m", "n", "k")]
     return dict(stats(2 * shape[0] * shape[1] * shape[2], traffic(op), times),
                 contract_id=key, shape=shape, backend=entry["implementation"]["backend"],
+                source=entry["implementation"].get("source"), implementation_id=entry["id"],
                 performance=entry["performance"])
+
+def compare(native, extended):
+    """Read verified dashboard points only after both runs, never in discovery."""
+    from ..pipeline import verify
+    from ..records import verified_registration
+    left, right = map(verified_registration, (native, extended))
+    if (left["config"].get("search", "native"), right["config"].get("search")) != ("native", "extended"):
+        raise ValueError("expected Native then Extended")
+    if left["environment"]["device"] != right["environment"]["device"]:
+        raise ValueError("comparison requires the same device")
+    if left["assets"] != right["assets"] or any(left["config"].get(k) != right["config"].get(k)
+            for k in ("model", "load", "measurement", "workspace_mib", "allow_fp8_fast_accum")):
+        raise ValueError("different inputs or measurement contracts")
+    reports = [verify(root, points=True) for root in (native, extended)]
+    if reports[0]["workload"] != reports[1]["workload"]:
+        raise ValueError("different captured contracts, calls or representative inputs")
+    result = {}
+    for name, report in zip(("native", "extended"), reports):
+        result[name] = dict(tools=report["coverage"]["tools"], missing=report["missing"],
+                            incomplete=report["incomplete"], errors=report["coverage"]["errors"],
+                            strict_missing=report.get("strict", {}).get("missing_by_precision", {}),
+                            strict_incomplete=report.get("strict", {}).get("incomplete", []),
+                            build=report["coverage"].get("cutlass_build"))
+    def points(report):
+        strict = report.get("strict", {}).get("dashboard", {})
+        for precision, rows in report["dashboard"].items():
+            for label, point in rows.items():
+                yield (precision, "loose" if precision in strict else "default", label), point
+        for precision, rows in strict.items():
+            for label, point in rows.items():
+                yield (precision, "strict", label), point
+    a, b = [dict(points(report)) for report in reports]
+    result["points"] = []
+    for key in sorted(a.keys() | b.keys()):
+        x, y = a.get(key), b.get(key)
+        paired = x and y and all(x.get(k) == y.get(k) for k in ("ops", "operand_bytes", "contract_id"))
+        result["points"].append(dict(precision=key[0], profile=key[1], point=key[2], native=x, extended=y,
+                                     speedup=x["p50_ms"] / y["p50_ms"] if paired else None))
+    return result

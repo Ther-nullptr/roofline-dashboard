@@ -5,15 +5,17 @@ import time
 
 from .contracts import encode, file_hash, digest
 
-SCHEMA = 9
+SCHEMA = 13
 
 
-def code_id():
-    # The resolved configuration is bound separately in registration.json.
+def code_id(*, core=False):
+    # Experiments keep their own complete snapshot. The core consumes the
+    # resolved configuration in registration.json, never the template again.
     root = Path(__file__).resolve().parent
     return digest({str(p.relative_to(root)): file_hash(p) for p in sorted(root.rglob("*"))
-                   if p.suffix in (".py", ".cpp", ".cu", ".h")
-                   and p.relative_to(root).parts[0] != "tests"})
+                   if p.suffix in (".py", ".cpp", ".cu", ".h", ".json")
+                   and p.relative_to(root).parts[0] != "tests"
+                   and not (core and p.relative_to(root).parts[0] in ("experiments", "configs"))})
 
 
 def read_registration(root):
@@ -25,7 +27,7 @@ def verified_registration(root):
     first = next(rows(root), {})
     if first.get("event") != "registered" or first.get("registration") != digest(registration):
         raise ValueError("registration changed")
-    if registration.get("schema") not in (8, SCHEMA) or registration.get("mode") not in (None, "inspect", "functional", "diagnostic"):
+    if registration.get("schema") not in range(8, SCHEMA + 1) or registration.get("mode") not in (None, "inspect", "functional", "diagnostic"):
         raise ValueError("unsupported run format")
     return registration
 
@@ -45,13 +47,80 @@ def rows(root, offset=0):
             yield json.loads(line)
 
 
+def bind_choices(state, key, loose, strict):
+    """Keep the independent replay for each selected binary, even when it changes profiles."""
+    formal = state["formal"][key]
+    formal.update(selection=loose, strict_selection=strict)
+    previous = [state[name].pop(key, None) for name in ("replay", "strict_replay")]
+    for row in filter(None, previous):
+        if row["id"] == loose["selected"]:
+            state["replay"][key] = row
+        elif row["id"] == strict["selected"]:
+            state["strict_replay"][key] = row
+
+
+def apply_backfill(state, row):
+    key, profile = row["key"], row["profile"]
+    formal = state["formal"][key]
+    formal.setdefault("backfills", {}).setdefault(profile, []).append(row)
+    formal["strict_selection" if profile == "strict" else "selection"] = row["choice"]
+    bind_choices(state, key, formal["selection"], formal["strict_selection"])
+
+
 def index(root):
     saved = dict(qualification_s=0., capture={}, discovery={}, shortlist={}, formal={}, replay={}, validation={}, execution={}, aggregate={}, linear={})
+    for event in ("replay", "execution", "aggregate", "linear"):
+        saved["strict_" + event] = {}
     for row in rows(root):
-        if row["event"] == "qualification_pass":
+        if row["event"] == "inherit":
+            from .evaluation.reselect import inherit
+            saved = inherit(verified_registration(root))
+        elif row["event"] == "backfill":
+            apply_backfill(saved, row)
+        elif row["event"] == "qualification_pass":
             saved["qualification_s"] += row["seconds"]
         elif row["event"] in ("validated", "validation_error"):
             saved["validation"][row["key"], row["id"], row["source"]] = row
         elif row["event"] in saved:
             saved[row["event"]][row["key"]] = row
     return saved
+
+
+def strict_view(state, limits, *, precisions=None):
+    """Use each precision's own winners, replay evidence and model intervals."""
+    from .evaluation.numerics import passes, strict_policy
+    view = dict(state)
+    for name in ("formal", "replay", "execution", "aggregate", "linear"):
+        view[name] = dict(state[name])
+    profiles = state["capture"] if precisions is None else precisions
+    for p in profiles:
+        active = strict_policy(limits, p) if "strict_relative_l2" in limits else limits
+        same_model = True
+        for key, group in state["capture"][p]["groups"].items():
+            op = group["contract"]
+            if op["family"] != "matrix":
+                continue
+            formal = state["formal"].get(key)
+            if not formal:
+                view["replay"].pop(key, None)
+                if not op.get("calibration"):
+                    same_model = False
+                continue
+            pick = formal["strict_selection"]
+            view["formal"][key] = dict(formal, selection=pick)
+            shared = pick["selected"] == formal["selection"]["selected"]
+            replay = state["replay" if shared else "strict_replay"].get(key)
+            if replay and pick["selected"] and passes(replay["numeric"], active):
+                view["replay"][key] = replay
+            else:
+                view["replay"].pop(key, None)
+            if not op.get("calibration") and (not shared or key not in view["replay"]):
+                same_model = False
+        execution = state["execution"].get(p)
+        if same_model and execution and passes(execution["worst"], active):
+            continue
+        for name in ("execution", "aggregate", "linear"):
+            view[name].pop(p, None)
+            if p in state["strict_" + name]:
+                view[name][p] = state["strict_" + name][p]
+    return view

@@ -1,5 +1,6 @@
 """Run the decorated upstream GEMM as a unit, or autotune a named project template."""
 from contextlib import contextmanager
+from copy import copy
 import ctypes as C
 from hashlib import sha256
 import importlib
@@ -19,7 +20,7 @@ from .host import I, P, function, stream
 from ..contracts import output_spec, file_hash
 from ..hardware import driver
 
-OPTIONS = {"pruning": lambda v: v in ("auto", "upstream", "early_only")}
+OPTIONS = {"expand_configs": lambda v: type(v) is bool, "pruning": lambda v: v in ("auto", "upstream", "early_only")}
 
 
 def _matrix_sources():
@@ -97,7 +98,40 @@ def probe(device, options):
                 upstream_sha256=sources, quantization="project_template")
 
 
-def _matrix_tuner(kernel, pruning):
+def validate_options(options):
+    if options.get("expand_configs") and options.get("pruning", "auto") != "early_only":
+        raise ValueError("expanded Triton requires early_only")
+
+
+def _expanded_configs(configs, survivors, op):
+    """Keep the upstream stage/resource choices and the original atomic pre-hooks."""
+    def tile(c):
+        return (*(c.kwargs[k] for k in ("BLOCK_M", "BLOCK_N", "BLOCK_K")), c.num_warps, c.num_stages)
+
+    allowed = set()
+    for c in survivors:
+        bm, bn, *_ = tile(c)
+        allowed.add(tile(c))
+        gm, gn = math.ceil(op["m"] / bm), math.ceil(op["n"] / bn)
+        widths = set()
+        for group in (8, 1, 2, 4, 16):
+            width = min(gm, group) if gn > 1 else 1
+            if width not in widths:
+                widths.add(width)
+                cfg = copy(c)
+                cfg.kwargs = dict(c.kwargs, GROUP_M=group)
+                yield cfg
+    if (op["precision"], op["output"]["dtype"]) in (("FP8", "float32"), ("INT8", "int32")):
+        for c in configs:
+            split = c.kwargs["SPLIT_K"]
+            if (split in (2, 4, 8, 16) and c.pre_hook and tile(c) in allowed
+                    and (split - 1) * c.kwargs["BLOCK_K"] < op["k"]):
+                cfg = copy(c)
+                cfg.kwargs = dict(c.kwargs, GROUP_M=8)
+                yield cfg
+
+
+def _matrix_tuner(kernel, pruning, expand=None):
     if pruning == "upstream":
         return kernel, "P0"
     # Only for an explicit request or a confirmed performance-model gap.
@@ -109,8 +143,14 @@ def _matrix_tuner(kernel, pruning):
             or any(getattr(kernel, name, False) for name in (
                 "user_defined_pre_hook", "user_defined_post_hook", "reset_to_zero", "restore_value"))):
         raise Unsupported("cannot retain this upstream autotuner's hooks in early_only mode")
+    prune = kernel.early_config_prune
+    if expand is not None:
+        def prune(configs, named_args, **kwargs):
+            singles = [c for c in configs if c.kwargs["SPLIT_K"] == 1]
+            survivors = kernel.early_config_prune(singles, named_args, **kwargs)
+            return list(_expanded_configs(configs, survivors, expand))
     tune = triton.autotune(configs=kernel.configs, key=kernel.keys,
-                           prune_configs_by={"early_config_prune": kernel.early_config_prune})
+                           prune_configs_by={"early_config_prune": prune})
     return tune(kernel.fn), "P1"
 
 
@@ -246,12 +286,12 @@ def _install_tune_allocator(limit_bytes):
     triton.set_allocator(allocate)
 
 
-def _search_matrix(entry, ctx, fast, launch):
+def _search_matrix(entry, ctx, fast, launch, expand=None):
     mode = ctx.options.get("pruning", "auto")
     sources = _matrix_sources()
 
     def attempt(pruning):
-        kernel, level = _matrix_tuner(entry, pruning)
+        kernel, level = _matrix_tuner(entry, pruning, expand) if expand else _matrix_tuner(entry, pruning)
         program = launch(kernel)
         ctx.record("native", entry="kernels.matmul._kernel", fast_accum=fast, level=level,
                    pruning=pruning, upstream_sha256=sources, offered=len(kernel.configs),
@@ -289,6 +329,12 @@ def _upstream(op, a, w, out, ctx, fast):
     scalars = [m, n, k, *a.stride(), *w.T.stride(), *out.stride()]
     kwargs = _matrix_kwargs(module._kernel, op, fast, ctx.device.get("sms", 1))
 
+    expand = op if ctx.options.get("expand_configs") else None
+    if expand:
+        if "GROUP_M" not in kwargs:
+            raise Unsupported("upstream GEMM has no tunable GROUP_M")
+        kwargs.pop("GROUP_M")
+
     def grid(meta):
         bm = meta.get("BLOCK_M", meta.get("BLOCK_SIZE_M"))
         bn = meta.get("BLOCK_N", meta.get("BLOCK_SIZE_N"))
@@ -298,7 +344,7 @@ def _upstream(op, a, w, out, ctx, fast):
         return (tiles, meta.get("SPLIT_K", 1))
 
     program, kernel, level = _search_matrix(
-        module._kernel, ctx, fast, lambda tuner: tuner[grid](a, w.T, out, *scalars, **kwargs))
+        module._kernel, ctx, fast, lambda tuner: tuner[grid](a, w.T, out, *scalars, **kwargs), expand)
     yield from _ranked(kernel, program, grid, (a, w.T, out, *scalars), kwargs, scalars, level, ctx)
 
 
@@ -307,7 +353,7 @@ def _ranked(tuner, winner, grid, args, kwargs, scalars, level, ctx):
     timings = getattr(tuner, "configs_timings", {})
     if not timings:
         best = tuner.best_config
-        yield winner, best, grid(best.kwargs), scalars, level
+        yield winner, best, grid(best.kwargs), scalars, level, None
         return
 
     def valid(value):
@@ -324,7 +370,9 @@ def _ranked(tuner, winner, grid, args, kwargs, scalars, level, ctx):
         except Exception as exc:
             ctx.record("compile_failure", rank=rank, reason=str(exc)[:500])
             continue
-        yield program, config, dims, scalars, level
+        times = timings[config]
+        ms = times[0] if isinstance(times, (list, tuple)) else times
+        yield program, config, dims, scalars, level, float(ms)
 
 
 def _template(op, args, out, ctx, reciprocal):
@@ -415,7 +463,7 @@ def tune(op, args, ctx):
             ctx.record("mode_error", fast_accum=fast, reason=str(exc)[:500])
 
 
-def _export(op, args, ctx, fast, reciprocal, program, best, grid, scalars, level):
+def _export(op, args, ctx, fast, reciprocal, program, best, grid, scalars, level, ms=None):
     source = "upstream" if op["family"] == "matrix" else "project_template"
     meta = program.metadata
     if (meta.num_warps * ctx.device["warp"] > ctx.device["threads"]
@@ -452,7 +500,10 @@ def _export(op, args, ctx, fast, reciprocal, program, best, grid, scalars, level
         cfg["multiply_reciprocal"] = reciprocal
     if fast:
         cfg["fast_accum"] = True
-    return Candidate("triton", source, cfg, (rel,), scratch["workspace"])
+    if op["family"] == "matrix" and ctx.options.get("expand_configs") and (
+            best.kwargs.get("GROUP_M", 8) != 8 or best.kwargs.get("SPLIT_K", 1) > 1):
+        source = "official_template"
+    return Candidate("triton", source, cfg, (rel,), scratch["workspace"], ms)
 
 
 def load(op, candidate, ctx):

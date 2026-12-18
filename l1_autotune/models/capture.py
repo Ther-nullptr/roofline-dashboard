@@ -29,9 +29,8 @@ class Group:
         self.samples.setdefault(tag, args)
         if self.qualify:
             ref = Reference(self.op, args, policy, seed=sample_seed("qualification", site, step))
-            # Keep the original FP8 representative checks, including the second
-            # decode step, on the same output as the per-call check.
-            if first and self.op["precision"] == "FP8" and self.op["family"] == "matrix":
+            # Both floating-point profiles reuse the output for the fixed representative sample.
+            if first and self.op["family"] == "matrix" and not self.op["precision"].startswith("INT"):
                 ref.representative = Reference(self.op, args, policy)
             self.qualify.check(ref, args, site, step)
         if self.control:

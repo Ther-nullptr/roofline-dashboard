@@ -10,7 +10,7 @@ from ..contracts import binding_key, role_for, digest, file_hash, physical
 from ..discovery import discovery_key
 from ..records import rows
 from ..runtime import identity
-from .numerics import check_evidence, sample_seed, error_contract
+from .numerics import check_evidence, eligible_ids, sample_seed, error_contract, passes, strict_policy
 from .timing import _valid_series, check_measurement, select_winner, selection, stability
 
 
@@ -116,7 +116,7 @@ def _tool_stats(root, state, registration, details, deep):
             observations[key].append(dict(event=event, backend=row["backend"], id=row["id"], reason=row["reason"],
                                           numeric=row.get("numeric")))
         if event == "screen":
-            if registration.get("schema") == 9:
+            if registration.get("schema", 1) >= 9:
                 screens[key][row["id"]] = row["backend"]
                 continue
             if strict:
@@ -129,7 +129,7 @@ def _tool_stats(root, state, registration, details, deep):
             observations[key].append(row)
         if row.get("backend") == "model":
             continue  # baseline recommendations never count as search evidence
-        if details and event in ("catalog", "pruning", "nvmmh", "heuristic", "native", "skipped", "no_result",
+        if details and event in ("catalog", "pruning", "nvmmh", "heuristic", "custom_find", "lt_combinations", "native", "skipped", "no_result",
                                   "triton_clock", "triton_timings", "capability_gap", "generation_failure", "compile_failure",
                                   "unbound", "dlight_error"):
             observations[key].append({k: v for k, v in row.items() if k not in ("key", "time_ns", "backend")})
@@ -183,6 +183,13 @@ def _tool_stats(root, state, registration, details, deep):
             stats[key]["failed"] += int(bool(row["status"]))
             truncated[key, row.get("fast_accum", False)] = bool(row.get("possibly_truncated", False))
             returned[key, row.get("fast_accum", False)] = row["returned"] if not row["status"] else 0
+        elif event == "custom_find":
+            stats[key]["algorithm_ids"] += len(row["ids"])
+        elif event == "lt_combinations":
+            stats[key]["combinations"] += row["count"]
+            stats[key]["init_failures"] += int(bool(row["status"]))
+        elif event == "enumerated":
+            evidence[key].add(("capability_enumeration", row["fast_accum"], row["token"]))
         elif event == "recommended" and "token" in row:
             mode = row.get("fast_accum", False)
             if 0 <= row.get("rank", -1) < returned.get((key, mode), 0):
@@ -203,11 +210,13 @@ def _check_sources(root, state, evidence, problems, registration):
         for data in batch["implementations"]:
             if data["backend"] != name or data["source"] == "baseline":
                 raise ValueError("tool/source mismatch")
-            if name not in ("cutlass", "cutlass_evt", "cublaslt"):
+            if name not in ("cutlass", "cutlass_evt", "cublaslt") and not (name == "triton" and registration["schema"] >= 10):
                 continue
             cfg = data["config"]
             opts = policy.tool_options(registration["config"]["tools"][name], problems[key].get("phase"))
             check_route(problems[key], name, data["source"], cfg, opts)
+            if name == "triton":
+                continue
             if name == "cutlass_evt":
                 source = (identity(data), cfg["generated_sha256"])
                 path = "artifacts/" + cfg["generated_sha256"] + ".h"
@@ -233,6 +242,8 @@ def _check_sources(root, state, evidence, problems, registration):
                     source = (cfg["library_sha256"], source)
             else:
                 source = (cfg.get("fast_accum", False), cfg["token"])
+                if data["source"] == "capability_enumeration":
+                    source = (data["source"], *source)
             if source not in evidence[key]:
                 raise ValueError(f"no {name} nomination for this implementation")
 
@@ -267,7 +278,22 @@ def _summary(checks, calls):
     return result
 
 
-def _check_raw(group, offered, screens, formal, replay, policy):
+def _after_failures(group, formal, profile, samples, limits):
+    choice = selection(samples, limits["tie"])
+    for row in formal.get("backfills", {}).get(profile, []):
+        score, site, step = row["numeric"], row["site"], row["step"]
+        if (row["failed"] != choice["selected"] or [site, step] not in group["calls"]
+                or score["seed"] != sample_seed("static", site, step)
+                or score["kind"] != "matrix_error" or passes(score, limits)):
+            raise ValueError("invalid forward failure evidence")
+        samples = {i: ts for i, ts in samples.items() if i != row["failed"]}
+        choice = selection(samples, limits["tie"])
+        if choice != row["choice"]:
+            raise ValueError("forward backfill changed the ranking")
+    return choice
+
+
+def _check_raw(group, offered, screens, formal, replay, policy, *, shared=False):
     if not formal:
         if replay:
             raise ValueError("replay lacks selection")
@@ -289,7 +315,17 @@ def _check_raw(group, offered, screens, formal, replay, policy):
         if (samples.keys() != finalists.keys() or not all(_valid_series(ts, count) for ts in samples.values())
                 or "screen" in policy and len(finalists) > 1 and not finalists.keys() <= screens.keys()):
             raise ValueError("incomplete formal measurements")
-        choice = selection(samples, policy["tie"])
+        if shared or "nominees" in formal:
+            nominees = formal["nominees"]
+            if {i for ids in nominees.values() for i in ids} != finalists.keys():
+                raise ValueError("formal participants differ from nominations")
+            ids = nominees["loose"]
+            if shared and op["family"] == "matrix":
+                ids = eligible_ids(formal["checks"], group["calls"], policy)
+                if ids != finalists.keys():
+                    raise ValueError("finalist exceeds Loose numerical limits")
+            samples = {i: samples[i] for i in ids}
+        choice = _after_failures(group, formal, "loose", samples, policy)
     if choice != formal["selection"]:
         raise ValueError("formal selection changed")
     if replay:
@@ -306,9 +342,33 @@ def _check_raw(group, offered, screens, formal, replay, policy):
                 raise ValueError("incorrect winner drift")
 
 
+def _check_strict(group, formal, replay, policy, *, shared=False):
+    limits = strict_policy(policy, group["contract"]["precision"])
+    ids = formal["nominees"]["strict"]
+    samples = formal["timing"]["samples_ms"]
+    eligible = eligible_ids(formal["checks"], group["calls"], limits)
+    if not eligible.issuperset(ids):
+        raise ValueError("Strict nomination exceeds numerical limits")
+    if shared:
+        ids = eligible
+    choice = _after_failures(group, formal, "strict", {uid: samples[uid] for uid in ids}, limits)
+    if choice != formal["strict_selection"]:
+        raise ValueError("Strict selection changed")
+    if replay:
+        uid = choice["selected"]
+        if uid is None or replay["id"] != uid:
+            raise ValueError("Strict winner changed")
+        check_evidence(group["contract"], group["inputs"], {formal["input"]: replay["numeric"]},
+                       formal["finalists"][uid]["backend"], limits)
+        times = replay["timing"]["samples_ms"]
+        if times.keys() != {uid} or not _valid_series(times[uid], limits["replay"]):
+            raise ValueError("incomplete Strict replay")
+
+
 def _check_comparison(registration, group, offered, screens, formal, replay):
-    if registration["schema"] == 9:
-        return _check_raw(group, offered, screens, formal, replay, registration["config"]["measurement"])
+    if registration["schema"] >= 9:
+        return _check_raw(group, offered, screens, formal, replay, registration["config"]["measurement"],
+                          shared=registration["schema"] >= 12)
     for i, (backend, source, _) in screens.items():
         if i not in offered or (backend, source) != (offered[i]["backend"], offered[i]["source"]):
             raise ValueError("screen lacks matching discovery evidence")
@@ -399,6 +459,9 @@ def _axes(candidates, screens):
         elif c["backend"] == "cublaslt":
             fields = dict(zip(("algo", "tile_id", "stages_id", "split", "reduction"), cfg.get("attributes", [])))
             fields["cta_swizzle"] = cfg.get("swizzle")
+            fields["custom_option"] = cfg.get("custom_option")
+        elif c["backend"] == "triton":
+            fields = dict(cfg.get("constants", {}), stages=cfg.get("stages"), warps=cfg.get("warps"))
         else:
             continue
         fields["fast_accum"] = cfg.get("fast_accum", False)
@@ -424,16 +487,21 @@ def _role_times(op, formal, replay):
 
 def coverage(root, registration, state, details, *, deep=True):
     strict = registration.get("schema", 1) >= 2
-    stats, evidence, screens, observations, problems = _tool_stats(root, state, registration, details, deep)
+    source = Path(registration["parent"]["root"]) if "parent" in registration else root
+    stats, evidence, screens, observations, problems = _tool_stats(source, state, registration, details, deep)
     if strict and deep:
-        _check_sources(root, state, evidence, problems, registration)
+        _check_sources(source, state, evidence, problems, registration)
     tools = defaultdict(Counter)
-    ranked = registration.get("schema") == 9 and "screen" not in registration["config"]["measurement"]
+    ranked = registration.get("schema", 1) >= 9 and "screen" not in registration["config"]["measurement"]
     for key, batch in state["discovery"].items():
         counts = tools[batch["backend"]]
         counts.update(stats[key])
         counts["discoveries"] += 1
         counts["exported"] += len(batch["implementations"])
+        if registration.get("schema", 1) >= 10:
+            counts["ranked_times"] += len(batch.get("profiler_ms", {}))
+            counts["search_seconds"] += batch["seconds"]
+            counts.update("source_" + c["source"] for c in batch["implementations"])
     captures = state["capture"].values()
     counts = Counter(observed=sum(c["request"]["observed_contracts"] for c in captures),
                      selected=0, calls=0, replayed_calls=0, published_calls=0)
@@ -465,9 +533,13 @@ def coverage(root, registration, state, details, *, deep=True):
             if ranked:
                 passed = len(ids.keys() & formal["finalists"].keys()) if formal else 0
                 rejected = stats[key, name]["qualification_rejected"]
-                stages = dict(nominated=passed + rejected, qualified=passed,
+                tested = formal.get("tested", {}).get(name, passed + rejected) if formal else rejected
+                stages = dict(nominated=tested, qualified=passed,
                               timed=len(ids.keys() & formal["timing"]["samples_ms"].keys()) if formal else 0,
                               bound=int(bool(replay and replay["id"] in ids)))
+                if formal and "strict_selection" in formal:
+                    for mode in ("loose", "strict"):
+                        stages[mode + "_nominated"] = len(ids.keys() & set(formal["nominees"][mode]))
                 info["tools"][name].update(stages)
                 tools[name].update(stages)
                 tools[name].update(stats[key, name])
@@ -483,6 +555,25 @@ def coverage(root, registration, state, details, *, deep=True):
                         "fast" if c["config"].get("fast_accum") else "regular" for c in candidates))
         if strict:
             _check_comparison(registration, group, offered, screens[key], formal, replay)
+        if formal and registration.get("schema", 1) >= 11 and op["family"] == "matrix" and "strict_selection" not in formal:
+            raise ValueError("missing Strict matrix selection")
+        if formal and "strict_selection" in formal:
+            pick = formal["strict_selection"]
+            shared = pick["selected"] == formal["selection"]["selected"]
+            other = replay if shared else state["strict_replay"].get(key)
+            if shared and other and not passes(other["numeric"], strict_policy(registration["config"]["measurement"], op["precision"])):
+                other = None
+            _check_strict(group, formal, other, registration["config"]["measurement"],
+                          shared=registration["schema"] >= 12)
+            if other:
+                backend = formal["finalists"][other["id"]]["backend"]
+                tools[backend]["strict_bound"] += 1
+            if details:
+                info["strict_selection"] = pick
+                info["strict_error_contract"] = error_contract(op, strict_policy(registration["config"]["measurement"], op["precision"]))
+                if other:
+                    info["strict_winner"] = dict(id=other["id"], backend=backend,
+                                                 source=formal["finalists"][other["id"]]["source"])
         if not ranked:
             info["screened"] = len(screens[key])
         if details:

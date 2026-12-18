@@ -49,15 +49,27 @@ def file_hash(path):
     return h.hexdigest()
 
 
-def read_config(path=DEFAULT):
+def read_config(path=DEFAULT, *, search=None):
     defaults = json.loads(DEFAULT.read_text())
-    cfg = policy.read_object(path)
+    cfg = {} if Path(path).resolve() == DEFAULT.resolve() else policy.read_object(path)
     if set(cfg) - set(defaults):
         raise ValueError(f"unknown configuration keys: {set(cfg) - set(defaults)}")
     for key in ("load", "budget", "measurement"):
         if not isinstance(cfg.get(key, {}), dict) or set(cfg.get(key, {})) - set(defaults[key]):
             raise ValueError(f"unknown {key} option")
         cfg[key] = {**defaults[key], **cfg.get(key, {})}
+    mode = search or cfg.get("search", "native")
+    if mode not in ("native", "extended"):
+        raise ValueError("unknown search mode")
+    cfg["search"] = mode
+    if mode == "extended":
+        tools = defaults["tools"]
+        cut = tools["cutlass"]
+        cut.update(schedule_extensions=True, build_supplement=True, stream_k_splits=[1])
+        for axis in ("integer_split_k", "bf16_split_k", "fp8_split_k"):
+            cut[axis] = sorted(set(cut[axis]) | {3, 6, 12, 24})
+        tools["triton"]["expand_configs"] = True
+        tools["cublaslt"]["custom_find"] = True
     if "tools" in cfg:
         cfg["tools"] = policy.select_tools(defaults["tools"], cfg["tools"])
     cfg = {**defaults, **cfg}
@@ -75,9 +87,11 @@ def read_config(path=DEFAULT):
         raise ValueError("merged projections belong to L2")
     if cfg["calibration_sizes"] != [] and not policy.series(cfg["calibration_sizes"], policy.positive):
         raise ValueError("calibration_sizes must contain distinct positive integers")
-    if any(policy.tool_options(cfg["tools"].get("cutlass", {}), ph).get("schedule_extensions")
-           for ph in policy.PHASES):
-        raise ValueError("schedule extensions are outside L1")
+    for name, opts in cfg["tools"].items():
+        for phase in policy.PHASES:
+            effective = policy.tool_options(opts, phase)
+            if mode == "native" and any(effective.get(f) for f in policy.EXTENSIONS):
+                raise ValueError(f"{name} expansion requires extended search")
     routes = cfg["precisions"]
     if not routes or set(routes) - set(ROUTES):
         raise ValueError("unknown or duplicate precision")
@@ -88,11 +102,15 @@ def read_config(path=DEFAULT):
         raise ValueError("workspace_mib must be null or a positive integer")
     for key, num in {**cfg["load"], **cfg["budget"],
                      **cfg["measurement"]}.items():
-        if key in ("tie", "drift", "relative_l2", "peak"):
+        if key in ("tie", "drift") or key.endswith(("relative_l2", "peak")):
             if type(num) not in (int, float) or not 0 < num < 1:
                 raise ValueError(f"invalid fraction {key}")
         elif type(num) is not int or num < (0 if key == "offset" else 1):
             raise ValueError(f"invalid count {key}")
+    m = cfg["measurement"]
+    if any(m.get(prefix + field, 0) > m[field] for prefix in ("strict_", "bf16_strict_")
+           for field in ("relative_l2", "peak")):
+        raise ValueError("Strict must be at least as tight as Loose")
     if type(cfg["limit_per_family_phase"]) is not int or cfg["limit_per_family_phase"] < 0:
         raise ValueError("limit_per_family_phase must be a non-negative integer")
     for field in ("checkpoint", "dataset"):

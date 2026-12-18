@@ -1,4 +1,6 @@
-"""Ranked cuBLASLt recommendations, with a separate token-only replay path."""
+"""Heuristic and opt-in CustomFind share AlgoCheck, timing and token-only replay."""
+from statistics import median
+from time import monotonic
 import ctypes as C
 from math import gcd
 import re
@@ -9,13 +11,13 @@ from .host import I, P, U, build, function, raw_output, stream, toolkit
 from ..policy import positive
 
 PRECISIONS = ("BF16", "INT8", "INT4", "FP8", "NVFP4")
-OPTIONS = {"recommendations": lambda v: v == "auto" or positive(v)}
+OPTIONS = {"custom_find": lambda v: type(v) is bool, "recommendations": lambda v: v == "auto" or positive(v)}
 LIMITS = ("recommendations",)
 
 
 def probe(device, options):
     includes = toolkit() / "include"
-    info = dict(available=False, families=["matrix"], method="Heuristic")
+    info = dict(available=False, families=["matrix"], method="Heuristic+CustomFind" if options.get("custom_find") else "Heuristic")
     if not (includes / "cublasLt.h").is_file():
         return dict(info, reason="missing cuBLASLt headers")
     header = includes / "cublas_api.h"
@@ -81,8 +83,13 @@ class Plan:
         check(rc, "AlgoCheck")
         swizzle = I()
         rc = function(self.lib, "lt_swizzle", P, P)(self.obj, C.byref(swizzle))
-        return dict(level="P0", token=raw.raw.hex(), version=self.version, attributes=list(info),
-                    swizzle=None if rc else swizzle.value), required.value
+        cfg = dict(level="P0", token=raw.raw.hex(), version=self.version, attributes=list(info),
+                   swizzle=None if rc else swizzle.value)
+        if hasattr(self.lib, "lt_custom"):
+            value = I()
+            if not function(self.lib, "lt_custom", P, P)(self.obj, C.byref(value)):
+                cfg["custom_option"] = value.value
+        return cfg, required.value
 
 
 def _scales(args):
@@ -90,13 +97,15 @@ def _scales(args):
 
 
 def tune(op, args, ctx):
-    if op["precision"] != "FP8" or not op.get("allow_fp8_fast_accum"):
+    if op["precision"] != "FP8" or not (op.get("allow_fp8_fast_accum") or ctx.options.get("diagnostic_fast")):
         yield from _recommend(op, args, ctx, False)
         return
     # Two independent Heuristic requests. A missing mode must not hide the other.
     for fast in (False, True):
         try:
             yield from _recommend(op, args, ctx, fast)
+        except TimeoutError:
+            raise
         except Exception as error:
             ctx.record("capability_gap" if isinstance(error, Unsupported) else "mode_error",
                        fast_accum=fast, reason=str(error)[:500])
@@ -115,40 +124,98 @@ def _recommend(op, args, ctx, fast_accum):
         raise ValueError("cuBLASLt differs from probe")
     if op["precision"] == "FP8":
         plan.check_mode(fast_accum)
-    limit = ctx.options.get("recommendations", "auto")
-    requested = 32 if limit == "auto" else limit
-    if type(requested) is not int or requested < 1:
-        raise ValueError("recommendations must be a positive integer or 'auto'")
     seen = set()
-    while True:
-        returned = I()
-        rc = plan.recommend(plan.obj, requested, *_scales(args), C.byref(returned))
-        ctx.record("heuristic", level="P0", fast_accum=fast_accum, requested=requested, returned=returned.value if not rc else None,
-                   status=rc, version=plan.version, alignment_xw=_alignments(op), workspace=budget,
-                   reduction="compute_type" if op["precision"] == "BF16" else "default",
-                   possibly_truncated=not rc and requested == returned.value)
-        check(rc, "Heuristic")
-        for i in range(returned.value):
-            try:
-                cfg, used = plan.algorithm(i)
-                if used > budget:
-                    raise Unsupported("algorithm workspace")
-            except (RuntimeError, Unsupported) as exc:
-                ctx.record("rejected", rank=i, fast_accum=fast_accum, reason=str(exc))
-                continue
+    searching = ctx.probed is not None
+    if searching:
+        out = raw_output(op)
+        scratch = torch.empty(0, device="cuda", dtype=torch.uint8)
+    for source, rank in _indices(plan, args, ctx, fast_accum, op, budget):
+        if monotonic() >= ctx.options.get("deadline", float("inf")):
+            raise TimeoutError("Lt discovery budget exhausted")
+        try:
+            cfg, used = plan.algorithm(rank)
+            if used > budget:
+                raise Unsupported("algorithm workspace")
             if cfg["token"] in seen:
                 continue
             seen.add(cfg["token"])
-            ctx.record("recommended", rank=i, attributes=cfg["attributes"], bytes=used,
-                       token=cfg["token"], swizzle=cfg["swizzle"], fast_accum=fast_accum)
             if fast_accum:
                 cfg["fast_accum"] = True
-            yield Candidate("cublaslt", "upstream", cfg, (so,), used)
-        # Increase only the result buffer of the same Heuristic call. An explicit
-        # user limit, including the bounded smoke setting, is always respected.
+            ms = None
+            if searching:
+                if scratch.numel() < used:
+                    scratch.resize_(used)
+                ms = _measure(plan, args, out, scratch, used)
+        except (RuntimeError, Unsupported) as exc:
+            ctx.record("rejected", rank=rank, source=source, fast_accum=fast_accum, reason=str(exc))
+            continue
+        ctx.record("recommended" if source == "upstream" else "enumerated", rank=rank,
+                   attributes=cfg["attributes"], bytes=used, token=cfg["token"],
+                   swizzle=cfg["swizzle"], fast_accum=fast_accum)
+        yield Candidate("cublaslt", source, cfg, (so,), used, ms)
+
+
+def _indices(plan, args, ctx, fast, op, budget):
+    limit = ctx.options.get("recommendations", "auto")
+    requested = 32 if limit == "auto" else limit
+    while True:
+        returned = I()
+        rc = plan.recommend(plan.obj, requested, *_scales(args), C.byref(returned))
+        ctx.record("heuristic", level="P0", fast_accum=fast, requested=requested,
+                   returned=returned.value if not rc else None, status=rc, version=plan.version,
+                   alignment_xw=_alignments(op), workspace=budget,
+                   reduction="compute_type" if op["precision"] == "BF16" else "default",
+                   possibly_truncated=not rc and requested == returned.value)
+        if rc:
+            if not ctx.options.get("custom_find"):
+                check(rc, "Heuristic")
+            break
+        for rank in range(returned.value):
+            yield "upstream", rank
         if limit != "auto" or returned.value < requested:
-            return
+            break
         requested *= 2
+    if not ctx.options.get("custom_find"):
+        return
+    ids_fn = function(plan.lib, "lt_ids", P, I, P, P)
+    expand = function(plan.lib, "lt_expand", P, I, P)
+    capacity, count = 32, I()
+    while True:
+        ids = (I * capacity)()
+        rc = ids_fn(plan.obj, capacity, ids, C.byref(count))
+        if rc or count.value < capacity:
+            break
+        capacity *= 2
+    ctx.record("custom_find", fast_accum=fast, status=rc, ids=ids[:count.value] if not rc else [])
+    if rc or not count.value:
+        ctx.record("capability_gap", reason=f"AlgoGetIds status={rc}, no algorithms", fast_accum=fast)
+        return
+    for algo in ids[:count.value]:
+        size = I()
+        rc = expand(plan.obj, algo, C.byref(size))
+        ctx.record("lt_combinations", algo=algo, fast_accum=fast, status=rc, count=size.value)
+        if not rc:
+            for index in range(size.value):
+                yield "capability_enumeration", index
+
+
+def _measure(plan, args, out, scratch, used):
+    """Only Lt needs discovery timing. The model control path never enters here."""
+    import torch
+    call = (plan.obj, args[0].data_ptr(), args[1].data_ptr(), *_scales(args),
+            out.data_ptr(), scratch.data_ptr(), used, stream())
+    events = [torch.cuda.Event(enable_timing=True) for _ in range(8)]
+    for _ in range(3):
+        check(plan.launch(*call), "warmup")
+    events[0].record()
+    for event in events[1:]:
+        check(plan.launch(*call), "matmul")
+        event.record()
+    events[-1].synchronize()
+    ms = median(a.elapsed_time(b) for a, b in zip(events, events[1:]))
+    if not 0 < ms < float("inf"):
+        raise Unsupported("invalid Lt measurement")
+    return ms
 
 
 def load(op, candidate, ctx):

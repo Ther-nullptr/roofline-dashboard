@@ -1,9 +1,12 @@
 """Offline contract and evidence checks. No device emulation or model packages."""
 from pathlib import Path
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from l1_autotune import policy
+from l1_autotune import policy, records
+from l1_autotune.backends import cublaslt, triton
+from l1_autotune.evaluation.numerics import strict_policy
 from l1_autotune.backends import Context, Unsupported, check_route
 from l1_autotune.backends.cutlass import nomination, profile_groups, parse
 from l1_autotune.contracts import DEFAULT, blocks, contract, physical, read_config, digest
@@ -17,6 +20,119 @@ class Extensions(unittest.TestCase):
         self.cfg = read_config()
         self.op = contract("FP8", "prefill", "matrix", 32, 128, 256, (), 65536,
                            allow_fp8_fast_accum=True)
+
+    def test_search_modes_are_explicit_and_policy_only_narrows(self):
+        extended = read_config(search="extended")
+        self.assertEqual(self.cfg["search"], "native")
+        for name, flag in (("triton", "expand_configs"), ("cublaslt", "custom_find"),
+                           ("cutlass", "schedule_extensions")):
+            self.assertTrue(extended["tools"][name][flag])
+            with self.assertRaisesRegex(ValueError, flag):
+                policy.apply(self.cfg, {"tools": {name: {flag: True}}})
+        self.assertEqual(extended["tools"]["cutlass"]["stream_k_splits"], [1])
+        self.assertTrue({3, 6, 12, 24} <= set(extended["tools"]["cutlass"]["fp8_split_k"]))
+        off = policy.apply(extended, {"tools": {"triton": {"fast_accum": "off"}, "cutlass": {}}})
+        self.assertTrue(off["allow_fp8_fast_accum"])
+        self.assertNotIn("fast_accum", off["tools"]["cutlass"])
+        with self.assertRaisesRegex(ValueError, "FastAccum"):
+            check_route(self.op, "triton", "upstream", {"fast_accum": True}, off["tools"]["triton"])
+
+    def test_triton_group_dedup_split_contract_and_hooks(self):
+        def config(split):
+            return SimpleNamespace(kwargs=dict(BLOCK_M=16, BLOCK_N=32, BLOCK_K=32, SPLIT_K=split),
+                                   num_warps=2, num_stages=3, pre_hook=object() if split > 1 else None)
+        single, split = config(1), config(4)
+        def space(op):
+            return list(triton._expanded_configs([single, split], [single], op))
+        choices = space(dict(self.op, m=1))
+        self.assertEqual([c.kwargs["SPLIT_K"] for c in choices], [1, 4])
+        self.assertIs(choices[-1].pre_hook, split.pre_hook)
+        self.assertNotIn("GROUP_M", single.kwargs)
+        self.assertEqual(len(space(dict(self.op, m=2048))), 6)
+        self.assertEqual(len(space(dict(self.op, m=1, k=64))), 1)
+        for precision, expected in (("BF16", 1), ("INT8", 2)):
+            self.assertEqual(len(space(contract(precision, "decode", "matrix", 1, 128, 256, (), 0))), expected)
+
+    def test_lt_overlapping_routes_only_launch_once(self):
+        from unittest.mock import Mock
+        import sys
+        plan = Mock(version=1)
+        plan.algorithm.side_effect = [(dict(token=t, attributes=[], swizzle=0), 0) for t in ("a", "a", "b")]
+        ctx = Context(Path(), {}, {"custom_find": True}, Mock(), {"version": 1})
+        indices = [("upstream", 0), ("capability_enumeration", 0), ("capability_enumeration", 1)]
+        torch = Mock(cuda=Mock(mem_get_info=lambda: (100000, 100000)))
+        torch.empty.return_value.numel.return_value = 0
+        with patch.dict(sys.modules, torch=torch), \
+                patch.object(cublaslt, "build", return_value="test.so"), \
+                patch.object(cublaslt, "Plan", return_value=plan), \
+                patch.object(cublaslt, "_indices", return_value=indices), \
+                patch.object(cublaslt, "raw_output"), \
+                patch.object(cublaslt, "_measure", side_effect=[.1, .02]) as measure:
+            rows = list(cublaslt._recommend(self.op, (), ctx, False))
+        self.assertEqual(measure.call_count, 2)
+        self.assertEqual([(r.source, r.profiler_ms) for r in rows],
+                         [("upstream", .1), ("capability_enumeration", .02)])
+
+    def test_lt_custom_find_with_unsupported_heuristic(self):
+        ctx = Context(None, {}, {"custom_find": True}, lambda *a, **kw: None)
+        plan = SimpleNamespace(obj=None, lib=None, version=1, recommend=lambda *a: 15)
+        op = dict(self.op, slabs=1, inputs=[{"alignment": 256}]*2)
+        def ids(plan, capacity, buf, n):
+            buf[0] = 35
+            n._obj.value = 1
+            return 0
+        def expand(plan, algo, n):
+            self.assertEqual(algo, 35)
+            n._obj.value = 2
+            return 0
+        with patch.object(cublaslt, "function", side_effect=[ids, expand]):
+            rows = list(cublaslt._indices(plan, (), ctx, False, op, 1024))
+        self.assertEqual(rows, [("capability_enumeration", 0), ("capability_enumeration", 1)])
+        ctx.options.clear()
+        with self.assertRaises(Unsupported):
+            list(cublaslt._indices(plan, (), ctx, False, op, 1024))
+
+    def test_strict_replay_and_model_intervals_are_per_precision(self):
+        limits = strict_policy(self.cfg["measurement"])
+        score = dict(relative_l2=0., peak=0.)
+        state = dict(capture={}, formal={}, replay={}, strict_replay={}, execution={}, strict_execution={},
+                     aggregate={}, strict_aggregate={}, linear={}, strict_linear={})
+        for p in ("BF16", "INT8", "INT4", "NVFP4", "FP8"):
+            state["capture"][p] = dict(groups={p: dict(contract=dict(self.op, precision=p))})
+            state["formal"][p] = dict(selection=dict(selected="a"), strict_selection=dict(selected="a"))
+            state["replay"][p] = dict(id="a", numeric=score)
+            state["execution"][p] = dict(worst=score)
+            state["linear"][p] = "loose"
+        state["formal"]["BF16"]["strict_selection"] = dict(selected="b")
+        state["strict_replay"]["BF16"] = dict(id="b", numeric=score)
+        state["strict_execution"]["BF16"] = dict(worst=score)
+        state["strict_linear"]["BF16"] = "strict"
+        state["formal"]["NVFP4"]["strict_selection"] = dict(selected=None)
+        view = records.strict_view(state, limits)
+        self.assertEqual(view["linear"], {"BF16": "strict", "INT8": "loose", "INT4": "loose", "FP8": "loose"})
+        self.assertNotIn("NVFP4", view["replay"])
+        self.assertEqual(view["replay"]["BF16"]["id"], "b")
+        self.assertEqual(state["replay"]["BF16"]["id"], "a")
+
+    def test_strict_view_never_borrows_a_loose_winner(self):
+        limits = strict_policy(self.cfg["measurement"])
+        score = dict(relative_l2=.0001, peak=.0002)
+        row = dict(selection={"selected": "a"}, strict_selection={"selected": "b"})
+        state = dict(formal={"k": row}, replay={"k": dict(id="a", numeric=score)}, strict_replay={},
+                     capture={"FP8": {"groups": {"k": {"contract": self.op}}}},
+                     execution={"FP8": dict(worst=score)}, aggregate={}, linear={"FP8": {}},
+                     strict_execution={}, strict_aggregate={}, strict_linear={})
+        view = records.strict_view(state, limits)
+        self.assertNotIn("k", view["replay"])
+        self.assertNotIn("FP8", view["execution"])
+        state["strict_replay"]["k"] = dict(id="b", numeric=score)
+        self.assertEqual(records.strict_view(state, limits)["replay"]["k"]["id"], "b")
+        row["strict_selection"] = row["selection"]
+        shared = records.strict_view(state, limits)
+        self.assertIs(shared["replay"]["k"], state["replay"]["k"])
+        self.assertIn("FP8", shared["linear"])
+        state["replay"]["k"]["numeric"] = dict(score, peak=.003)
+        self.assertNotIn("k", records.strict_view(state, limits)["replay"])
 
     def test_evt_profiler_releases_workspace_between_candidates(self):
         import weakref
@@ -69,10 +185,10 @@ class Extensions(unittest.TestCase):
         self.assertTrue(self.cfg["allow_fp8_fast_accum"])
         self.assertNotIn("FP8", self.cfg["merged_projections"])
         self.assertNotIn("cutlass_evt", self.cfg["tools"])
-        self.assertEqual(read_config(DEFAULT.with_name("extended.json"))["calibration_sizes"], [4096, 8192])
-        with patch("l1_autotune.policy.read_object", return_value={"merged_projections": ["FP8"]}):
+        self.assertEqual(read_config(DEFAULT.with_name("extended.json"))["search"], "extended")
+        with patch.object(policy, "read_object", return_value={"merged_projections": ["FP8"]}):
             with self.assertRaisesRegex(ValueError, "L2"):
-                read_config()
+                read_config("merged.json")
         strict = dict(self.cfg, allow_fp8_fast_accum=False)
         with self.assertRaises(ValueError):
             policy.apply(strict, {"allow_fp8_fast_accum": True})

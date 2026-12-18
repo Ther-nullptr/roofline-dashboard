@@ -5,6 +5,26 @@ import random
 from ..contracts import digest, output_spec
 
 
+def strict_policy(policy, precision=None):
+    if precision == "BF16" and "bf16_strict_relative_l2" in policy:
+        return dict(policy, relative_l2=policy["bf16_strict_relative_l2"], peak=policy["bf16_strict_peak"])
+    if "strict_relative_l2" in policy:
+        return dict(policy, relative_l2=policy["strict_relative_l2"], peak=policy["strict_peak"])
+    # Schema 10 registered only FP8 thresholds.
+    return dict(policy, relative_l2=policy["fp8_strict_l2"], peak=policy["fp8_strict_peak"])
+
+
+def passes(score, limits):
+    return (score["relative_l2"] <= limits["relative_l2"] and score["peak"] <= limits["peak"]
+            and ("representative" not in score or passes(score["representative"], limits)))
+
+
+def eligible_ids(checks, calls, limits):
+    """All matrix finalists with complete passing evidence, regardless of nomination."""
+    return {uid for uid, scores in checks.items()
+            if scores and len(scores) == len(calls) and all(passes(s, limits) for s in scores)}
+
+
 def error_contract(op, policy):
     """Describe implementation error against identical encoded operands."""
     if op["family"] != "matrix":

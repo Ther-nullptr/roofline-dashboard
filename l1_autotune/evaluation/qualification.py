@@ -1,5 +1,5 @@
 """Fill final comparison slots with implementations checked on every real call."""
-from collections import deque
+from collections import Counter, deque
 from time import monotonic
 
 from ..backends import Context
@@ -7,64 +7,89 @@ from ..discovery import remaining_budget
 from ..models.capture import capture
 from ..records import append
 from ..runtime import Bound, identity
+from .numerics import passes, strict_policy
 
 
 class Qualifier:
-    def __init__(self, key, op, ctx, ranks, exports, count, deadline=float("inf")):
-        self.key, self.op, self.ctx = key, op, ctx
-        self.exports, self.count, self.deadline = exports, count, deadline
-        self.checked, self.active, self.queues = {}, [], []
-        for rank in ranks:
-            modes = {}
-            for i in rank:
-                fast = exports[i]["config"].get("fast_accum", False)
-                modes.setdefault(fast, deque()).append(i)
-            self.queues.append(modes)
-            self.active.append({})
+    """One cursor per tool and contract. Share execution when both target the same ID."""
+    def __init__(self, key, op, ctx, ranks, exports, policy):
+        self.key, self.op, self.ctx, self.exports = key, op, ctx, exports
+        self.checked, self.active = {}, {}
+        self.deadline = float("inf")
+        self.queues = {"loose": [deque(rank) for rank in ranks]}
+        self.exact = op["family"] == "matrix" and op["precision"].startswith("INT")
+        if op["family"] == "matrix" and not self.exact:
+            self.strict = strict_policy(policy, op["precision"])
+            self.queues["strict"] = [deque(rank) for rank in ranks]
+        self.failed = set()
+        self.tested = set()
+
+    def nominees(self):
+        picks = {mode: [q[0] for q in queues if q] for mode, queues in self.queues.items()}
+        if self.exact:
+            picks["strict"] = picks["loose"]
+        return picks
 
     def check(self, reference, args, site, step):
-        for queues, active in zip(self.queues, self.active):
-            for i in list(active):
-                self._try(i, active, reference, args, site, step)
-            # Fill the less represented accumulation mode first. After one
-            # queue runs out the other may take both slots.
-            while queues and len(active) < self.count:
-                used = [self.exports[i]["config"].get("fast_accum", False) for i in active]
-                mode = min(queues, key=used.count)
-                i = queues[mode].popleft()
-                if monotonic() >= self.deadline:
-                    append(self.ctx.root, "budget_exhausted", key=self.key, backend=self.exports[i]["backend"])
-                    queues.clear()
+        current = {}
+        for mode, queues in self.queues.items():
+            for queue in queues:
+                while queue:
+                    uid = queue[0]
+                    if uid in self.failed:
+                        queue.popleft()
+                        continue
+                    if uid not in current:
+                        if uid not in self.active and monotonic() >= self.deadline:
+                            append(self.ctx.root, "budget_exhausted", key=self.key,
+                                   backend=self.exports[uid]["backend"], profile=mode)
+                            queue.clear()
+                            break
+                        self.tested.add(uid)
+                        try:
+                            if uid not in self.active:
+                                self.active[uid] = Bound(self.op, self.exports[uid], self.ctx)
+                            current[uid] = reference.check(self.active[uid], args)
+                        except Exception as exc:
+                            self.failed.add(uid)
+                            self.active.pop(uid, None)
+                            append(self.ctx.root, "qualification_rejected", key=self.key,
+                                   backend=self.exports[uid]["backend"], id=uid, site=site, step=step,
+                                   numeric=getattr(exc, "evidence", None), reason=f"{type(exc).__name__}: {exc}"[:1000])
+                            continue
+                    if mode == "strict" and not passes(current[uid], self.strict):
+                        queue.popleft()
+                        if uid not in self.nominees()["loose"]:
+                            self.active.pop(uid, None)
+                        continue
                     break
-                if not queues[mode]:
-                    del queues[mode]
-                self._try(i, active, reference, args, site, step)
+        keep = {uid for ids in self.nominees().values() for uid in ids}
+        for uid in list(self.checked):
+            if uid not in keep:
+                del self.checked[uid]
+        for uid in keep:
+            self.checked.setdefault(uid, []).append(current[uid])
 
-    def _try(self, i, active, reference, args, site, step):
-        data = self.exports[i]
-        try:
-            if i not in active:
-                active[i] = Bound(self.op, data, self.ctx)
-            result = reference.check(active[i], args)
-            self.checked.setdefault(i, []).append(result)
-        except Exception as exc:
-            active.pop(i, None)
-            self.checked.pop(i, None)
-            append(self.ctx.root, "qualification_rejected", key=self.key, backend=data["backend"],
-                   id=i, site=site, step=step, numeric=getattr(exc, "evidence", None),
-                   reason=f"{type(exc).__name__}: {exc}"[:1000])
+
+def contract_exports(group, shortlist, discovery):
+    # The same Lt token may be recommended for one shape and enumerated for another.
+    exports = {identity(c): c for key in shortlist["discoveries"] for c in discovery[key]["implementations"]}
+    if group["contract"]["family"] != "matrix":
+        exports[identity(group["baseline"])] = group["baseline"]
+    return exports
 
 
 def qualify(root, registration, state, precision, session=None):
     original = state["capture"][precision]
-    exports = {identity(c): c for batch in state["discovery"].values() for c in batch["implementations"]}
     ctx = Context(root, registration["environment"]["device"], {}, None)
-    count = registration["config"]["measurement"]["per_tool"]
+    policy = registration["config"]["measurement"]
     remaining = remaining_budget(registration, state["discovery"])
-    exports.update({identity(g["baseline"]): g["baseline"] for g in original["groups"].values()
-                    if g["contract"]["family"] != "matrix"})
-    pending = {k: Qualifier(k, g["contract"], ctx, state["shortlist"][k]["ranks"], exports, count)
-               for k, g in original["groups"].items() if k in state["shortlist"] and k not in state["formal"]}
+    pending = {}
+    for k, group in original["groups"].items():
+        if k in state["shortlist"] and k not in state["formal"]:
+            shortlist = state["shortlist"][k]
+            exports = contract_exports(group, shortlist, state["discovery"])
+            pending[k] = Qualifier(k, group["contract"], ctx, shortlist["ranks"], exports, policy)
     session = {} if session is None else session
     while pending:
         start = monotonic()
@@ -79,8 +104,10 @@ def qualify(root, registration, state, precision, session=None):
             group = groups[k]
             if all(len(items) == len(group.calls) for items in q.checked.values()):
                 group.numeric.update(q.checked)
+                group.nominees = q.nominees()
+                group.tested = dict(Counter(q.exports[i]["backend"] for i in q.tested))
                 group.qualify = None
                 del pending[k]
                 q.active.clear()
-                yield k, group, {i: exports[i] for i in q.checked}
+                yield k, group, {i: q.exports[i] for i in q.checked}
         del groups
