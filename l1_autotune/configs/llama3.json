@@ -1,0 +1,40 @@
+{
+  "search": "native",
+  "model": "meta-llama/Meta-Llama-3-8B",
+  "checkpoint": "${L1_MODEL}",
+  "dataset": "${L1_WIKITEXT}",
+  "load": {"batch": 1, "prefill": 2048, "decode": 2, "offset": 3072},
+  "precisions": ["BF16", "INT8", "INT4", "FP8", "NVFP4"],
+  "allow_fp8_fast_accum": true,
+  "merged_projections": [],
+  "calibration_sizes": [],
+  "families": [],
+  "limit_per_family_phase": 0,
+  "workspace_mib": null,
+  "tools": {
+    "cutlass": {
+      "nvmmh": true,
+      "profiler_batch_size": 64,
+      "schedule_extensions": false,
+      "build_supplement": false,
+      "profiler_sleep_ms": 0,
+      "profiler_warmup": 1,
+      "profiler_iterations": 3,
+      "bf16_split_k": [1, 2, 4, 8, 16, 32],
+      "integer_split_k": [1, 2, 4, 8, 16, 32],
+      "fp8_split_k": [1, 2, 4, 8, 16, 32],
+      "stream_k_splits": [1, 2, 4, 8, 16, 32],
+      "swizzle_size": [1, 2, 4, 8],
+      "raster_order": ["heuristic", "along_m", "along_n"]
+    },
+    "cublaslt": {"recommendations": "auto"},
+    "triton": {"pruning": "early_only"}
+  },
+  "budget": {"tool_timeout_s": 7200, "search_s": 64800},
+  "measurement": {
+    "warmup": 3, "formal": 21, "replay": 7, "per_tool": 2,
+    "tie": 0.01, "drift": 0.20, "points": 512, "relative_l2": 0.0045, "peak": 0.009,
+    "strict_relative_l2": 0.00045, "strict_peak": 0.0009,
+    "bf16_strict_relative_l2": 0.0015, "bf16_strict_peak": 0.006
+  }
+}
