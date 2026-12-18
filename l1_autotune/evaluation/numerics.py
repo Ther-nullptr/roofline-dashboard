@@ -10,6 +10,10 @@ def error_contract(op, policy):
     if op["family"] != "matrix":
         return dict(level="N0", output="exact_bytes")
     integer = op["precision"].startswith("INT")
+    if op.get("boundary") == "raw_gemm":
+        return dict(level="N0" if integer else "N1", output=output_spec(op)[1],
+                    accumulator=op["accumulator"], relative_l2=0 if integer else policy["relative_l2"],
+                    peak=0 if integer else policy["peak"])
     return dict(level="N0" if integer else "N1", output="exact_bf16" if integer else "bounded_bf16",
                 accumulator="exact_int32_when_exposed" if integer else "fp32",
                 relative_l2=0 if integer else policy["relative_l2"], peak=0 if integer else policy["peak"])
@@ -30,8 +34,7 @@ def check_evidence(op, inputs, numeric, backend, policy):
     limits = error_contract(op, policy)
     points = min(policy["points"], op["m"] * op["n"])
     integer = op["precision"].startswith("INT")
-    # Only the staged execution path exposes its accumulator.
-    checked = points if integer and backend not in ("model", "cutlass_evt") else 0
+    checked = points if integer and (op.get("boundary") == "raw_gemm" or backend not in ("model", "cutlass_evt")) else 0
     for item in numeric.values():
         if (not isinstance(item, dict) or type(item.get("points")) is not int or item["points"] != points
                 or type(item.get("int32_checked")) is not int or item["int32_checked"] != checked):
@@ -108,7 +111,8 @@ def _quantization(op, args):
     if kind == "amax":
         return norm(x, 1)
     if kind == "scale":
-        return torch.where(x > 0, torch.div(x, float(limit)), torch.ones_like(x))
+        factor = x.new_tensor(1.0 / limit)
+        return torch.where(x > 0, torch.mul(x, factor), torch.ones_like(x))
     if kind == "quantize":
         y = x * torch.ones_like(args[1]).div(args[1])[:, None]
         base = y.floor()
@@ -150,6 +154,8 @@ class NumericError(ValueError):
 
 
 class Reference:
+    representative = None
+
     def __init__(self, op, args, policy, *, seed=20261212, boundaries=()):
         import torch
         self.op, self.policy = op, policy
@@ -161,37 +167,19 @@ class Reference:
         points = positions(op["m"], op["n"], policy["points"], seed, boundaries)
         self.boundaries = list(boundaries)
         self.row, self.col = (torch.tensor(v) for v in zip(*points))
-        a = _decode(args[0], p, self.row, k, args[4] if p == "NVFP4" else None)
-        w = _decode(args[1], p, self.col, k, args[5] if p == "NVFP4" else None)
-        self.dot = (a * w).sum(1)
-        values = self.dot.float()
-        if p != "BF16":
-            sa, sw = args[2].cpu(), args[3].cpu()
-            if p != "NVFP4":
-                sa, sw = sa[self.row], sw[self.col]
-            values = values * sa * sw
-        self.expected = values.bfloat16()
+        a = _decode(args[0], p, self.row, k, args[2] if p == "NVFP4" else None)
+        w = _decode(args[1], p, self.col, k, args[3] if p == "NVFP4" else None)
+        dot = (a * w).sum(1)
+        self.expected = dot.bfloat16() if p == "BF16" else dot
 
     def check(self, binding, args):
-        import torch
-        checked = 0
-        integer = self.op["precision"].startswith("INT")
+        out = binding.run(args)
+        result = self.output(out)
+        if self.representative is not None:
+            result["representative"] = self.representative._sample(out)
+        return result
 
-        def observe(start, end, raw):
-            nonlocal checked
-            mask = (self.row >= start) & (self.row < end)
-            got = raw[self.row[mask]-start, self.col[mask]].cpu()
-            if got.dtype != torch.int32 or not torch.equal(got.long(), self.dot[mask]):
-                raise NumericError("incorrect INT32 partial result", kind="int32_dot", seed=self.seed,
-                                   rows=[start, end], mismatches=int((got.long() != self.dot[mask]).sum()))
-            checked += got.numel()
-
-        out = binding.run(args, observe if integer else None)
-        if integer and binding.staged and checked != len(self.row):
-            raise ValueError("incomplete INT32 coverage")
-        return self.output(out, checked)
-
-    def output(self, out, checked=0):
+    def output(self, out):
         import torch
         integer = self.op["precision"].startswith("INT")
         shape, dtype = output_spec(self.op)
@@ -203,23 +191,30 @@ class Reference:
                 raise NumericError("quantization bytes differ", kind="encoding", mismatched_bytes=int(different.sum()),
                                    total_bytes=different.numel())
             return dict(exact_bytes=out.numel() * out.element_size())
-        if not torch.isfinite(out).all().item():
+        if not integer and not torch.isfinite(out).all().item():
             raise NumericError("non-finite matrix output", kind="nonfinite", seed=self.seed,
                                nonfinite=int((~torch.isfinite(out)).sum()))
+        return self._sample(out)
+
+    def _sample(self, out):
+        import torch
+        integer = self.op["precision"].startswith("INT")
         actual = out[self.row, self.col].cpu()
+        if integer and torch.equal(actual.long(), self.expected):
+            return dict(points=len(actual), int32_checked=len(actual), relative_l2=0., peak=0., seed=self.seed)
         ref = self.expected.double()
         delta = actual.double() - ref
         l2 = float(delta.norm()) / max(float(ref.norm()), 1e-30)
         peak = float(delta.abs().max()) / max(float(ref.abs().max()), 1e-30)
-        result = dict(points=len(ref), int32_checked=checked, relative_l2=l2, peak=peak, seed=self.seed)
+        result = dict(points=len(ref), int32_checked=len(ref) if integer else 0, relative_l2=l2, peak=peak, seed=self.seed)
         if self.boundaries:
             result["boundaries"] = self.boundaries
         limits = error_contract(self.op, self.policy)
         failed = [k for k in ("relative_l2", "peak") if not result[k] <= limits[k]]
-        if integer and not torch.equal(actual, self.expected) or failed:
+        if integer or failed:
             j = int(delta.abs().argmax())
             raise NumericError(f"matrix error L2={l2:g} peak={peak:g}", **result,
-                               kind="bf16_writeback" if integer else "matrix_error", failed=failed, limits=limits,
+                               kind="int32_dot" if integer else "matrix_error", failed=failed, limits=limits,
                                position=[int(self.row[j]), int(self.col[j])],
                                actual=float(actual[j]), expected=float(ref[j]))
         return result

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .. import hardware
 from ..backends import Candidate, Context
-from ..contracts import binding_key, role_for, blocks, digest, file_hash, physical
+from ..contracts import binding_key, role_for, digest, file_hash, physical
 
 
 @lru_cache(maxsize=8)
@@ -43,7 +43,7 @@ def check_files(root, data):
 
 def runtime_id():
     # Bump when changing the frozen descriptor, launch ABI or recipe semantics.
-    return "l1_autotune/runtime-v1"
+    return "l1_autotune/runtime-v2-raw"
 
 
 def _accepts(expected, actual):
@@ -80,36 +80,16 @@ class Bound:
         if candidate.workspace > native["workspace"]:
             raise ValueError("insufficient workspace")
         backend = original if model else hardware.module(candidate.backend)
-        self.tile = candidate.config.get("tile")
-        if self.tile and candidate.config.get("transpose"):
-            self.tile = [self.tile[1], self.tile[0], *self.tile[2:]]
         self.device_index = torch.cuda.current_device()
         self.launch = backend.load(native, candidate, ctx)
-        self.op, self.native = op, native
-        self.staged = not model and bool(native["staging"])
+        self.op = op
 
     def __call__(self, *args):
         check_inputs(self.op, args, bound_device=self.device_index)
         return self.run(args)
 
-    def run(self, args, observe=None):
-        if not self.staged:
-            return self.launch(*args)
-        import torch
-        op = self.native
-        output = torch.empty((self.op["m"], op["n"]), device="cuda", dtype=torch.bfloat16)
-        sa, sw = args[2:4]
-        for slab, part in enumerate(blocks(op, args)):
-            start = slab * op["m"]
-            end = start + op["m"]
-            raw = self.launch(*part)
-            if observe is not None:
-                observe(start, end, raw)
-            row = sa if sa.numel() == 1 else sa[start:end]
-            scaled = raw.float().mul_(row[:, None]).mul_(sw[None, :])
-            output[start:end].copy_(scaled)
-            del raw, scaled
-        return output
+    def run(self, args):
+        return self.launch(*args)
 
 
 def lookup(path, key):
@@ -122,9 +102,9 @@ def lookup(path, key):
 
 class Table:
     """Use bind(op, site) once in a hot loop, or pass dispatch to models.llama.Session."""
-    def __init__(self, path, *, equivalent_device=False):
+    def __init__(self, path, *, equivalent_device=False, pending=None):
         self.root = Path(path).resolve().parent
-        table = json.loads(Path(path).read_text())
+        table = pending if pending is not None else json.loads(Path(path).read_text())
         device = hardware.device()
         expected = table["device"]
         if equivalent_device:

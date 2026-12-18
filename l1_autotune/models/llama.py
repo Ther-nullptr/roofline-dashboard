@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from ..contracts import contract, digest, file_hash, workspace_bytes
-from .quantization import encode, operands, weights
+from .quantization import linear, weights
 
 
 def assets(cfg):
@@ -31,13 +31,10 @@ def tokens(cfg):
     return torch.stack([stream[i:i+width] for i in starts]), starts
 
 
-def projection_groups(merged):
-    if merged:
-        return (("self_attn", "qkv", ("q_proj", "k_proj", "v_proj")),
-                ("self_attn", "o_proj", ("o_proj",)),
-                ("mlp", "gate_up", ("gate_proj", "up_proj")),
-                ("mlp", "down_proj", ("down_proj",)))
-    return tuple((section, name, (name,)) for section, _, names in projection_groups(True) for name in names)
+PROJECTIONS = {
+    "self_attn": ("q_proj", "k_proj", "v_proj", "o_proj"),
+    "mlp": ("gate_proj", "up_proj", "down_proj"),
+}
 
 
 class Session:
@@ -48,6 +45,7 @@ class Session:
         from transformers.cache_utils import DynamicCache
 
         self.p, self.execute = precision, execute
+        self.projection = None
         device = torch.cuda.current_device()
         self.workspace = workspace_bytes(cfg, torch.cuda.get_device_properties(device).total_memory)
         self.allow_fast = cfg.get("allow_fp8_fast_accum", False)
@@ -58,62 +56,42 @@ class Session:
         if (model.config.model_type, model.config.hidden_size, len(model.model.layers),
                 model.config.vocab_size) != ("llama", 4096, 32, 128256):
             raise ValueError("checkpoint does not match Meta-Llama-3-8B")
-        groups = projection_groups(precision in cfg["merged_projections"])
         for index, layer in enumerate(model.model.layers):
-            for section, label, names in groups:
-                self._install(getattr(layer, section), names, f"layers.{index}.{section}.{label}")
-        self._install(model, ("lm_head",), "lm_head")
+            for section, names in PROJECTIONS.items():
+                for name in names:
+                    self._install(getattr(layer, section), name, f"layers.{index}.{section}.{name}")
+        self._install(model, "lm_head", "lm_head")
         model.cuda().eval()
 
-    def _install(self, parent, names, site):
+    def _install(self, parent, name, site):
         import torch
 
-        layers = [getattr(parent, name) for name in names]
-        if any(layer.bias is not None for layer in layers):
+        layer = getattr(parent, name)
+        if layer.bias is not None:
             raise ValueError("only bias-free Llama projections are supported")
-        widths = [layer.out_features for layer in layers]
-        k, n = layers[0].in_features, sum(widths)
-        matrices = [layer.weight.detach().cuda() for layer in layers]
-        packed = weights(self.p, torch.cat(matrices) if len(layers) > 1 else matrices[0])
+        k, n = layer.in_features, layer.out_features
+        packed = weights(self.p, layer.weight.detach().cuda())
         owner = self
 
-        def project(x):
-            flat = x.reshape(-1, k).contiguous()
-            phase = "prefill" if owner.step == 0 else "decode"
-
-            def call(family, *args):
-                op = contract(owner.p, phase, family, flat.shape[0], n, k, args, owner.workspace,
-                              allow_fp8_fast_accum=owner.allow_fast)
-                return owner.execute(op, args, site, owner.step)
-
-            activation = encode(owner.p, flat, call)
-            y = call("matrix", *operands(activation, packed))
-            return y.view(*x.shape[:-1], n)
-
-        # Transformers consumes the Q/K/V and Gate/Up slices separately.
-        # Their common input issues exactly one physical projection.
-        pending = {}
-
         class Projection(torch.nn.Module):
-            def __init__(self, name, width):
-                super().__init__()
-                self.name, self.in_features, self.out_features = name, k, width
+            in_features, out_features = k, n
 
             def forward(self, x):
-                if len(names) == 1:
-                    return project(x)
-                if not pending:
-                    pending["input"] = x
-                    pending.update(zip(names, project(x).split(widths, dim=-1)))
-                if pending["input"] is not x:
-                    raise ValueError(f"{site} projections do not share a single input")
-                value = pending.pop(self.name)
-                if len(pending) == 1:
-                    pending.clear()
-                return value
+                flat = x.reshape(-1, k).contiguous()
+                phase = "prefill" if owner.step == 0 else "decode"
 
-        for name, width in zip(names, widths):
-            setattr(parent, name, Projection(name, width))
+                def call(family, *args):
+                    op = contract(owner.p, phase, family, flat.shape[0], n, k, args, owner.workspace,
+                                  allow_fp8_fast_accum=owner.allow_fast)
+                    return owner.execute(op, args, site, owner.step)
+
+                if owner.projection is None:
+                    y = linear(owner.p, flat, packed, call)
+                else:
+                    y = owner.projection(flat, packed, call, site, owner.step)
+                return y.view(*x.shape[:-1], n)
+
+        setattr(parent, name, Projection())
 
     def forward(self, ids):
         """Run the supplied new tokens and compute the real last-position Head."""
@@ -152,5 +130,5 @@ def collect(cfg, precision, execute, *, session=None):
         result = dict(starts=starts, tokens=digest(ids.tolist()), steps=model.step,
                       kv_length=int(model.cache.get_seq_length()), head="last_position")
         # Release the previous capture's callbacks and KV buffers between passes.
-        model.execute = model.cache = None
+        model.execute = model.cache = model.projection = None
         return result

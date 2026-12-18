@@ -468,12 +468,17 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
     ranks = _pre_rank(op, ctx, calls, catalog, descriptors)
     grouped = _parallel_groups(calls, partitions, registered)
     batch_size = options.get("profiler_batch_size", 64)
-    dedup_splits = 0
+    dedup_splits = over_budget = 0
     for kind, view, params, allowed, level in _batches(grouped, batch_size, ranks):
         is_parallel = "--split_k_mode=parallel" in params
         split_arg = next((a for a in params if a.startswith("--split_k_slices=")), None)
         slice_text = split_arg.split("=")[1] if split_arg else None
         slice_val = int(slice_text) if slice_text and "," not in slice_text else None
+        # manifest.cpp binds one INT32/FP32 partial per effective partition.
+        # Skip impossible parallel launches before Profiler allocates the partials.
+        if is_parallel and slice_val * op["m"] * op["n"] * 4 > op["workspace"]:
+            over_budget += len(allowed)
+            continue
         is_stream = all(catalog.get(n, {}).get("swizzle") == "StreamK" or _stream_k(n) for n in allowed)
         if slice_val and slice_val > 1 and not is_stream and not is_parallel:
             kept = set()
@@ -553,8 +558,8 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
             cfg.update(level="P1" if variant else "P0", library_sha256=sha, dependencies=deps)
             elapsed = cfg.pop("profiler_ms")
             yield Candidate("cutlass", "official_template" if variant else "upstream", cfg, (so,), size.value, elapsed)
-    if dedup_splits:
-        ctx.record("pruning", equivalence_splits=dedup_splits)
+    if dedup_splits or over_budget:
+        ctx.record("pruning", equivalence_splits=dedup_splits, parallel_workspace=over_budget)
     if failures:
         raise RuntimeError(f"{failures} Profiler invocation(s) failed or returned malformed rows")
 

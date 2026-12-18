@@ -1,23 +1,15 @@
-"""Time a frozen prepacked matrix path inside the model, without invoking search."""
-from collections import Counter
-import json
-from pathlib import Path
-from statistics import median
-import subprocess
-import sys
+"""Two projection-level Graph boundaries, replaying an already bound model."""
+from collections import Counter, defaultdict
+import math
 
-from ..contracts import binding_key, digest, encode, file_hash, role_for
-from ..models import llama, quantization
-from ..records import index, verified_registration
-from ..runtime import Table, check_inputs
-from .numerics import Reference, sample_seed
-from .timing import capture
+from ..models.quantization import linear
 
 
 def matrix_sequence(groups, entries):
     sequence = {}
     for key, group in groups.items():
-        if group["contract"]["family"] != "matrix":
+        op = group["contract"]
+        if op["family"] != "matrix" or op.get("calibration"):
             continue
         if key not in entries or entries[key]["implementation"]["backend"] == "model":
             raise ValueError(f"missing tool binding for matrix {key}")
@@ -28,125 +20,115 @@ def matrix_sequence(groups, entries):
     return sequence
 
 
-def measure(root, precision, stage):
+def traffic(op):
+    """Logical bytes at the raw operator boundary, including packed K16 scales."""
+    widths = {"bfloat16": 2, "int32": 4, "float32": 4}
+    return sum(math.prod(t["shape"]) * widths.get(t["dtype"], 1) for t in (*op["inputs"], op["output"]))
+
+
+def measure(session, table, registration, stored, *, full):
     import torch
     from transformers.cache_utils import DynamicCache
 
-    reg = verified_registration(root)
-    cfg = reg["config"]
-    policy = cfg["measurement"]
-    stored = index(root)["capture"][precision]
-    path = root / "lookup.json"
-    table = Table(path)
+    model, (ids, _) = session["model"], session["window"]
+    cfg = registration["config"]
+    policy, length = cfg["measurement"], cfg["load"]["prefill"]
     sequence = matrix_sequence(stored["groups"], table.entries)
-    ids, starts = llama.tokens(cfg)
-    if starts != stored["request"]["starts"] or digest(ids.tolist()) != stored["request"]["tokens"]:
-        raise ValueError("token window changed")
+    gpu = ids.cuda()
     steps = stored["request"]["steps"]
-    length = cfg["load"]["prefill"]
-    graphs, activations, observed, events = {}, {}, {}, {}
-    checks = []
-    work, traffic = Counter(), Counter()
-    calls = [Counter() for _ in range(steps)]
     pool = torch.cuda.graph_pool_handle()
+    sweep = torch.zeros(2 * table.ctx.device["l2"], dtype=torch.uint8, device="cuda")
+    graphs, buffers, events = {}, {}, {}
+    observed = []
+    warm = True
 
-    def project(op, args, site, step):
-        if op["family"] != "matrix":
-            # Activation preparation is outside the prepacked matrix interval.
-            return quantization.bind_step(op, op["m"])(*args)
-        key = binding_key(op, role_for(op, site))
-        if sequence.get((site, step)) != key or (site, step) in observed:
-            raise ValueError(f"unexpected projection {site}/{step}")
-        observed[site, step] = key
-        check_inputs(op, args)
-        if key not in activations:
-            activations[key] = tuple(torch.empty_like(x) for x in args[::2])
-        for buf, x in zip(activations[key], args[::2]):
-            buf.copy_(x)
+    def run(site, step, inputs, compute):
+        key = sequence[site, step]
+        observed.append((site, step))
+        if key not in buffers:
+            buffers[key] = tuple(torch.empty_like(x) for x in inputs)
+        fixed = buffers[key]
+        for dst, x in zip(fixed, inputs):
+            dst.copy_(x)
         token = (site, key)
         if token not in graphs:
-            fixed = tuple(t for pair in zip(activations[key], args[1::2]) for t in pair)
-            check_inputs(op, fixed)
-            graphs[token] = capture(table.bind(op, site), fixed, Reference(op, args, policy),
-                                    policy["warmup"], pool=pool)
-        run = graphs[token]
-        _, fixed, out = run.resources
-        if any(x.data_ptr() != y.data_ptr() for x, y in zip(fixed[1::2], args[1::2])):
-            raise ValueError("packed weight changed")
-        if checking:
-            events[site, step] = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
-            run()
-            checks.append(Reference(op, args, policy, seed=sample_seed(stage, site, step)).output(out))
-            work[step] += 2 * op["m"] * op["n"] * op["k"]
-            traffic[step] += sum(x.numel() * x.element_size() for x in (*args, out))
-            calls[step][table.entries[key]["implementation"]["backend"]] += 1
+            compute(*fixed)
+            graph = torch.cuda.CUDAGraph()
+            graph.capture_begin(pool=pool)
+            try:
+                out = compute(*fixed)
+            finally:
+                graph.capture_end()
+            graphs[token] = (graph, out)
+        graph, out = graphs[token]
+        if warm:
+            if (site, step) not in events:
+                events[site, step] = (torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True))
+            graph.replay()
         else:
-            start, stop = events[site, step]
-            start.record()
-            run()
-            stop.record()
-        # Later graphs reuse the capture pool. The model still needs this value.
-        return out.clone()
+            begin, end = events[site, step]
+            begin.record()
+            graph.replay()
+            end.record()
+        # Subsequent projections reuse the graph pool. Q, K, V and gate outputs
+        # remain live outside it. Raw outputs are immediately rescaled.
+        return out.clone() if full or model.p == "BF16" else out
 
-    with torch.inference_mode(), torch.cuda.stream(torch.cuda.Stream()):
-        session = llama.Session(cfg, precision, project)
-        gpu = ids.cuda()
-        sweep = torch.zeros(2 * reg["environment"]["device"]["l2"], dtype=torch.uint8, device="cuda")
+    def matrix(op, args, site, step):
+        if op["family"] != "matrix":
+            return table.dispatch(op, args, site, step)
+        bound = table.bind(op, site)
+        return run(site, step, args[::2],
+                   lambda *xs: bound(*(t for pair in zip(xs, args[1::2]) for t in pair)))
 
-        def forward():
-            observed.clear()
-            session.step, session.cache = 0, DynamicCache()
-            logits = [session.forward(gpu[:, :length])]
-            for i in range(length, gpu.shape[1]):
-                sweep.add_(1)
-                logits.append(session.forward(gpu[:, i:i+1]))
-            torch.cuda.synchronize()
-            if observed != sequence or session.cache.get_seq_length() != stored["request"]["kv_length"]:
-                raise ValueError("matrix calls or KV length changed")
-            return torch.cat(logits, dim=1).argmax(dim=-1).cpu().tolist()
+    def projection(x, packed, call, site, step):
+        return run(site, step, (x,), lambda a: linear(model.p, a, packed, call))
 
-        checking = True
+    model.execute = table.dispatch if full else matrix
+    model.projection = projection if full else None
+
+    def forward():
+        observed.clear()
+        model.step, model.cache = 0, DynamicCache()
+        logits = [model.forward(gpu[:, :length])]
+        for i in range(length, gpu.shape[1]):
+            sweep.add_(1)
+            logits.append(model.forward(gpu[:, i:i+1]))
+        if (len(observed) != len(sequence) or set(observed) != sequence.keys()
+                or model.cache.get_seq_length() != stored["request"]["kv_length"]):
+            raise ValueError("projection calls or KV length changed")
+        return torch.cat(logits, dim=1).argmax(dim=-1).cpu().tolist()
+
+    try:
         tokens = forward()
-        checking = False
+        for _ in range(policy["warmup"] - 1):
+            forward()
+        warm = False
         samples = [[] for _ in range(steps)]
-        for r in range(policy["warmup"] + policy[stage]):
+        roles = [defaultdict(list) for _ in range(steps)]
+        for _ in range(policy["replay"]):
             if forward() != tokens:
-                raise ValueError("model output tokens changed")
-            if r < policy["warmup"]:
-                continue
+                raise ValueError("model output tokens changed during measurement")
             totals = [0.] * steps
-            for (_, step), (start, stop) in events.items():
-                ms = start.elapsed_time(stop)
-                if not 0 < ms < float("inf"):
-                    raise ValueError("invalid event interval")
+            for (site, step), (begin, end) in events.items():
+                ms = begin.elapsed_time(end)
+                if not 0 < ms < math.inf:
+                    raise ValueError("invalid projection interval")
                 totals[step] += ms
+                if not full:
+                    roles[step][site.rsplit(".", 1)[-1]].append(ms)
             for step, ms in enumerate(totals):
                 samples[step].append(ms)
-        return dict(table=file_hash(path), tokens=tokens, checked=len(checks), calls=calls,
-                    max_l2=max(x["relative_l2"] for x in checks), max_peak=max(x["peak"] for x in checks),
-                    steps=[dict(step=s, phase="decode" if s else "prefill", ops=work[s],
-                                operand_bytes=traffic[s], samples_ms=times,
-                                throughput=work[s] / median(times) / 1e9)
-                           for s, times in enumerate(samples)])
-
-
-def verify(root):
-    reg = verified_registration(root)
-    if reg.get("schema", 1) < 5 or llama.assets(reg["config"]) != reg["assets"]:
-        raise ValueError("Linear Core requires a role-bound table and its registered model assets")
-    report = {}
-    for p in reg["config"]["precisions"]:
-        pair = report[p] = {}
-        for stage in ("formal", "replay"):
-            cmd = [sys.executable, "-B", "-m", f"{__package__}.linear_core", str(root), p, stage]
-            result = subprocess.run(cmd, stdout=subprocess.PIPE, text=True)
-            if result.returncode:
-                raise RuntimeError(f"{p} Linear Core {stage} failed, exit {result.returncode}")
-            pair[stage] = json.loads(result.stdout.splitlines()[-1])
-        if any(pair["formal"][k] != pair["replay"][k] for k in ("table", "tokens", "calls", "checked")):
-            raise ValueError(f"{p} Linear Core replay mismatch")
-    return report
-
-
-if __name__ == "__main__":
-    print(encode(measure(Path(sys.argv[1]), sys.argv[2], sys.argv[3])))
+        result = []
+        for step in range(steps):
+            keys = [k for (_, t), k in sequence.items() if t == step]
+            row = dict(step=step, calls=len(keys), samples_ms=samples[step])
+            if not full:
+                ops = [table.entries[k]["contract"] for k in keys]
+                row.update(ops=sum(2 * op["m"] * op["n"] * op["k"] for op in ops),
+                           operand_bytes=sum(map(traffic, ops)), roles=roles[step],
+                           backends=Counter(table.entries[k]["implementation"]["backend"] for k in keys))
+            result.append(row)
+        return dict(steps=result, tokens=tokens)
+    finally:
+        model.execute = model.projection = model.cache = None

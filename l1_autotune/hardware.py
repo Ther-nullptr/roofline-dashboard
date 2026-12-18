@@ -90,8 +90,7 @@ def preview(cfg, report):
     scope = cfg.get("families")
     return dict(device=report["device"], load=cfg["load"], requested=cfg["precisions"],
                 allow_fp8_fast_accum=cfg.get("allow_fp8_fast_accum", False),
-                projections={p: "merged" if p in cfg["merged_projections"] else "split"
-                             for p in cfg["precisions"]},
+                projections=dict.fromkeys(cfg["precisions"], "split"),
                 families={p: [f for f in ("matrix", *ROUTES[p][2]) if not scope or f in scope]
                           for p in cfg["precisions"]},
                 installed=[t for t, v in report["tools"].items() if v.get("installed", v["available"])],

@@ -25,7 +25,7 @@ class Candidate:
     source: str  # "upstream", "official_template", "project_template" or "baseline"
     config: dict  # JSON serializable
     files: tuple = ()  # tuple[str, ...] relative to ctx.root
-    workspace: int = 0  # extra bytes beyond the shared staging output
+    workspace: int = 0  # algorithm scratch space, excluding the output
     profiler_ms: float = None  # discovery evidence, never part of the executable
 
 
@@ -41,7 +41,7 @@ class Candidate:
 # Fused EVT receives A, W and both scale vectors and returns the final BF16 matrix.
 # NVFP4: (packed_A, packed_W, A_block_scales, W_block_scales) K16 tiled UE4M3.
 # Return raw [M,N] tensor: BF16 -> bf16 (fp32 accumulation), INT* -> int32,
-# FP8/NVFP4 -> fp32. Core applies scales, handles row blocking, counts staging.
+# FP8/NVFP4 -> fp32. The model applies external scales outside the GEMM.
 # Non-matrix args and expected output described in the per-family contracts.
 
 

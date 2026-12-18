@@ -70,5 +70,5 @@ def stream():
 
 def raw_output(op):
     import torch
-    dtype = {"BF16": torch.bfloat16, "INT8": torch.int32, "INT4": torch.int32}
-    return torch.empty((op["m"], op["n"]), device="cuda", dtype=dtype.get(op["precision"], torch.float32))
+    from ..contracts import RAW
+    return torch.empty((op["m"], op["n"]), device="cuda", dtype=getattr(torch, RAW[op["precision"]]))

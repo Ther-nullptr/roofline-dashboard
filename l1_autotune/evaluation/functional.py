@@ -34,13 +34,15 @@ def exercise(root, registration, state, key, group, stage):
             return
         try:
             binding = Bound(op, data, ctx)
-            numeric = {tag: refs[tag].check(binding, sample) for tag, sample in group.samples.items()}
-            capture(binding, args, refs[first], policy["warmup"])
+            run = capture(binding, args, refs[first], policy["warmup"])
+            numeric = {tag: run.numeric if tag == first else refs[tag].check(binding, sample)
+                       for tag, sample in group.samples.items()}
             append(root, "validated", **info, numeric=numeric, graph_input=first)
         except Exception as exc:
             append(root, "validation_error", **info, reason=f"{type(exc).__name__}: {exc}"[:1600])
 
-    check(group.baseline)
+    if group.baseline:
+        check(group.baseline)
     for name, opts in cfg["tools"].items():
         try:
             batch = saved.get(discovery_key(physical(op, name), name, opts))
@@ -65,7 +67,7 @@ def summary(root, registration, state):
     levels = {}
     for capture_row in state["capture"].values():
         for key, group in capture_row["groups"].items():
-            required = [group["baseline"]]
+            required = [group["baseline"]] if group["baseline"] else []
             for name, opts in registration["config"]["tools"].items():
                 try:
                     native = physical(group["contract"], name)
@@ -81,7 +83,7 @@ def summary(root, registration, state):
                 if not row:
                     failures["missing_validation"] += 1
                 elif row["event"] == "validated":
-                    if (row["numeric"].keys() != group["inputs"].keys()
+                    if (row["numeric"].keys() != set(group.get("representatives", group["inputs"]))
                             or row["graph_input"] not in group["inputs"] or row["backend"] != data["backend"]):
                         raise ValueError("inconsistent functional validation")
                     check_files(root, data)

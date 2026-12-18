@@ -90,6 +90,11 @@ def _invoke(root, name, registration, op, args, timeout, start, progress=None):
            seconds=time.monotonic() - start)
 
 
+def remaining_budget(registration, saved):
+    total = registration["config"]["budget"]["search_s"]
+    return total - registration.get("qualification_s", 0) - sum(row["seconds"] for row in saved.values())
+
+
 def discover(root, op, args, name, registration, saved):
     import torch
     raw_options = registration["config"]["tools"][name]
@@ -101,7 +106,7 @@ def discover(root, op, args, name, registration, saved):
     start = time.monotonic()
     budget = registration["config"]["budget"]
     available = registration["environment"]["tools"][name]
-    remaining = budget["search_s"] - sum(row["seconds"] for row in saved.values())
+    remaining = remaining_budget(registration, saved)
     timeout = min(budget["tool_timeout_s"], int(remaining))
 
     def stop(status, reason, exports=()):

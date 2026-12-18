@@ -21,7 +21,7 @@ def original(p, family, x, *extra, thresholds=None):
     if family == "amax":
         return x.abs().amax(dim=1)
     if family == "scale":
-        return torch.where(x == 0, 1.0, x / float(limit))
+        return torch.where(x == 0, 1.0, x * (1.0 / limit))
     if family == "quantize":
         result = x * extra[0].reciprocal()[:, None]
         return result.round_().clamp_(-limit, limit).to(torch.int8)
@@ -94,6 +94,26 @@ def weights(p, tensor):
 
 def operands(activation, weight):
     return tuple(t for pair in zip(activation, weight) for t in pair)
+
+
+def matrix_args(activation, weight):
+    """Only the codes and (for NVFP4) the K16 scales enter the dot product."""
+    return (activation[0], weight[0], *activation[2:], *weight[2:])
+
+
+def dequantize(raw, sa, sw):
+    """Fixed ATen writeback. The input can be replayed without restoring it."""
+    import torch
+    row = sa if sa.numel() == 1 else sa[:, None]
+    col = sw if sw.numel() == 1 else sw[None, :]
+    scaled = raw.float().mul_(row) if raw.dtype == torch.int32 else raw * row
+    return scaled.mul_(col).to(torch.bfloat16)
+
+
+def linear(p, x, packed, step):
+    activation = encode(p, x, step)
+    raw = step("matrix", *matrix_args(activation, packed))
+    return raw if p == "BF16" else dequantize(raw, activation[1], packed[1])
 
 
 def partition(op):

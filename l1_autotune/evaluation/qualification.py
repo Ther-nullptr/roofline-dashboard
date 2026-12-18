@@ -1,53 +1,44 @@
 """Fill final comparison slots with implementations checked on every real call."""
 from collections import deque
+from time import monotonic
 
 from ..backends import Context
+from ..discovery import remaining_budget
 from ..models.capture import capture
 from ..records import append
 from ..runtime import Bound, identity
-from .contest import screen
-from .timing import Timer, capture as graph
-from .numerics import Reference
-from ..contracts import digest
 
 
 class Qualifier:
-    def __init__(self, key, op, ctx, ranks, exports, count):
+    def __init__(self, key, op, ctx, ranks, exports, count, deadline=float("inf")):
         self.key, self.op, self.ctx = key, op, ctx
-        self.queues = [deque(rank) for rank in ranks]
-        self.active = [{} for _ in ranks]
-        self.exports, self.count = exports, count
-        self.checked = {}
+        self.exports, self.count, self.deadline = exports, count, deadline
+        self.checked, self.active, self.queues = {}, [], []
+        for rank in ranks:
+            modes = {}
+            for i in rank:
+                fast = exports[i]["config"].get("fast_accum", False)
+                modes.setdefault(fast, deque()).append(i)
+            self.queues.append(modes)
+            self.active.append({})
 
     def check(self, reference, args, site, step):
-        for pending, active in zip(self.queues, self.active):
-            # Try replacements on the failing input immediately. A replacement
-            # that missed earlier calls must still pass a complete forward.
+        for queues, active in zip(self.queues, self.active):
             for i in list(active):
                 self._try(i, active, reference, args, site, step)
-            while len(active) < self.count and pending:
-                self._try(pending.popleft(), active, reference, args, site, step)
-
-    def screen_replacements(self, group, receipts, policy):
-        # A deferred implementation can only reach formal comparison after both
-        # complete layer qualification and the same paired screen as its peers.
-        extra = self.checked.keys() - receipts.keys()
-        if not extra:
-            return True
-        first, args = next(iter(group.samples.items()))
-        refs = {tag: Reference(self.op, inputs, policy) for tag, inputs in group.samples.items()}
-        anchor = graph(group.control, args, refs[first], policy["warmup"])
-        timer = Timer(self.ctx.device, self.op["phase"], anchor, policy)
-        for active in self.active:
-            for i in extra.intersection(active):
-                try:
-                    receipts[i] = digest(screen(self.ctx.root, self.key, self.exports[i],
-                                                active[i], group, timer, refs))
-                except Exception as exc:
-                    del active[i], self.checked[i]
-                    append(self.ctx.root, "rejected", key=self.key, id=i, backend=self.exports[i]["backend"],
-                           stage="replacement", reason=str(exc)[:1000], numeric=getattr(exc, "evidence", None))
-        return extra <= receipts.keys()
+            # Fill the less represented accumulation mode first. After one
+            # queue runs out the other may take both slots.
+            while queues and len(active) < self.count:
+                used = [self.exports[i]["config"].get("fast_accum", False) for i in active]
+                mode = min(queues, key=used.count)
+                i = queues[mode].popleft()
+                if monotonic() >= self.deadline:
+                    append(self.ctx.root, "budget_exhausted", key=self.key, backend=self.exports[i]["backend"])
+                    queues.clear()
+                    break
+                if not queues[mode]:
+                    del queues[mode]
+                self._try(i, active, reference, args, site, step)
 
     def _try(self, i, active, reference, args, site, step):
         data = self.exports[i]
@@ -64,25 +55,29 @@ class Qualifier:
                    reason=f"{type(exc).__name__}: {exc}"[:1000])
 
 
-def qualify(root, registration, state, precision):
+def qualify(root, registration, state, precision, session=None):
     original = state["capture"][precision]
     exports = {identity(c): c for batch in state["discovery"].values() for c in batch["implementations"]}
     ctx = Context(root, registration["environment"]["device"], {}, None)
     count = registration["config"]["measurement"]["per_tool"]
+    remaining = remaining_budget(registration, state["discovery"])
+    exports.update({identity(g["baseline"]): g["baseline"] for g in original["groups"].values()
+                    if g["contract"]["family"] != "matrix"})
     pending = {k: Qualifier(k, g["contract"], ctx, state["shortlist"][k]["ranks"], exports, count)
                for k, g in original["groups"].items() if k in state["shortlist"] and k not in state["formal"]}
-    session = {}
+    session = {} if session is None else session
     while pending:
+        start = monotonic()
         for q in pending.values():
             q.checked.clear()
-        groups = capture(root, registration, precision, original, None, pending, session=session)
+            q.deadline = start + remaining
+        groups = capture(root, registration, precision, original, pending, session=session)
+        elapsed = monotonic() - start
+        remaining -= elapsed
+        append(root, "qualification_pass", precision=precision, seconds=elapsed)
         for k, q in list(pending.items()):
             group = groups[k]
-            if group.error or all(len(items) == len(group.calls) for items in q.checked.values()):
-                receipts = state["shortlist"][k].get("screen_sha256")
-                if not group.error and receipts is not None and not q.screen_replacements(
-                        group, receipts, registration["config"]["measurement"]):
-                    continue
+            if all(len(items) == len(group.calls) for items in q.checked.values()):
                 group.numeric.update(q.checked)
                 group.qualify = None
                 del pending[k]

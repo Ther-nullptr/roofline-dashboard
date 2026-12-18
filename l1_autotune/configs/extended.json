@@ -1,1 +1,1 @@
-{"merged_projections": ["FP8", "NVFP4"]}
+{"calibration_sizes": [4096, 8192]}

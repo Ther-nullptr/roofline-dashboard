@@ -49,11 +49,11 @@ class PolicyTests(unittest.TestCase):
     def test_partial_overrides_preserve_axes_and_explicit_scope(self):
         defaults = read_config()
         self.assertEqual(policy.apply(defaults, {"budget": {"search_s": 10}})["tools"], defaults["tools"])
-        override = {"tools": {"cutlass": {"profiler_iterations": 2}, "cutlass_evt": {}}}
+        override = {"tools": {"cutlass": {"profiler_iterations": 2}, "triton": {}}}
         with patch("sys.stdin", io.StringIO(json.dumps(override))):
             cfg = read_config("-")
-        self.assertEqual(set(cfg["tools"]), {"cutlass", "cutlass_evt"})
-        self.assertEqual(cfg["tools"]["cutlass_evt"], defaults["tools"]["cutlass_evt"])
+        self.assertEqual(set(cfg["tools"]), {"cutlass", "triton"})
+        self.assertEqual(cfg["tools"]["triton"], defaults["tools"]["triton"])
         result = policy.apply(cfg, {"tools": {"cutlass": {"swizzle_size": [1]}}})
         self.assertEqual(result["tools"]["cutlass"], dict(defaults["tools"]["cutlass"],
                                                          profiler_iterations=2, swizzle_size=[1]))
@@ -248,7 +248,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(policy.tool_options(cut_opts, "prefill")["bf16_split_k"], [1, 2])
         self.assertFalse(policy.tool_options(cut_opts, "prefill")["schedule_extensions"])
         self.assertEqual(policy.tool_options(cut_opts, "decode")["bf16_split_k"], [1, 2, 4, 8, 16, 32])
-        self.assertTrue(policy.tool_options(cut_opts, "decode")["schedule_extensions"])
+        self.assertFalse(policy.tool_options(cut_opts, "decode")["schedule_extensions"])
 
         # Cannot expand prefill's narrowed ceiling via top-level or phase block; CAN narrow decode or global within both.
         with self.assertRaisesRegex(ValueError, "bf16_split_k"):
@@ -306,6 +306,8 @@ class PolicyTests(unittest.TestCase):
                            schedule_variant=True, compile_swizzle="Identity2", level="P1", library_sha256="lib1")
         impl = dict(backend="cutlass", source="official_template", config=variant_cfg,
                     files=["lib.so"], sha256={"lib.so": "lib1"}, workspace=0)
+        # Archived schema 8 could opt into schedule variants in one phase.
+        cut_opts["decode"]["schedule_extensions"] = True
         reg_audit = dict(config=applied, schema=8,
                          environment={"tools": {"cutlass": {"library_sha256": "lib1",
                                                             "schedules": {"cutlass_identity2_bf16": {"variant": True, "swizzle": "Identity2"}}}}})
@@ -324,7 +326,7 @@ class PolicyTests(unittest.TestCase):
             self.assertTrue({"models", "backends", "runtime", "evaluation"} <= folders)
 
     def test_unknown_run_format_rejected_before_replay(self):
-        for registration in ({"schema": records.SCHEMA - 1}, {"schema": records.SCHEMA, "mode": "unknown"}):
+        for registration in ({"schema": records.SCHEMA + 1}, {"schema": records.SCHEMA, "mode": "unknown"}):
             first = dict(event="registered", registration=digest(registration))
             with patch.object(records, "read_registration", return_value=registration), \
                     patch.object(records, "rows", return_value=iter([first])):
@@ -410,20 +412,25 @@ class AuditTests(unittest.TestCase):
         expected = dict(steps=2, kv_length=9, tokens="frozen")
         original = self.state["capture"]["BF16"]
         original["request"].update(expected)
-        table = SimpleNamespace(dispatch=lambda op, args: None)
-        def collect(cfg, p, dispatch):
+        table = SimpleNamespace(dispatch=lambda op, args, site, step: None)
+
+        def collect(cfg, p, dispatch, **kwargs):
             for site in cfg["sites"]:
                 dispatch(self.op, (), site, 0)
             return expected
-        with patch.object(pipeline.llama, "collect", collect):
-            report = pipeline._static_forward({"sites": ["a", "b"]}, "BF16", original, table)
-            self.assertEqual(report, dict(status="passed", calls=2, steps=2, kv_length=9))
+
+        with patch.object(pipeline.llama, "collect", collect), patch("l1_autotune.evaluation.numerics.Reference") as ref:
+            ref.return_value.output.return_value = {}
+            cfg = {"sites": ["a", "b"], "measurement": {}}
+            report = pipeline._static_forward(cfg, "BF16", original, table)
+            self.assertEqual(report["calls"], 2)
+            self.assertEqual(ref.return_value.output.call_count, 2)
             with self.assertRaisesRegex(ValueError, "call sequence"):
-                pipeline._static_forward({"sites": ["a"]}, "BF16", original, table)
+                pipeline._static_forward(dict(cfg, sites=["a"]), "BF16", original, table)
 
     def comparison(self):
         self.reg.update(schema=3, runtime="test")
-        self.reg["config"]["measurement"] = policy = read_config()["measurement"]
+        self.reg["config"]["measurement"] = policy = dict(read_config()["measurement"], screen=3)
         group = self.state["capture"]["BF16"]["groups"][self.key]
         base = dict(backend="model", config={}, source="baseline", sha256={}, workspace=0, files=[])
         data = dict(backend="cublaslt", config={"token": "token", "level": "P0"}, source="upstream",

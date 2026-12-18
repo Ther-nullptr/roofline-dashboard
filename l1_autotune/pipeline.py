@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from . import hardware
-from .contracts import binding_key, role_for, digest, encode
+from .contracts import binding_key, digest, encode
 from .evaluation.contest import compete, formal, replay
 from .evaluation.qualification import qualify
 from .evaluation import audit, functional
@@ -18,7 +18,7 @@ from .records import SCHEMA, append, code_id, index, verified_registration
 from .runtime import check_files, identity, runtime_id
 
 
-def register(cfg, name, *, functional=False, inspect=False):
+def register(cfg, name, *, functional=False, inspect=False, diagnostic=False):
     if inspect and functional:
         raise ValueError("choose inspect or functional")
     if functional and cfg["limit_per_family_phase"] != 1:
@@ -27,11 +27,14 @@ def register(cfg, name, *, functional=False, inspect=False):
     if environment["device"] is None:
         raise RuntimeError(environment["reason"])
     registration = dict(config=cfg, code=code_id(), runtime=runtime_id(), environment=environment,
-                        schema=SCHEMA, assets=llama.assets(cfg))
+                        schema=SCHEMA,
+                        assets=llama.assets(cfg))
     if inspect:
         registration["mode"] = "inspect"
     elif functional:
         registration["mode"] = "functional"
+    elif diagnostic:
+        registration["mode"] = "diagnostic"
     if not name:
         name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ_l1_autotune")
     if name in (".", "..") or Path(name).name != name:
@@ -47,32 +50,73 @@ def register(cfg, name, *, functional=False, inspect=False):
     return root
 
 
+def _entries(state, captured):
+    """Individual replay is sufficient for partial tables and calibration."""
+    entries = {}
+    for key, group in captured["groups"].items():
+        result = state["replay"].get(key)
+        if not result or not result["executable"]:
+            continue
+        formal = state["formal"][key]
+        uid = formal["selection"]["selected"]
+        data = formal["finalists"][uid]
+        if uid != result["id"] or identity(data) != uid:
+            raise ValueError("replay changed the selected implementation")
+        entries[key] = dict(contract=group["contract"], id=uid, artifact_id=digest(data["sha256"]),
+                            implementation=data, status=formal["selection"]["status"],
+                            performance=result["performance"])
+    return entries
+
+
+def _complete_model(original, entries):
+    request = original["request"]
+    model = {k for k, g in original["groups"].items() if not g["contract"].get("calibration")}
+    return len(model) == request["observed_contracts"] - request.get("calibration_contracts", 0) and model <= entries.keys()
+
+
+def _chain(root, registration, state, p, session):
+    from .evaluation.linear_core import measure
+    from .runtime import Table
+    original = state["capture"][p]
+    entries = _entries(state, original)
+    if not _complete_model(original, entries):
+        return
+    pending = dict(device=registration["environment"]["device"], runtime=registration["runtime"], entries=entries)
+    table = Table(root / "lookup.json", pending=pending)
+    execution = _static_forward(registration["config"], p, original, table, session=session)
+    append(root, "execution", key=p, **execution)
+    raw = measure(session, table, registration, original, full=False)
+    append(root, "aggregate", key=p, **raw)
+    if p == "BF16":
+        # No online preparation or writeback. Both graph boundaries coincide.
+        full = dict(tokens=raw["tokens"], steps=[{k: row[k] for k in ("step", "calls", "samples_ms")}
+                                                for row in raw["steps"]], same_as="aggregate")
+    else:
+        full = measure(session, table, registration, original, full=True)
+    if raw["tokens"] != full["tokens"]:
+        raise ValueError("GEMM and unfused projections produced different tokens")
+    append(root, "linear", key=p, **full)
+
+
 def _worker(root, p, stage):
     import torch
     registration = verified_registration(root)
     state = index(root)
+    registration["qualification_s"] = state["qualification_s"]
     if hardware.device() != registration["environment"]["device"] or code_id() != registration["code"]:
         raise ValueError("registered CUDA device or code changed")
-    existing = state["capture"].get(p)
-    pending = {k: v for k, v in state["formal"].items()
-               if k not in state["replay"] and v["precision"] == p and v["selection"]["selected"]}
+    torch.backends.cuda.matmul.allow_tf32 = False
+    session = {}
     with torch.inference_mode(), torch.cuda.stream(torch.cuda.Stream()):
-        if stage == "qualify":
-            for key, group, qualified in qualify(root, registration, state, p):
-                try:
-                    formal(root, registration, key, group, existing["groups"][key], state["shortlist"][key], qualified)
-                except Exception as e:
-                    append(root, "group_error", key=key, stage=stage, precision=p,
-                           reason=f"{type(e).__name__}: {e}"[:1600])
-            return
-        groups = capture(root, registration, p, existing, pending if stage == "replay" else None)
+        groups = capture(root, registration, p, state["capture"].get(p), session=session)
         if stage == "inspect":
             return
         torch.cuda.empty_cache()
         for key, group in groups.items():
-            if (key not in pending if stage == "replay" else key in state["formal"]):
-                continue
             if stage == "search" and key in state["shortlist"]:
+                continue
+            if stage == "replay" and (key in state["replay"] or
+                    not state["formal"].get(key, {}).get("selection", {}).get("selected")):
                 continue
             op = group.op
             print(stage, p, op["phase"], op["family"], (op["m"], op["n"], op["k"]), flush=True)
@@ -80,18 +124,51 @@ def _worker(root, p, stage):
                 if stage in ("discover", "validate"):
                     functional.exercise(root, registration, state, key, group, stage)
                 elif stage == "replay":
-                    if pending[key]["capture_sha256"] != digest(existing["groups"][key]):
-                        raise ValueError("formal comparison belongs to a different capture")
-                    replay(root, registration, key, group, pending[key])
+                    replay(root, registration, key, group, state["formal"][key])
                 else:
                     compete(root, registration, state["discovery"], key, group)
-            except Exception as e:
-                append(root, "group_error", key=key, stage=stage, precision=p,
-                       reason=f"{type(e).__name__}: {e}"[:1600])
+            except Exception as exc:
+                append(root, "group_error", key=key, stage=stage, precision=p, reason=str(exc)[:1600])
+        del groups
+        if stage == "search":
+            state = index(root)
+            for key, group, qualified in qualify(root, registration, state, p, session):
+                try:
+                    formal(root, registration, key, group, qualified)
+                except Exception as exc:
+                    append(root, "group_error", key=key, stage="formal", precision=p, reason=str(exc)[:1600])
+        elif stage == "replay":
+            _chain(root, registration, index(root), p, session)
+
+
+def _raw_table(root, registration, state, coverage):
+    entries, decisions = {}, Counter()
+    for p, original in state["capture"].items():
+        accepted = _entries(state, original)
+        complete = _complete_model(original, accepted)
+        for k, group in original["groups"].items():
+            if k not in accepted:
+                status = state["formal"].get(k, {}).get("selection", {})
+                decisions["no_winner" if status.get("status") == "no_winner" else "unverified"] += 1
+                continue
+            if complete and not group["contract"].get("calibration") and p not in state["execution"]:
+                decisions["forward_unverified"] += 1
+                continue
+            entry = accepted[k]
+            check_files(root, entry["implementation"])
+            entries[k] = entry
+            decisions[entry["status"]] += 1
+    coverage["published_calls"] = sum(len(g["calls"]) for c in state["capture"].values()
+                                      for key, g in c["groups"].items() if key in entries)
+    return dict(device=registration["environment"]["device"], runtime=registration["runtime"],
+                schema=SCHEMA, entries=entries, executed=sorted(state["execution"])), dict(decisions), coverage
 
 
 def build_table(root, registration, state, *, details=False, deep=True):
     coverage = audit.coverage(root, registration, state, details, deep=deep)
+    if registration.get("schema") == 9:
+        return _raw_table(root, registration, state, coverage)
+    # Historical prepacked-to-BF16 ledgers keep their original decision rules.
     entries = {}
     decisions = Counter()
     for capture_row in state["capture"].values():
@@ -123,7 +200,7 @@ def build_table(root, registration, state, *, details=False, deep=True):
                 entries=entries), dict(decisions), coverage
 
 
-def verify(root, *, publish=False, details=False):
+def verify(root, *, publish=False, details=False, points=False, linear=False):
     registration = verified_registration(root)
     state = index(root)
     if registration.get("mode") == "inspect":
@@ -133,7 +210,10 @@ def verify(root, *, publish=False, details=False):
         return dict(functional.summary(root, registration, state), coverage=coverage)
     table, decisions, coverage = build_table(root, registration, state, details=details, deep=not publish)
     path = root / "lookup.json"
-    if publish:
+    diagnostic = registration.get("mode") == "diagnostic"
+    if diagnostic:
+        coverage["published_calls"] = 0
+    elif publish:
         pending = root / "lookup.pending"
         pending.write_text(encode(table) + "\n")
         pending.replace(path)
@@ -143,71 +223,58 @@ def verify(root, *, publish=False, details=False):
     tools = {}
     for row in state["discovery"].values():
         tools.setdefault(row["backend"], Counter())[row["status"]] += 1
-    return dict(run=str(root), captured=list(state["capture"]), missing=missing, decisions=decisions,
-                entries=len(table["entries"]), tools=tools, coverage=coverage,
-                runtime_matches=runtime_id() == table["runtime"])
+    incomplete = [p for p, rec in state["capture"].items() if registration.get("schema") == 9
+                  and len(rec["groups"]) == rec["request"]["observed_contracts"] and p not in state["linear"]]
+    result = dict(execution=state["execution"], incomplete=incomplete, run=str(root),
+                  captured=list(state["capture"]), missing=missing, decisions=decisions,
+                  entries=len(table["entries"]), tools=tools, coverage=coverage,
+                  runtime_matches=runtime_id() == table["runtime"])
+    if diagnostic:
+        result["mode"] = "diagnostic"
+    if points:
+        from .evaluation.points import dashboard
+        result["dashboard"] = dashboard(state, table)
+    if linear:
+        result["linear_core"] = {name: state[name] for name in ("aggregate", "linear")}
+    return result
 
 
 def execute_table(root):
-    """Recollect real examples, then call only the published inference API."""
     import torch
-    from .evaluation.numerics import Reference
     from .runtime import Table
-
     reg, state = verified_registration(root), index(root)
     table = Table(root / "lookup.json")
     if llama.assets(reg["config"]) != reg["assets"]:
         raise ValueError("model or corpus differs from the registered assets")
-    examples, checked = 0, 0
-    forwards = {}
     with torch.inference_mode():
-        for p, original in state["capture"].items():
-            keys = original["groups"].keys() & table.entries.keys()
-            missing = original["request"]["observed_contracts"] - len(keys)
-            if missing:
-                forwards[p] = dict(status="partial_table", missing=missing)
-            if not keys:
-                continue
-            groups = capture(root, reg, p, original, None)
-            for key in keys:
-                group = groups[key]
-                op = group.op
-                run = table.bind(op, group.role)
-                for args in group.samples.values():
-                    ref = Reference(op, args, reg["config"]["measurement"])
-                    ref.output(run(*args))
-                    examples += 1
-                checked += 1
-            del groups
-            if not missing:
-                forwards[p] = _static_forward(reg["config"], p, original, table)
-    if not checked or checked != len(table.entries):
-        raise ValueError("no complete static execution check")
-    return dict(contracts=checked, real_inputs=examples, forwards=forwards)
+        return {p: _static_forward(reg["config"], p, original, table)
+                for p, original in state["capture"].items()}
 
 
-def _static_forward(cfg, precision, original, table):
-    """All sites must dispatch through the table, with no baseline fallback."""
+def _static_forward(cfg, precision, original, table, *, session=None):
+    """Every model call uses the LUT and a local reference on its actual inputs."""
+    from .evaluation.numerics import Reference, sample_seed
     calls = {}
-
-    roles = any(g.get("role") for g in original["groups"].values())
+    worst = {"relative_l2": 0., "peak": 0.}
 
     def dispatch(op, args, site, step):
-        from .evaluation.numerics import Reference
-        calls.setdefault(binding_key(op, role_for(op, site) if roles else None), []).append([site, step])
-        if not roles:
-            return table.dispatch(op, args)
-        ref = Reference(op, args, cfg["measurement"])
+        calls.setdefault(digest(op), []).append([site, step])
+        ref = Reference(op, args, cfg["measurement"], seed=sample_seed("static", site, step))
         result = table.dispatch(op, args, site, step)
-        ref.output(result)
+        try:
+            score = ref.output(result)
+        except ValueError as exc:
+            raise ValueError(f"{site} step {step}: {exc}") from exc
+        for metric in worst:
+            worst[metric] = max(worst[metric], score.get(metric, 0.))
         return result
 
-    request = llama.collect(cfg, precision, dispatch)
-    if (any(original["request"][k] != v for k, v in request.items()) or
-            calls != {k: g["calls"] for k, g in original["groups"].items()}):
+    request = llama.collect(cfg, precision, dispatch, session=session)
+    expected = {k: g["calls"] for k, g in original["groups"].items() if not g["contract"].get("calibration")}
+    if any(original["request"][k] != v for k, v in request.items()) or calls != expected:
         raise ValueError("static forward changed the token window or real call sequence")
-    return dict(status="passed", calls=sum(map(len, calls.values())),
-                steps=request["steps"], kv_length=request["kv_length"])
+    return dict(status="passed", calls=sum(map(len, calls.values())), steps=request["steps"],
+                kv_length=request["kv_length"], worst=worst)
 
 
 def _same_environment(current, registered):
@@ -222,12 +289,14 @@ def _same_environment(current, registered):
 def run(root, *, resume=False):
     registration = verified_registration(root)
     cfg = registration["config"]
+    if registration.get("schema") != SCHEMA:
+        raise ValueError("resume archived runs using their registered source snapshot")
     if resume and (code_id() != registration["code"] or not _same_environment(hardware.probe(cfg), registration["environment"])
                    or llama.assets(cfg) != registration["assets"]):
         raise ValueError("code, tools, device or model changed. Use a new run.")
     print(root, flush=True, file=sys.stderr)
     stages = {"inspect": ("inspect",), "functional": ("discover", "validate")}.get(
-        registration.get("mode"), ("search", "qualify", "replay"))
+        registration.get("mode"), ("search", "replay"))
     for p in cfg["precisions"]:
         for stage in stages:
             state = index(root)
@@ -236,14 +305,11 @@ def run(root, *, resume=False):
                 continue
             if stage == "validate" and not keys:
                 continue
-            if stage == "search" and keys and keys <= state["shortlist"].keys():
+            if stage == "search" and keys and keys <= state["formal"].keys():
                 continue
-            if stage == "qualify" and not ((keys & state["shortlist"].keys()) - state["formal"].keys()):
+            if stage == "replay" and (not keys or p in state["linear"]):
                 continue
-            if stage == "replay" and not any(state["formal"][k]["selection"]["selected"]
-                    for k in (keys & state["formal"].keys()) - state["replay"].keys()):
-                continue
-            cmd = [sys.executable, "-B", "-m", f"{__package__}.pipeline", str(root), p, stage]
+            cmd = [sys.executable, "-B", "-m", "l1_autotune.pipeline", str(root), p, stage]
             result = subprocess.run(cmd, stdout=sys.stderr)
             if result.returncode:
                 append(root, "worker_error", precision=p, stage=stage, exit=result.returncode)

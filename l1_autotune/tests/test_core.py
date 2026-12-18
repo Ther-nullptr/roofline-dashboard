@@ -9,7 +9,7 @@ from l1_autotune.backends.cutlass import _parallel_args, parse, requests
 from l1_autotune.contracts import DEFAULT, physical, read_config, workspace_bytes
 from l1_autotune.discovery import discovery_key
 from l1_autotune.evaluation.timing import decide, orders, relation
-from l1_autotune.models.llama import projection_groups
+from l1_autotune.models.llama import PROJECTIONS
 from l1_autotune.pipeline import register
 
 
@@ -17,7 +17,7 @@ class CoreTests(unittest.TestCase):
     def test_entry_points(self):
         defaults = {"cutlass", "cublaslt", "triton"}
         self.assertEqual(set(NAMES), defaults | {"cutlass_evt"})
-        self.assertEqual(set(read_config()["tools"]), set(NAMES))
+        self.assertEqual(set(read_config()["tools"]), defaults)
         self.assertEqual(set(read_config(DEFAULT.with_name("smoke.json"))["tools"]), defaults)
         for name in NAMES:
             tool = hardware.module(name)
@@ -35,9 +35,8 @@ class CoreTests(unittest.TestCase):
             register(read_config(), None, functional=True)
 
     def test_projection_roles(self):
-        roles = lambda merged: [name for _, _, names in projection_groups(merged) for name in names]
-        self.assertEqual(roles(False), roles(True))
-        self.assertEqual(len(roles(True)), 7)
+        self.assertEqual(PROJECTIONS["self_attn"], ("q_proj", "k_proj", "v_proj", "o_proj"))
+        self.assertEqual(PROJECTIONS["mlp"], ("gate_proj", "up_proj", "down_proj"))
 
     def test_scope_follows_recipe(self):
         cfg = dict(read_config(), precisions=["INT8", "INT4"], families=["scale", "pack"])

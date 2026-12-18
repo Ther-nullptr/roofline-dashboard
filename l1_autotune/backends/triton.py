@@ -257,7 +257,7 @@ def _search_matrix(entry, ctx, fast, launch):
                    pruning=pruning, upstream_sha256=sources, offered=len(kernel.configs),
                    early_prune=getattr(kernel.early_config_prune, "__name__", None),
                    performance_model=getattr(kernel.perf_model, "__name__", None),
-                   top_k=kernel.configs_top_k if kernel.perf_model else None, observations="winner")
+                   top_k=kernel.configs_top_k if kernel.perf_model else None, observations="ranked")
         return program, kernel, level
 
     if mode != "early_only":
@@ -299,18 +299,32 @@ def _upstream(op, a, w, out, ctx, fast):
 
     program, kernel, level = _search_matrix(
         module._kernel, ctx, fast, lambda tuner: tuner[grid](a, w.T, out, *scalars, **kwargs))
-    winner = kernel.best_config
-    timings = getattr(kernel, "configs_timings", {})
-    if timings:
-        def valid(value):
-            series = value if isinstance(value, (list, tuple)) else (value,)
-            return bool(series) and all(0 < ms < math.inf for ms in series)
-        ctx.record("triton_timings", attempted=len(timings), valid=sum(map(valid, timings.values())))
-        if winner not in timings or not valid(timings[winner]):
-            raise Unsupported("winner lacks positive finite Triton timings")
-    if op["precision"] == "BF16" and winner.kwargs.get("SPLIT_K", 1) != 1:
-        raise Unsupported("atomic BF16 output would round intermediate sums")
-    return program, winner, grid(winner.kwargs), scalars, level
+    yield from _ranked(kernel, program, grid, (a, w.T, out, *scalars), kwargs, scalars, level, ctx)
+
+
+def _ranked(tuner, winner, grid, args, kwargs, scalars, level, ctx):
+    """Reuse the tuner's order and retrieve cached programs without benchmarking again."""
+    timings = getattr(tuner, "configs_timings", {})
+    if not timings:
+        best = tuner.best_config
+        yield winner, best, grid(best.kwargs), scalars, level
+        return
+
+    def valid(value):
+        series = value if isinstance(value, (list, tuple)) else (value,)
+        return bool(series) and all(0 < ms < math.inf for ms in series)
+
+    ranked = sorted((c for c in timings if valid(timings[c])), key=timings.get)
+    ctx.record("triton_timings", attempted=len(timings), valid=len(ranked))
+    for rank, config in enumerate(ranked, 1):
+        try:
+            program = winner if config == tuner.best_config else tuner.fn.run(
+                *args, **kwargs, **config.all_kwargs(), grid=grid, warmup=True)
+            dims = grid(config.kwargs)
+        except Exception as exc:
+            ctx.record("compile_failure", rank=rank, reason=str(exc)[:500])
+            continue
+        yield program, config, dims, scalars, level
 
 
 def _template(op, args, out, ctx, reciprocal):
@@ -334,8 +348,8 @@ def _template(op, args, out, ctx, reciprocal):
     tuner = triton.autotune(configs=configs, key=[])(kernel)
     program = tuner[grid](*args, out, **constants)
     ctx.record("native", entry="triton.autotune", level="P2", template=family, config_source=origin,
-               offered=len(configs), observations="winner")
-    return program, tuner.best_config, grid(tuner.best_config.kwargs), []
+               offered=len(configs), observations="ranked")
+    yield from _ranked(tuner, program, grid, (*args, out), constants, [], "P2", ctx)
 
 
 def _abi(ptx, pointers, scalars):
@@ -353,63 +367,56 @@ def _abi(ptx, pointers, scalars):
 
 def _exec_signature(candidate):
     cfg = candidate.config
-    return (candidate.files, cfg["entry"], cfg["grid"], cfg["threads"], cfg["shared"],
-            cfg["scalars"], cfg.get("cluster", [1, 1, 1]), candidate.workspace)
+    return (candidate.files, cfg["entry"], tuple(cfg["grid"]), cfg["threads"], cfg["shared"],
+            tuple(cfg["scalars"]), tuple(cfg.get("cluster", [1, 1, 1])), candidate.workspace,
+            cfg.get("constants", {}).get("SPLIT_K", 1) > 1, cfg.get("nulls", 0))
 
 
 def tune(op, args, ctx):
-    if op["family"] == "scale":
-        # Rounding changes bytes. Validate both existing template modes independently.
-        for reciprocal in (True, False):
-            try:
-                yield _compile(op, args, ctx, False, reciprocal)
-            except Exception as exc:
-                ctx.record("mode_error", reciprocal=reciprocal, reason=str(exc)[:500])
-    elif op["family"] == "matrix" and op["precision"] == "FP8" and op.get("allow_fp8_fast_accum"):
-        regular_sig = None
-        for fast in (False, True):
-            if fast and _matrix_sources():
-                try:
-                    if not _supports_fast_flag():
-                        ctx.record("capability_gap", fast_accum=True,
-                                   reason="upstream Triton kernel has no FastAccum parameter")
-                        continue
-                except Exception:
-                    pass
-            try:
-                cand = _compile(op, args, ctx, fast)
-            except Exception as exc:
-                ctx.record("mode_error", fast_accum=fast, reason=str(exc)[:500])
-                continue
-            sig = _exec_signature(cand)
-            if fast and regular_sig is not None and sig == regular_sig:
-                ctx.record("pruning", duplicate_fp8_mode=True, reason="identical compiled cubin and launch geometry")
-                continue
-            if not fast:
-                regular_sig = sig
-            yield cand
-    else:
-        yield _compile(op, args, ctx, False)
-
-
-def _compile(op, args, ctx, fast, reciprocal=None):
     import torch
     from .host import raw_output
 
     matrix = op["family"] == "matrix"
-    if op["precision"] not in ("BF16", "INT8", "INT4", "FP8") or (
-            matrix and op["precision"] == "INT4") or (not matrix and op["precision"] == "FP8"):
+    precision = op["precision"]
+    if precision not in (("BF16", "INT8", "FP8") if matrix else ("INT4", "INT8")):
         raise Unsupported("no matching Triton template for this encoding")
+    if matrix and not _matrix_sources():
+        raise Unsupported("missing upstream Triton matrix template for this encoding")
     shape, dtype = output_spec(op)
     out = raw_output(op) if matrix else torch.empty(shape, dtype=getattr(torch, dtype), device="cuda")
-    if matrix:
-        if not _matrix_sources():
-            raise Unsupported("missing upstream Triton matrix template for this encoding")
-        program, best, grid, scalars, level = _upstream(op, *args, out, ctx, fast)
-        source = "upstream"
-    else:
-        program, best, grid, scalars = _template(op, args, out, ctx, reciprocal)
-        source, level = "project_template", "P2"
+    reciprocal = op["rounding"] == "mul_fp32_reciprocal" if op["family"] == "scale" else None
+    both = matrix and precision == "FP8" and op.get("allow_fp8_fast_accum")
+    seen = set()
+    for fast in ([False, True] if both else [False]):
+        try:
+            if fast and not _supports_fast_flag():
+                ctx.record("capability_gap", fast_accum=True, reason="no upstream FastAccum parameter")
+                continue
+            results = (_upstream(op, *args, out, ctx, fast) if matrix else
+                       _template(op, args, out, ctx, reciprocal))
+            for rank, result in enumerate(results, 1):
+                if precision == "BF16" and result[1].kwargs.get("SPLIT_K", 1) != 1:
+                    ctx.record("skipped", rank=rank, reason="atomic BF16 would round partial sums")
+                    continue
+                try:
+                    cand = _export(op, args, ctx, fast, reciprocal, *result)
+                except Unsupported as exc:
+                    ctx.record("unbound", rank=rank, fast_accum=fast, reason=str(exc))
+                    continue
+                signature = _exec_signature(cand)
+                if signature in seen:
+                    ctx.record("pruning", duplicate_fp8_mode=fast, rank=rank)
+                    continue
+                seen.add(signature)
+                yield cand
+        except Exception as exc:
+            if not both:
+                raise
+            ctx.record("mode_error", fast_accum=fast, reason=str(exc)[:500])
+
+
+def _export(op, args, ctx, fast, reciprocal, program, best, grid, scalars, level):
+    source = "upstream" if op["family"] == "matrix" else "project_template"
     meta = program.metadata
     if (meta.num_warps * ctx.device["warp"] > ctx.device["threads"]
             or meta.shared > max(ctx.device["smem_static"], ctx.device["smem_optin"])):

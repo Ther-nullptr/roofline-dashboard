@@ -68,8 +68,11 @@ class Extensions(unittest.TestCase):
     def test_default_capabilities_and_strict_contract(self):
         self.assertTrue(self.cfg["allow_fp8_fast_accum"])
         self.assertNotIn("FP8", self.cfg["merged_projections"])
-        self.assertTrue(self.cfg["tools"]["cutlass_evt"]["schedule_extensions"])
-        self.assertEqual(self.cfg["tools"], read_config(DEFAULT.with_name("extended.json"))["tools"])
+        self.assertNotIn("cutlass_evt", self.cfg["tools"])
+        self.assertEqual(read_config(DEFAULT.with_name("extended.json"))["calibration_sizes"], [4096, 8192])
+        with patch("l1_autotune.policy.read_object", return_value={"merged_projections": ["FP8"]}):
+            with self.assertRaisesRegex(ValueError, "L2"):
+                read_config()
         strict = dict(self.cfg, allow_fp8_fast_accum=False)
         with self.assertRaises(ValueError):
             policy.apply(strict, {"allow_fp8_fast_accum": True})
@@ -173,7 +176,7 @@ class Extensions(unittest.TestCase):
         self.assertTrue(any(e.get("axes") == ["raster_order"] for e in events))
 
     def test_fused_workspace_and_integer_checks(self):
-        op = dict(self.op, precision="INT8", workspace=0)
+        op = dict(self.op, precision="INT8", workspace=0, boundary="prepacked_to_bf16_rne")
         with self.assertRaises(Unsupported):
             physical(op)
         native = physical(op, "cutlass_evt")

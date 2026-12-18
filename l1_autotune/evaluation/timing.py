@@ -1,7 +1,6 @@
-"""Paired CUDA Graph measurements, following the original L1 comparison protocol."""
+"""Direct CUDA Graph timing. Only the formal comparison uses paired samples."""
 import math
 import random
-import time
 from decimal import Decimal
 from itertools import combinations
 from statistics import median
@@ -21,10 +20,11 @@ def capture(binding, args, reference, warmup, *, pool=None):
     finally:
         graph.capture_end()
     graph.replay()
-    reference.output(out)
+    numeric = reference.output(out)
     # Keep every referenced allocation and loaded module alive with the graph.
     def replay():
         graph.replay()
+    replay.numeric = numeric
     replay.resources = (binding, args, out)
     return replay
 
@@ -41,55 +41,55 @@ def orders(size, rounds, seed):
 
 
 class Timer:
-    def __init__(self, device, phase, anchor, policy):
+    """Queue the complete comparison on one stream and synchronize just once."""
+    def __init__(self, device, phase, policy):
         import torch
-        self.anchor, self.policy = anchor, policy
-        self.begin, self.end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
-        self.evict = None
-        if phase == "decode":
-            self.evict = torch.zeros(2 * device["l2"], dtype=torch.uint8, device="cuda")
+        self.policy = policy
+        self.evict = (torch.zeros(2 * device["l2"], dtype=torch.uint8, device="cuda")
+                      if phase == "decode" else None)
 
-    def sample(self, run):
-        if self.evict is None:
-            self.anchor()
-        else:
-            self.evict.add_(1)
-        self.begin.record()
-        run()
-        self.end.record()
-        self.end.synchronize()
-        ms = self.begin.elapsed_time(self.end)
-        if not 0 < ms < math.inf:
-            raise ValueError("invalid CUDA event duration")
-        return ms
-
-    def measure(self, runners, stage, *, cutoff=None):
+    def measure(self, runners, stage):
+        import torch
         ids = sorted(runners)
-        seed = SEEDS[stage]
-        if stage != "screen":
-            # Stabilize clocks with the same workload before both long comparisons.
-            deadline = time.monotonic() + self.policy["settle_ms"] / 1000
-            while time.monotonic() < deadline:
-                self.sample(self.anchor)
-        probes = self.policy["warmup"] if stage == "screen" else self.policy["formal"]
-        before = [self.sample(self.anchor) for _ in range(probes)]
-        series = {key: [] for key in ids}
-        for order in orders(len(ids), self.policy[stage], seed):
-            for i in order:
-                series[ids[i]].append(self.sample(runners[ids[i]]))
-            if (stage == "screen" and cutoff and len(series[ids[0]]) == self.policy["warmup"]
-                    and len(series[ids[0]]) < self.policy["screen"]):
-                base, candidate, threshold = cutoff
-                if screen_ratio(series, base, candidate) > threshold:
-                    break
-        after = [self.sample(self.anchor) for _ in range(probes)]
-        return dict(**({"shortened": True} if len(series[ids[0]]) < self.policy[stage] else {}),
-                    samples_ms=series, before=before, after=after, seed=seed,
-                    mode="warm_anchor" if self.evict is None else "l2_sweep")
+        rounds = self.policy["replay" if stage == "formal" and len(ids) == 1 else stage]
+        events = {i: [(torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True))
+                      for _ in range(rounds)] for i in ids}
+        for r, order in enumerate(orders(len(ids), rounds, SEEDS[stage])):
+            for j in order:
+                i = ids[j]
+                begin, end = events[i][r]
+                if self.evict is not None:
+                    self.evict.add_(1)
+                begin.record()
+                runners[i]()
+                end.record()
+        end.synchronize()
+        samples = {i: [a.elapsed_time(b) for a, b in pairs] for i, pairs in events.items()}
+        if not all(_valid_series(v, rounds) for v in samples.values()):
+            raise ValueError("invalid CUDA event duration")
+        return dict(samples_ms=samples, mode="warm" if self.evict is None else "l2_sweep")
 
 
-def screen_ratio(series, base, candidate):
-    return median(t / ref for t, ref in zip(series[candidate], series[base]))
+def selection(samples, tie):
+    """Only A ranks. Every tied leader is eligible, P50 selects its representative."""
+    leaders = set(samples)
+    for i, j in combinations(sorted(samples), 2):
+        score = relation(samples[i], samples[j], tie)
+        if score:
+            leaders.discard(j if score > 0 else i)
+    if not leaders:
+        return dict(status="no_winner", selected=None)
+    winner = min(leaders, key=lambda i: (median(samples[i]), i))
+    if len(samples) == 1:
+        return dict(status="sole_valid_candidate", selected=winner)
+    if len(leaders) > 1:
+        return dict(status="tied_representative", selected=winner, co_leaders=sorted(leaders))
+    return dict(status="strict_winner", selected=winner)
+
+
+def stability(first, second, limit):
+    drift = abs(median(second) / median(first) - 1)
+    return dict(performance="stable" if drift <= limit else "unstable", drift=drift)
 
 
 def _valid_series(values, count):
@@ -98,7 +98,7 @@ def _valid_series(values, count):
 
 
 def check_measurement(timing, ids, stage, phase, policy):
-    """Validate both participants and anchor probes against Timer.measure."""
+    """Read pre-schema-9 archived paired measurements, including their probes."""
     mode = "l2_sweep" if phase == "decode" else "warm_anchor"
     probes = policy["warmup"] if stage == "screen" else policy["formal"]
     series = timing.get("samples_ms") if isinstance(timing, dict) else None
@@ -132,6 +132,7 @@ def relation(left, right, tie, *, legacy=False):
     return 1 if lo > 0 else -1
 
 
+# Historical decisions below are only used for reading schema 1–8.
 def select_winner(formal, op, policy):
     """Only the formal comparison ranks candidates. A replay cannot promote a loser."""
     trial, base = formal["timing"], formal["baseline"]

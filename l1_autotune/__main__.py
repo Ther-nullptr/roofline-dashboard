@@ -41,15 +41,19 @@ def main(argv=None):
         if action != "probe":
             cmd.add_argument("--name", help="new directory name under runs/")
         if action == "run":
-            cmd.add_argument("--functional", action="store_true",
-                             help="smoke only: load and check native results in a fresh process, without ranking or a table")
+            mode = cmd.add_mutually_exclusive_group()
+            mode.add_argument("--functional", action="store_true",
+                              help="smoke only: check native results in a fresh process, without ranking or a table")
+            mode.add_argument("--diagnostic", action="store_true",
+                              help="measure for diagnosis only, with no deployment table")
     for action in ("resume", "verify"):
         cmd = commands.add_parser(action)
         cmd.add_argument("run", type=Path)
         if action == "verify":
             cmd.add_argument("--execute", action="store_true", help="also execute the table on real CUDA inputs")
-            cmd.add_argument("--linear-core", action="store_true", help="time frozen matrix calls in two CUDA processes")
+            cmd.add_argument("--linear-core", action="store_true", help="read the two model measurements recorded during replay")
             cmd.add_argument("--details", action="store_true", help="include coverage by contract and tool")
+            cmd.add_argument("--dashboard", action="store_true", help="derive model and calibration points offline")
     lookup = commands.add_parser("lookup")
     lookup.add_argument("table", type=Path)
     lookup.add_argument("key", nargs="?")
@@ -67,18 +71,15 @@ def main(argv=None):
             result = dict(**report, plan=hardware.preview(config, report))
         else:
             result = pipeline.run(pipeline.register(config, args.name, inspect=args.command == "inspect",
-                                                    functional=getattr(args, "functional", False)))
+                                                    functional=getattr(args, "functional", False),
+                                                    diagnostic=getattr(args, "diagnostic", False)))
     elif args.command == "resume":
         result = pipeline.run(args.run.resolve(), resume=True)
     elif args.command == "verify":
-        result = pipeline.verify(args.run.resolve(), details=args.details)
-        if args.linear_core:
-            from .evaluation import linear_core
-            if result.get("mode") or result["missing"]:
-                raise ValueError("Linear Core requires a published matrix table")
-            result["linear_core"] = linear_core.verify(args.run.resolve())
+        result = pipeline.verify(args.run.resolve(), details=args.details, points=args.dashboard,
+                                 linear=args.linear_core)
         if args.execute:
-            if result.get("mode") in ("inspect", "functional"):
+            if result.get("mode"):
                 raise ValueError("this run has no deployment table. Use verify without --execute.")
             result["execution"] = pipeline.execute_table(args.run.resolve())
     elif args.key:
@@ -92,7 +93,7 @@ def main(argv=None):
     if result.get("mode") == "functional":
         return 2 if result["missing"] or result["failures"] or not result["validated"] else 0
     if args.command in ("run", "resume", "verify") and (
-            result["missing"] or not result["entries"] or result["entries"] != sum(result["decisions"].values())):
+            result["missing"] or result.get("incomplete") or not result["entries"] or result["entries"] != sum(result["decisions"].values())):
         return 2
     return 0
 

@@ -1,4 +1,4 @@
-"""Deploy compatible 2.x Universal schedules without replacing installed kernels. Uses the vendor Manifest and Profiler."""
+"""Build the upstream Universal Profiler and its matching Manifest."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from copy import copy
@@ -69,20 +69,17 @@ def generate(out, cc, version, precisions, installed=()):
     registry = manifest.Manifest(args)
     operations = {}
     has_target = False
-    for base in universal_entries(cc, version, precisions):
-        # The companion only produces FP32 partials for the vendor reduction.
-        companion = base.A.element == getattr(T, "bf16", None) and base.C.element == T.f32
-        for op, variant in variants(base, not companion):
-            name = op.procedural_name()
-            if name in installed:
-                continue
-            if name in operations:
-                raise ValueError(f"duplicate CUTLASS name {name}")
-            registry.append(op)
-            if name in registry.operations_by_name:
-                has_target |= not companion
-                operations[name] = dict(swizzle=op.swizzling_functor.name, variant=variant,
-                                        origin=base.procedural_name(), runtime_axes=[])
+    for op in universal_entries(cc, version, precisions):
+        name = op.procedural_name()
+        if name in installed:
+            continue
+        if name in operations:
+            raise ValueError(f"duplicate CUTLASS name {name}")
+        registry.append(op)
+        if name in registry.operations_by_name:
+            has_target |= not (op.A.element == getattr(T, "bf16", None) and op.C.element == T.f32)
+            operations[name] = dict(swizzle=op.swizzling_functor.name, variant=False,
+                                    origin=name, runtime_axes=[])
     if not has_target:
         return {}
     registry.emit(GeneratorTarget.Library)
@@ -153,7 +150,7 @@ def prepare(root, cfg, environment):
     from .cutlass_catalog import probe_pair
     raw = cfg["tools"]["cutlass"]
     active = [policy.tool_options(raw, ph) for ph in raw.get("phases", policy.PHASES)]
-    active = [opts for opts in active if opts.get("build_supplement", True) and opts.get("schedule_extensions")]
+    active = [opts for opts in active if opts.get("build_supplement")]
     precisions = [p for p in cfg["precisions"] if p in ("BF16", "INT8", "INT4", "FP8")
                   and any(p in opts.get("precisions", cfg["precisions"])
                           and "matrix" in opts.get("families", ["matrix"]) for opts in active)]

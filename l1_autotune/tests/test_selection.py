@@ -6,7 +6,7 @@ from unittest.mock import patch
 from l1_autotune import runtime
 from l1_autotune.backends import Candidate, Context, nvmmh
 from l1_autotune.backends.cutlass import profile_groups, _parallel_groups
-from l1_autotune.evaluation.contest import screen_order
+from l1_autotune.evaluation.timing import selection, stability
 from l1_autotune.contracts import binding_key, role_for, read_config
 from l1_autotune.evaluation import audit, qualification
 from l1_autotune.evaluation.linear_core import matrix_sequence
@@ -54,12 +54,12 @@ class SelectionTests(unittest.TestCase):
             matrix_sequence(groups, table.entries)
 
     def test_backfill_checks_failed_layer_and_revisits_prefix(self):
-        exports = {i: dict(backend="cutlass_evt", id=i) for i in "abcde"}
+        exports = {i: dict(backend="cutlass", id=i, config={}) for i in "abcde"}
         ranks = [list("abcd"), ["e"]]
         reg = dict(config=self.cfg, environment=dict(device={}))
         group = dict(contract=self.op)
         state = dict(capture=dict(FP8=dict(groups={"key": group})), formal={},
-                     discovery=dict(tool=dict(implementations=list(exports.values()))),
+                     discovery=dict(tool=dict(seconds=0, implementations=list(exports.values()))),
                      shortlist=dict(key=dict(ranks=ranks)))
         visits = []
 
@@ -83,22 +83,25 @@ class SelectionTests(unittest.TestCase):
             result, = qualification.qualify(None, reg, state, "FP8")
         self.assertEqual(forward.call_count, 2)
         self.assertIs(sessions[0], sessions[1])
-        self.assertEqual(reject.call_count, 3)
+        self.assertEqual(sum(c.args[1] == "qualification_rejected" for c in reject.call_args_list), 3)
         self.assertEqual(set(result[2]), {"d", "e"})
         self.assertIn(("c", 0), visits)
         self.assertIn(("d", 1), visits)
 
-    def test_only_screen_can_be_shortened(self):
+    def test_timer_has_no_control_probes_or_per_sample_sync(self):
+        from unittest.mock import Mock
         policy = self.cfg["measurement"]
-        timer = SimpleNamespace(policy=policy, sample=lambda x: x, anchor=1., evict=None)
-        for cost, rounds in ((2., policy["warmup"]), (.8, policy["screen"])):
-            timing = Timer.measure(timer, {"model": 1., "x": cost}, "screen", cutoff=("model", "x", 1.1))
-            self.assertEqual(len(timing["samples_ms"]["x"]), rounds)
-            check_measurement(timing, {"model", "x"}, "screen", "prefill", dict(policy, screen=rounds))
-            if rounds < policy["screen"]:
-                self.assertTrue(timing["shortened"])
-                with self.assertRaises(ValueError):
-                    check_measurement(timing, {"model", "x"}, "formal", "prefill", policy)
+        self.assertEqual([policy[x] for x in ("formal", "replay")], [21, 7])
+        for stage, count, n in [("formal", 7, 1), ("formal", 21, 3), ("replay", 7, 1)]:
+            event = Mock()
+            event.elapsed_time.return_value = 0.25
+            timer = SimpleNamespace(policy=policy, evict=None)
+            runners = {str(i): Mock() for i in range(n)}
+            with patch.dict("sys.modules", torch=SimpleNamespace(cuda=SimpleNamespace(Event=lambda **kw: event))):
+                timing = Timer.measure(timer, runners, stage)
+            self.assertEqual(set(timing), {"samples_ms", "mode"})
+            self.assertEqual([run.call_count for run in runners.values()], [count] * n)
+            self.assertEqual(event.synchronize.call_count, 1)
 
     def test_tool_only_and_isolated_replay_failure(self):
         reg = dict(schema=5, config=self.cfg)
@@ -143,8 +146,8 @@ class SelectionTests(unittest.TestCase):
         self.assertIsNone(result["selected"])
 
     def test_paired_ties_and_boundary_samples(self):
-        self.assertEqual(screen_order([(1., 40.032, "a"), (1.002, 39.904, "b"), (1.2, 35., "c")], .01),
-                         ["b", "a", "c"])
+        choice = selection({"a": [1.]*21, "b": [.995]*21, "c": [2.]*21}, .01)
+        self.assertEqual(choice, dict(status="tied_representative", selected="b", co_leaders=["a", "b"]))
         samples = positions(301, 257, 64, boundaries=[[128, 64], [100, None]])
         self.assertEqual(len(samples), 64)
         self.assertTrue({(127, 256), (128, 256), (300, 63), (300, 64), (100, 256)} <= set(samples))
@@ -282,13 +285,17 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(_results(rows)["implementations"], [other, frozen])
         self.assertEqual(_results((r, None) for r, _ in rows)["implementations"], [frozen, other])
 
-    def test_deferral_is_time_based_and_keeps_ties(self):
-        from l1_autotune.evaluation.contest import defer
-        policy = self.cfg["measurement"]
-        self.assertFalse(defer(policy, 10., 1., 0))
-        self.assertFalse(defer(policy, None, 1., 100))
-        self.assertFalse(defer(policy, 1.005, 1., 100))
-        self.assertTrue(defer(policy, 1.02, 1., policy["per_tool"]))
+    def test_native_rank_uses_cached_programs_and_ignores_infinite_time(self):
+        from unittest.mock import Mock
+        from l1_autotune.backends import triton
+        a, b, c = Mock(), Mock(), Mock()
+        b.all_kwargs.return_value = {"BLOCK": 32}
+        tuner = SimpleNamespace(configs_timings={b:[2.], c:[float("inf")], a:[1.]}, best_config=a, fn=Mock())
+        results = list(triton._ranked(tuner, "winner", lambda _: (1,), (), {}, [], "P1", Mock()))
+        self.assertEqual([r[1] for r in results], [a, b])
+        self.assertEqual(results[0][0], "winner")
+        self.assertTrue(tuner.fn.run.call_args.kwargs["warmup"])
+        self.assertEqual(tuner.fn.run.call_count, 1)
 
     def test_split_batches_keep_all_combinations(self):
         from l1_autotune.backends.cutlass import _batches
@@ -336,19 +343,25 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(error_contract(dict(self.op, precision=p), policy)["peak"], policy["peak"])
         self.assertEqual(error_contract(dict(self.op, family="pack"), policy)["output"], "exact_bytes")
 
-    def test_replacement_requires_a_screen_receipt(self):
-        q = qualification.Qualifier("key", dict(self.op, phase="prefill"), Context(None, {}, {}, None), [["x"]],
-                                    {"x":{"backend":"cutlass"}}, 1)
-        q.active[0]["x"] = "binding"
-        q.checked["x"] = [True]
-        receipts = {}
-        group = SimpleNamespace(samples={"q/0":()}, control=None)
-        with patch.object(qualification, "graph"), patch.object(qualification, "Timer"), \
-                patch.object(qualification, "Reference"), patch.object(qualification, "screen", return_value={}) as run:
-            self.assertTrue(q.screen_replacements(group, receipts, self.cfg["measurement"]))
-            self.assertTrue(q.screen_replacements(group, receipts, self.cfg["measurement"]))
-            self.assertIn("x", receipts)
-            run.assert_called_once()
+    def test_fp8_shared_quota_and_mode_replacement(self):
+        exports = {i: dict(backend="triton", config=dict(fast_accum=i in "de"), id=i) for i in "abcde"}
+        q = qualification.Qualifier("k", self.op, Context(None, {}, {}, None), [list(exports)], exports, 2)
+        def check(i, failed):
+            if i in failed:
+                raise ValueError("bad")
+        with patch.object(qualification, "Bound", side_effect=lambda op, data, ctx: data["id"]), patch.object(qualification, "append"):
+            for failed, expected in [("", "ad"), ("d", "ae"), ("e", "ab")]:
+                q.check(SimpleNamespace(check=check), failed, "q", 0)
+                self.assertEqual(list(q.checked), list(expected))
+
+    def test_budget_exhaustion_keeps_only_checked_candidates(self):
+        exports = {i: dict(backend="cutlass", config={}, id=i) for i in "ab"}
+        q = qualification.Qualifier("k", self.op, Context(None, {}, {}, None), [list(exports)], exports, 2, deadline=1)
+        with patch.object(qualification, "monotonic", side_effect=[0, 2]), patch.object(qualification, "Bound"), \
+                patch.object(qualification, "append") as record:
+            q.check(SimpleNamespace(check=lambda *_: True), (), "q", 0)
+        self.assertEqual(list(q.checked), ["a"])
+        self.assertEqual(record.call_args.args[1], "budget_exhausted")
 
     def test_evt_uses_frontend_from_selected_source(self):
         from l1_autotune.backends import cutlass_evt
@@ -358,24 +371,20 @@ class SelectionTests(unittest.TestCase):
                 patch.object(Path, "is_file", lambda p: p.parent.name == "cutlass"):
             self.assertEqual(cutlass_evt._package(), "cutlass")
 
-    def test_replay_retries_only_drift_with_the_same_winner(self):
+    def test_replay_reports_drift_once_without_promoting_another_candidate(self):
         from l1_autotune.evaluation import contest
-        group = SimpleNamespace(op=dict(self.op, phase="prefill"), baseline={}, error=None,
-                                verified=1, calls=["q"], samples={"q": ()}, control="control",
-                                finalists={"winner":"runner"}, failed={}, numeric={"winner":[{}]})
-        comparison = dict(baseline="control", finalists={"control":{}}, input="q",
-                          selection={"selected":"winner"})
-        events = []
-        with patch.object(contest, "identity", return_value="control"), \
-                patch.object(contest, "Reference"), patch.object(contest, "Timer") as timer, \
-                patch.object(contest, "capture", side_effect=lambda b,*args:b), \
-                patch.object(contest, "append", side_effect=lambda root, e, **kw: events.append(e)), \
-                patch.object(contest, "adjudicate", side_effect=[
-                    dict(status="winner_drift", selected=None), dict(status="improved", selected="winner")]):
-            contest.replay(None, dict(config=self.cfg, environment={"device":{}}), "q", group, comparison)
-        self.assertEqual(events, ["drift_retry","replay"])
-        for call in timer.return_value.measure.call_args_list:
-            self.assertEqual(call.args, ({"winner":"runner"},"replay"))
+        group = SimpleNamespace(op=dict(self.op, phase="prefill"), samples={"q": ()})
+        comparison = dict(finalists={"winner": {}, "other": {}}, input="q",
+                          selection={"selected": "winner", "status": "strict_winner"},
+                          timing={"samples_ms": {"winner": [1.] * 21}})
+        with patch.object(contest, "Bound"), patch.object(contest, "Reference"), patch.object(contest, "Timer") as timer, \
+                patch.object(contest, "capture") as capture, patch.object(contest, "append") as ledger:
+            timer.return_value.measure.return_value = {"samples_ms": {"winner": [1.3225] * 7}}
+            contest.replay(None, dict(config=self.cfg, environment={"device": {}}), "q", group, comparison)
+            timer.return_value.measure.assert_called_once_with({"winner": capture.return_value}, "replay")
+            self.assertEqual(ledger.call_args.kwargs["performance"], "unstable")
+            self.assertTrue(ledger.call_args.kwargs["executable"])
+            ledger.assert_called_once()
 
     def test_bridge_flags_reads_fp8_types_h_and_tile_description_cluster(self):
         from pathlib import Path
@@ -463,6 +472,7 @@ class SelectionTests(unittest.TestCase):
                   id2_i8: dict(swizzle="Identity2", variant=True, origin=base_i8, runtime_axes=[])}
         desc_i8 = {base_i8: dict(tile=[128, 256, 64], stages=3, precision="INT8", order="row", raw_cluster=[1, 1, 1]),
                    id2_i8: dict(tile=[128, 256, 64], stages=3, precision="INT8", order="row", raw_cluster=[1, 1, 1])}
+        opts = dict(opts, schedule_extensions=True)  # Historical opt-in catalog.
         p_ctx = Context(None, {}, opts, lambda *a, **k: None, {})
         calls_i8 = list(profile_groups(int8_narrow, opts, {base_i8, id2_i8}, cat_i8, p_ctx,
                                        parallel_ready={id2_i8}, descriptors=desc_i8))
@@ -473,7 +483,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(serial_row, [{base_i8}])
         self.assertEqual(parallel_row, [{id2_i8}])
 
-    def test_workspace_flag_and_decode_full_screening(self):
+    def test_workspace_flag_and_both_phases_keep_native_rank(self):
         from l1_autotune.backends import cutlass
         from l1_autotune.evaluation import contest
         self.assertEqual(cutlass._workspace_flag({}), [])
@@ -481,25 +491,14 @@ class SelectionTests(unittest.TestCase):
         a = runtime.freeze(Candidate("cutlass", "upstream", {"kernel": "a"}), None)
         b = runtime.freeze(Candidate("cutlass", "upstream", {"kernel": "b"}), None)
         c = runtime.freeze(Candidate("cutlass", "upstream", {"kernel": "c"}), None)
-        fake_torch = SimpleNamespace(cuda=SimpleNamespace(OutOfMemoryError=MemoryError))
-        for phase, expected_screens in (("decode", 3), ("prefill", 2)):
-            op = dict(precision="FP8", family="matrix", phase=phase, m=1 if phase == "decode" else 2048,
-                      n=4096, k=4096, workspace=1 << 30)
-            group = SimpleNamespace(op=op, baseline={"backend": "model", "config": {}, "sha256": {}, "workspace": 0},
-                                    samples={"q/1": ()}, control="ctrl")
-            batch = dict(key="d", status="returned", implementations=[a, b, c],
-                         profiler_ms={runtime.identity(a): 0.10, runtime.identity(b): 0.1005, runtime.identity(c): 0.25})
-            with patch.dict("sys.modules", torch=fake_torch), \
-                    patch.object(contest, "Reference"), patch.object(contest, "capture", return_value="g"), \
-                    patch.object(contest, "Timer"), patch.object(contest, "Bound"), \
-                    patch.object(contest, "discover", return_value=batch), \
-                    patch.object(contest, "screen", side_effect=lambda *args, **kw: {
-                        "timing": {"samples_ms": {runtime.identity(group.baseline): [1.0],
-                                                  runtime.identity(args[2]): [0.5]}}}) as scr, \
+        for phase in ("prefill", "decode"):
+            group = SimpleNamespace(op=dict(family="matrix", phase=phase), samples={"q/1": ()})
+            batch = dict(implementations=[a, b, a, c])
+            with patch.object(contest, "discover", return_value=batch), patch.object(contest, "Timer") as timer, \
                     patch.object(contest, "append", side_effect=lambda root, ev, **kw: kw):
-                cfg = dict(self.cfg, tools={"cutlass": {}})
-                contest.compete(None, dict(config=cfg, environment={"device": {}}), {}, "k", group)
-                self.assertEqual(scr.call_count, expected_screens)
+                result = contest.compete(None, dict(config=dict(tools={"cutlass": {}})), {}, "k", group)
+                self.assertEqual(result["ranks"], [list(map(runtime.identity, (a,b,c)))])
+                timer.assert_not_called()
 
     def test_pre_rank_serial_split_preservation_and_full_evt_evaluation(self):
         from contextlib import nullcontext
@@ -685,15 +684,14 @@ class SelectionTests(unittest.TestCase):
             with patch.dict("sys.modules", torch=fake_torch), \
                     patch("l1_autotune.backends.host.raw_output", return_value="out"), \
                     patch.object(triton, "_matrix_sources", return_value={"matmul.py": "h"}), \
-                    patch.object(triton, "_upstream", return_value=(prog_tma, best, (512, 1), [], "P0")):
-                with self.assertRaises(triton.Unsupported):
-                    triton._compile(dict(op, allow_fp8_fast_accum=False), ("a", "w"), ctx, False)
+                    patch.object(triton, "_upstream", return_value=[(prog_tma, best, (512, 1), [], "P0")]):
+                self.assertEqual(list(triton.tune(dict(op, allow_fp8_fast_accum=False), ("a", "w"), ctx)), [])
 
             with patch.dict("sys.modules", torch=fake_torch), \
                     patch("l1_autotune.backends.host.raw_output", return_value="out"), \
                     patch.object(triton, "_matrix_sources", return_value={"matmul.py": "h"}), \
                     patch.object(triton, "_supports_fast_flag", return_value=True), \
-                    patch.object(triton, "_upstream", return_value=(prog_cluster, best, (512, 1), [], "P0")):
+                    patch.object(triton, "_upstream", return_value=[(prog_cluster, best, (512, 1), [], "P0")]):
                 exported = list(triton.tune(op, ("a", "w"), ctx))
             self.assertEqual(len(exported), 1)
             cand = exported[0]
@@ -707,8 +705,8 @@ class SelectionTests(unittest.TestCase):
             with patch.dict("sys.modules", torch=fake_torch), \
                     patch("l1_autotune.backends.host.raw_output", return_value="out"), \
                     patch.object(triton, "_matrix_sources", return_value={"matmul.py": "h"}), \
-                    patch.object(triton, "_upstream", return_value=(prog_dual, best, (1,), [], "P0")):
-                dual_cand = triton._compile(dict(op, allow_fp8_fast_accum=False), ("a", "w"), ctx, False)
+                    patch.object(triton, "_upstream", return_value=[(prog_dual, best, (1,), [], "P0")]):
+                dual_cand, = triton.tune(dict(op, allow_fp8_fast_accum=False), ("a", "w"), ctx)
 
             ex_calls = []
             std_calls = []

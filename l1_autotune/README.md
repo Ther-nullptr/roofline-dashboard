@@ -33,14 +33,15 @@ export L1_WORK='<仓库外工作目录的绝对路径>'
 mkdir -p "$L1_WORK" && cd "$L1_WORK"
 ```
 
-| 工具 | 运行前检查 |
-| --- | --- |
-| CUTLASS Profiler | 可执行文件与共享库应来自同一构建。按 CSV 中的有效时间排序，用 Manifest 加载同名实例。补编需要源码和 NVCC。 |
-| CUTLASS EVT | 融合双缩放与 BF16 写回。需要所选源码树的 Python 前端、生成器和 CUDA Python。用 CUDAEventProfiler 测量，单列为 P1。 |
-| cuBLASLt | 核对头文件与运行库版本。仅使用 Heuristic 推荐并执行 AlgoCheck。`recommendations=auto` 在返回数填满时扩容。 |
-| Triton | 矩阵需要 [triton-lang/kernels](https://github.com/triton-lang/kernels/tree/e16236ab73f0d4334d0752f9ee4fbc6b263431a6)，将含 `kernels/` 的目录加入 `PYTHONPATH`。独立整数量化使用项目模板和 Triton Autotune。静态执行通过 CUDA Driver 加载 cubin。 |
+## 调优工具
 
-可选的 `nvidia-matmul-heuristics` 用于排列 Profiler 批次和 EVT 编译顺序。没有估时的候选仍保留。检查 `probe` 的 `plan.forward`，模型对照可能依赖搜索范围之外的工具。
+| 工具 | 候选来源与排序 |
+| --- | --- |
+| CUTLASS | 官方 Profiler 的有效 Runtime 升序。通过同一构建的 Manifest 加载实例。可选的 `nvidia-matmul-heuristics` 只安排 Profiler 批次顺序。 |
+| cuBLASLt | 按 Heuristic 推荐顺序逐项执行 AlgoCheck。`recommendations=auto` 在返回缓冲区填满时扩容。 |
+| Triton | 矩阵使用 [triton-lang/kernels](https://github.com/triton-lang/kernels/tree/e16236ab73f0d4334d0752f9ee4fbc6b263431a6)，将含 `kernels/` 的目录加入 `PYTHONPATH`。按 Autotuner 的有效计时排序，复用已编译配置。整数激活编码用项目模板，部署时通过 CUDA Driver 加载 cubin。 |
+
+默认的 Triton `early_only` 保留上游配置和早期剪枝，跳过性能模型。可选 `upstream` 调用原装调优入口，`auto` 遇到已知性能模型缺口时会记录原因并切换到早期剪枝。缺模板、零推荐和超时均在运行记录中列出。
 
 ## 先采集，再验证功能
 
@@ -60,45 +61,41 @@ python3 -B -m l1_autotune verify "runs/${ID}_smoke" --details
 
 ## 正式调优与静态重放
 
-在独占 GPU 上执行。下面的策略示例将 CUTLASS 限于已安装的普通 Profiler 实例，保留 cuBLASLt 和 Triton。省略 `--policy` 会沿用[默认配置](configs/llama3.json)，其中还启用了融合 EVT 和调度扩展。使用不同搜索范围时请另建实验。
+在独占 GPU 上执行。下面的策略保留全部三个工具。省略 `--policy` 时使用[默认配置](configs/llama3.json)。切换设备、代码、资产或策略时使用新编号。
 
 ```bash
 RUN="runs/${ID}_bf16"
-PLAN='{"tools":{"cutlass":{"schedule_extensions":false,"build_supplement":false},"cublaslt":{},"triton":{}}}'
+PLAN='{"tools":{"cutlass":{},"cublaslt":{},"triton":{"pruning":"early_only"}}}'
 printf '%s\n' "$PLAN" | python3 -B -m l1_autotune run --precision BF16 --policy - --name "${ID}_bf16"
 python3 -B -m l1_autotune verify "$RUN" --details
+python3 -B -m l1_autotune verify "$RUN" --dashboard --linear-core
 python3 -B -m l1_autotune lookup "$RUN/lookup.json"
 python3 -B -m l1_autotune verify "$RUN" --execute
-python3 -B -m l1_autotune verify "$RUN" --linear-core
 ```
 
-- `--precision` 可选 BF16、INT8、INT4、FP8 或 NVFP4。默认负载为 B1、2048 个 Prefill token 和两个连续 Decode 步，共用 KV 缓存，Head 只计算末位。默认仅 NVFP4 合并 QKV 和 Gate/Up。[合并投影示例](configs/extended.json) 同时合并 FP8 投影。
-- 矩阵从预打包输入计到完整 BF16 写回，包括必要的分块、归约和缩放。在线量化步骤独立测量。`workspace_mib` 为每次调用的额外空间上限，默认 `null` 使用设备容量作为合同上界。实际分配仍受可用显存限制。
-- 模型对照分别采用 BF16 Linear、整数固定 EVT 或浮点低精度首个合法 Lt 推荐。低精度对照准备失败时，记录用于采集的 `decoded_mm`，该实现不进入矩阵部署表。
-- 中断后用 `python3 -B -m l1_autotune resume "$RUN"` 继续原登记。保持代码、资产、工具、设备和策略不变。当前登记格式为 schema 8，旧实验使用相应源码快照。
+- `--precision` 可选 BF16、FP8、INT8、INT4、NVFP4。默认 B1、2048 个 Prefill token、两个连续 Decode 步，共用 KV 缓存，Head 只计算末位。保留七个独立投影。需要额外标定方阵时，可用[扩展配置](configs/extended.json)。
+- `--config` 指定工作负载、精度、工作区和数值要求。`--policy` 接受 `tools`、`budget` 和 `reason`，可以收窄工具、精度、阶段、算子族、搜索参数及预算。两项参数都接收 JSON 文件，至多一项可以从标准输入 `-` 读取。
+- Agent 先使用 `probe` 和 `inspect` 核对环境、合同和可用工具。框架依据设备资源与工作区约束排除不可用配置。工作区上限 `workspace_mib` 默认取设备容量，实际分配受可用显存限制。
+- 单次工具调用上限由 `tool_timeout_s` 指定，进程内的 Lt 调用无法按子进程超时机制中断。`search_s` 累计工具发现与验数前向的时间。候选或预算耗尽后停止提名。
+- `run --diagnostic` 保留实测和进程内静态重放，跳过部署表发布。任务中断后用 `python3 -B -m l1_autotune resume "$RUN"` 继续原登记。当前登记格式为 schema 9，复现旧实验请使用对应源码快照。
 
-## Agent 策略与搜索范围
+## 计算与选型
 
-`probe`、`inspect` 和 `run` 支持 `--config` 和 `--policy`。两者均接收 JSON 文件，其中一项可设为 `-` 从标准输入读取。工作负载、精度和验收规则由配置确定。策略只接受以下字段。
+矩阵输入已打包，计时含必要初始化、归约及原始结果写回。BF16 输出 BF16，FP8 和 NVFP4 输出 FP32，INT8 和 INT4 输出 INT32。NVFP4 的 K16 组缩放属于矩阵内部计算。在线激活编码单独选型，外部缩放和 BF16 写回在未融合 Linear 中执行。合并投影和融合留给后续阶段。
 
-| 字段 | 用法 |
-| --- | --- |
-| `tools` | 指定时只启用列出的工具。未指定的选项继承原值。可用 `precisions`、`families`、`phases` 缩小范围，或在 `prefill`、`decode` 子对象里分别收窄参数。 |
-| `budget` | 可调低累计发现预算 `search_s` 和单次调用上限 `tool_timeout_s`。模型加载、补编和框架验收另计。同进程的 Lt 调用无法用子进程超时机制中断。 |
-| `reason` | 记录选择策略的依据。 |
+1. 按阶段、形状、布局、精度与工作区划分物理合同。同合同的 Q/O 等投影共用选型，各自记录模型内区间。标定方阵独立统计。
+2. 每个工具沿原生排名逐调用验数，默认保留两个合格候选。FP8 常规累加和 FastAccum 优先各占一个，某个队列耗尽后另一队列可以补足。验数失败时自动补位，后加入者也须通过全部调用。矩阵默认抽查 512 个位置，整数用 INT64 参考，浮点用 FP64 参考并检查全输出有限性。FP8 代表输入的固定抽样与逐调用抽样共用一次输出。编码步骤逐字节核对。
+3. 直接对合格候选预热 3 次，用 CUDA Graph 交错计时 21 轮。配对差值不稳定或相对差距不足 1% 时保留并列，按 P50 选代表。单个有效候选计时 7 次，只有固定 ATen 路径时免单项计时。独立 Decode 每样本在计时前扫描两倍 L2 容量。
+4. 新进程重新采集输入，仅重放入选实现 7 次。P50 漂移超过 20% 时标记不稳定，保留原选型。完整模型还需在真实传播的输入上执行静态前向验证。回放不触发搜索。
 
-CUTLASS 按精度分别配置 `bf16_split_k`、`integer_split_k`、`fp8_split_k`。Stream-K 使用 `stream_k_splits`。编译期 Swizzle、Profiler 报告的 Swizzle 和 Raster 分开记录。扩展构建的清单为 `l1_autotune_catalog.json`。运行参数回显不能证明实际调度发生变化。FP8 的常规累加与 FastAccum 由工作负载中的 `allow_fp8_fast_accum` 控制。
+## 读取结果
 
-Triton 默认 `pruning=auto`，在确认上游性能模型的遥测或类型支持缺失时，记录原因并尝试 `early_only`。显式 `upstream` 禁止降级。P0 表示上游原生流程，P1 表示适配的模板或调优流程，P2 表示项目模板交由上游调优器实测。模型对照另记为 `baseline`。
+- `verify --details` 按合同列出工具证据。内部有效计时或 Lt 推荐按独立问题统计。实际提名 `nominated`、通过验数 `qualified`、正式计时 `timed` 和独立重放选中 `bound` 按阶段合同统计。请同时检查 `missing`、`incomplete` 和 `coverage.errors`。
+- `verify --dashboard` 从已有样本提取方阵、投影和汇总。方阵用独立重放，投影用模型内区间。裸 GEMM 吞吐用 `2MNK / 时间` 计算，算术强度按逻辑输入输出字节计算。
+- `verify --linear-core` 离线读取裸矩阵与未融合 Linear 的模型内实测区间。后者包含在线编码、外部缩放和写回。模型内 Decode 每 token 扫一次 L2，两个步骤按 token 取平均。投影之和不包含注意力等其他操作，不能代表整模型延迟。
+- 保留 `registration.json`、`results.jsonl`、`profiler/` 和 `artifacts/` 供离线复核。`verify --execute` 在原设备上实际运行静态表。
 
-## 如何判读结果
-
-1. **覆盖范围。** 查看 `missing`、`coverage.groups` 和 `observations`。核对实际导出、短测、逐层验数、正式比较、重放和入表数量。零推荐、缺模板、超时及预算耗尽分别记录。已测组合只代表本次范围。
-2. **数值与选型。** 同一物理问题可共享发现结果，矩阵按投影角色分别绑定。整数参考采用 INT64 点积，浮点采用 FP64 点积，矩阵默认抽查 512 个位置并检查全输出有限性。量化逐字节核对。候选逐层验数失败时按队列补位。默认最多 7 轮短测、21 轮交错比较、7 轮赢家重放。Prefill 使用基线预热，Decode 扫描两倍 L2 容量的缓冲区。
-3. **性能含义。** `improved` 表示正式场优于对照。新进程仅重放赢家并用对照探针检查漂移，未重新比较全部候选。`baseline_faster` 表示入选工具实现慢于模型对照。`baseline_only` 和 `retained` 不计入调优收益。
-4. **运行与部署。** 保留 `registration.json`、`results.jsonl`、`profiler/` 和 `artifacts/` 供离线复核。`verify --execute` 在原设备上逐项调用静态表，完整覆盖时再运行整次静态前向。`partial_table` 只覆盖已有条目。`--linear-core` 要求所有矩阵都有工具绑定，用两个新进程测矩阵区间，耗时不包含在线量化、Attention 等其他步骤。
-
-推理使用 `lookup.json`、引用的产物和匹配的运行库。只加载可信二进制。[Table](runtime/__init__.py) 默认核对设备、运行时 ABI 和合同。矩阵绑定需要投影角色或完整调用名。缺项会报错，推理期间不触发调优。
+推理使用 `lookup.json`、引用的产物和匹配的运行库。只加载可信二进制。[Table](runtime/__init__.py) 默认核对设备、运行时 ABI 和合同。缺项会报错，推理期间不触发调优。
 
 ```python
 from l1_autotune.runtime import Table
