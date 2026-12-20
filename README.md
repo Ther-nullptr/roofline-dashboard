@@ -40,37 +40,37 @@ Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，�
 
 ## Thor L1 自动调优 / Thor L1 autotuning
 
-[静态查找表 / Static lookup](backend/thor_l1_lookup.json)
+NVIDIA Thor · Meta-Llama-3-8B · WikiText-2 · B1 · Prefill 2048 · Decode 连续两步 · 256 MiB 工作区
 
-Jetson Thor T5000（sm_110a、20 SM）使用 WikiText-2 真实输入测量 Llama-3-8B 的 BF16、FP8 和 NVFP4。预打包 GEMM 从设备输入就绪计到 BF16 输出可用。Prefill 用热缓存，Decode 用冷缓存。用 Triton Autotuner、CUTLASS Profiler / EVT、cuBLASLt Heuristic 和 TVM TIRx 搜索模板支持的分块、流水线和调度配置，按硬件的 SM 数量、共享内存上限及工具合法性剪枝。
+[看板数据](backend/roofline.json) 采用 Agent-guided Extended 的 Loose 诊断结果。Agent 根据本机工具回执选择 BF16、FP8 和 NVFP4，保留 Native 基础候选，对额外扩展空间剪枝。复用通过合同和环境核对的浮点候选，补齐缺失的官方配置。候选池冻结后，程序统一短测、验数、决赛并回放。
 
-图上以选定配置的有效样本吞吐算术均值为纵坐标，Max 和 P50 时延使用同批样本。B1 Decode 的图上 P50 来自两步的合并样本，静态选核继续采用两步 P50 等权平均。方阵是独立校准。Linear Core 为模型内各 Linear Core CUDA Event 的累计实测，覆盖 Prefill 1 步或 Decode 32 步，调用内融合计入，独立 pack 和 producer 单列。
+每格为 **P50 时延换算的吞吐（对应 Roofline 达成率）**。每个点的屋顶取精度峰值和带宽乘算术强度中的较小值。带宽为 273 GB/s，算术强度按实际输入、权重、输出的逻辑字节计算。BF16 写回 BF16，FP8 和 NVFP4 写回 FP32。
 
-每格为 **Mean / Max TFLOP/s**。图点显示实际形状。QKV、GateUp 的计算合同与实现配置见静态查找表。NVFP4 Prefill-O 按指定的 cuBLASLt 实测（S#60291）展示，执行查找仍使用原冻结 `winner`。
+| 位置 | BF16 · TFLOP/s | FP8 · TFLOP/s | NVFP4 · TFLOP/s |
+|---|---|---|---|
+| Square 4096³ | 141.44（54.7%） | 246.75（66.2%） | 301.95（69.2%） |
+| Square 8192³ | 107.41（41.5%） | 193.64（37.5%） | 410.98（47.1%） |
+| Prefill-Q | 162.95（63.0%） | 300.92（94.2%） | 356.84（90.7%） |
+| Prefill-O | 162.10（62.6%） | 300.92（94.2%） | 356.84（90.7%） |
+| Prefill-Gate | 178.90（69.1%） | 312.74（87.9%） | 368.79（87.2%） |
+| Prefill-Down | 121.27（46.9%） | 260.98（50.5%） | 500.80（63.4%） |
+| Decode-Q | 0.2520（92.4%） | 0.4499（82.5%） | 0.6429（66.6%） |
+| Prefill Linear Core | 152.97（59.1%） | 282.22（77.1%） | 384.14（83.3%） |
+| Decode Linear Core | 0.2449（89.7%） | 0.4648（85.2%） | 0.6653（68.8%） |
 
-| Operator | BF16 | FP8 | NVFP4 |
-| --- | ---: | ---: | ---: |
-| Square 4096³ | 191.61 / 193.88 | 418.38 / 427.32 | 649.82 / 661.27 |
-| Square 8192³ | 162.09 / 165.26 | 342.71 / 374.84 | 563.57 / 628.29 |
-| Prefill-Q | 196.38 / 211.83 | 374.70 / 378.92 | 347.06 / 356.84 |
-| Prefill-O | 204.39 / 214.58 | 367.42 / 372.57 | 591.40 / 599.35 |
-| Prefill-Gate | 176.99 / 216.89 | 309.91 / 343.54 | 374.70 / 390.17 |
-| Prefill-Down | 106.17 / 108.19 | 317.84 / 327.06 | 673.60 / 683.41 |
-| Decode-Q | 0.1859 / 0.2375 | 0.3476 / 0.4310 | 0.6389 / 0.6578 |
-| Prefill Linear Core | 131.56 / 132.33 | 284.05 / 286.54 | 492.10 / 494.60 |
-| Decode Linear Core | 0.2457 / 0.2459 | 0.4906 / 0.4909 | 0.8444 / 0.8449 |
+- 方阵是预打包裸 GEMM，取 21 轮决赛时延中位数。
+- Q、O、Gate、Down 是独立投影，取 7 轮模型回放中相应调用的时延中位数。Decode-Q 合并两步样本。
+- Linear Core 每步累计 225 次裸 GEMM。Decode 在每轮内先平均两步时延，再取各轮中位数。外部打包、缩放和转换单列。
 
 ### 查询与离线构建
-
-查找表通过 `operator_table` 查询 `id` 或形状和缩放合同。读取 `winner.config` 和 `winner.binding` 定位执行配置，`source.batch` 和 `source.line` 定位公开来源索引。全表含 229 个有效选型（42 个真实 B1 投影、25 个 B64 合同、153 个扩展合同、9 个独立量化与打包）及两个保留的 NVFP4 B64 缺口。
 
 ```bash
 python3 - <<'PYQ'
 import json
-with open("backend/thor_l1_lookup.json", encoding="utf-8") as stream:
-    lookup = json.load(stream)
-point = next(p for p in lookup["operator_table"] if p["id"] == "fp8/prefill/qkv/2048/default")
-print(point["workload"]["contract"], point["winner"]["config"], point["winner"]["timing"]["median_ms"])
+with open("backend/roofline.json", encoding="utf-8") as stream:
+    thor = next(d for d in json.load(stream)["devices"] if d["hardware"]["id"] == "nvidia-thor")
+point = next(p for p in thor["operators"]["FP8"] if p["name"] == "Prefill-Q")
+print(point["shape"], point["backend"], point["parameters"], point["p50_ms"])
 PYQ
 
 mkdir -p dist
@@ -79,9 +79,11 @@ cmp backend/roofline.json dist/roofline.json
 python3 backend/build_standalone.py --report dist/roofline.json --output dist/index.html
 ```
 
+[历史静态查找表](backend/thor_l1_lookup.json) 保留此前的合并投影、其他批量与量化选型。该表按平均吞吐展示，QKV 和 GateUp 等合同与当前独立投影有差异。需要复查旧图时，显式传入 `--base-report backend/roofline.json --l1-lookup backend/thor_l1_lookup.json`。
+
 ### 公共 JSON 格式
 
-每个设备在 `operators` 中按精度提供点数组。常用字段为 `id`、`name`、`phase`、`shape`、适用时的 `m,n,k`、`ai`、`tflops`（Mean）、`max_tflops`、`p50_ms`、`samples`、`backend`、`parameters`、`source`。兼容旧字段 `max_throughput`、`sample_count`、`config`。缺失的 Max 一栏显示空值。精度、带宽和有据可查的理论峰值来自各设备报告，默认只绘制理论屋顶。浮点使用 TFLOP/s 与 FLOP/Byte，INT8、INT4 使用 TOPS 与 OP/Byte。
+每个设备在 `operators` 中按精度提供点数组。`tflops` 是图上读数，`statistic` 为 `final_p50` 或 `replay_p50` 时分别来自决赛或回放，其他设备沿用其报告口径。`mean_tflops`、`max_tflops`、`p50_ms` 和 `samples` 描述同批样本。`backend` 和 `parameters` 记录选核及公开参数。浮点用 TFLOP/s 与 FLOP/Byte，整数用 TOPS 与 OP/Byte。
 
 ## AGX Orin L1 实测吞吐与选核
 

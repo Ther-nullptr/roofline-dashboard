@@ -1,6 +1,6 @@
-"""Build Thor reports from the published L1 lookup or explicitly supplied raw data.
+"""Build the bundled report or import a historical Thor lookup or raw data.
 
-The default rebuild preserves the bundled calibrations and historical points.
+Only an explicit --l1-lookup replaces published points with historical selections.
 Raw experiment directories are only used when all four are provided.
 """
 
@@ -543,11 +543,11 @@ def _public_source(source):
 def _public_candidate(candidate):
     result = _fields(candidate, "backend implementation candidate_id stable run_replay_passed")
     result["parameters"] = _fields(candidate["parameters"],
-        "algo_id cluster group lt_version raster scheduler split_k stages swizzle tile warps workspace_bytes")
+        "algo_id cluster group raster scheduler split_k stages swizzle tile warps workspace_bytes")
     config = candidate["config"]
     result["config"] = _fields(config,
         "algo_id arch backend cluster_shape_id cta_swizzle custom_option epilogue execution_backend group "
-        "heuristic_rank inner_shape_id kernel lt_version method raster reduction_scheme scale_rounding schedule "
+        "heuristic_rank inner_shape_id kernel method raster reduction_scheme scale_rounding schedule "
         "scheduler split_k stages stages_id swizzle template tile tile_id tile_variant warp_specialize warps workspace")
     if "native_configuration" in config:
         result["config"]["native_configuration"] = _fields(config["native_configuration"],
@@ -641,6 +641,7 @@ def public_l1_lookup(lookup, score_rows):
         raise ValueError("The score CSV and lookup contain different operator IDs")
     table = []
     coverage = {}
+    cohorts = {}
     for row in lookup["operator_table"]:
         winner = row["winner"]
         selected = row["selected_measurement"]
@@ -673,6 +674,10 @@ def public_l1_lookup(lookup, score_rows):
             name: _public_rank(rank, result["measurements"])
             for name, rank in row["rank_by_frequency"].items()
         }
+        # Preserve grouping without publishing the runtime labels used in the ledger.
+        for entry in (*result["measurements"], *result["rank_by_frequency"].values()):
+            if entry.get("cohort"):
+                entry["cohort"] = cohorts.setdefault(entry["cohort"], f"group-{len(cohorts) + 1}")
         selection = next((m for m in result["measurements"] if m["source"] == result["selected_measurement"]), None)
         if winner and (selection is None or selection["frequency_profile"] != scored["Clock profile"]):
             raise ValueError(f"Missing or mismatched selected clock profile for {row['id']}")
@@ -777,7 +782,13 @@ def publication_points(lookup, context):
             point["ai"] = logical_intensity(item)
             point["scope"] = "prepacked_gemm_only"
         elif item["evidence_kind"] == "model_core":
-            point["ai"] = context[item["id"]]["ai"]
+            # The historical lookup omits AI. A raw GEMM report has different output traffic.
+            prior = context[item["id"]]
+            if prior.get("scope") == "in_model_raw_gemm_sum":
+                legacy_ai = {"BF16": (1110.4, 1.0), "FP8": (1919.5, 2.0), "NVFP4": (2637.2, 3.55)}
+                point["ai"] = legacy_ai[precision][0 if item["phase"] == "prefill" else 1]
+            else:
+                point["ai"] = prior["ai"]
             steps = 1 if item["phase"] == "prefill" else 32
             point["boundary"] = {
                 "zh": f"模型内 Linear Core CUDA Event 累计，{steps} 步，含调用内融合，独立 pack 和 producer 单列",
@@ -811,6 +822,7 @@ def with_l1_publication(report, lookup):
     thor = thors[0]
     old = {row["id"]: row for rows in thor["operators"].values() for row in rows if row.get("evidence_kind") != "l1"}
     thor["operators"] = publication_points(lookup, old)
+    thor.pop("measurement", None)
     thor["display"] = {"theoretical_only": True,
                        "title": {"zh": "硬件性能分析", "en": "Hardware performance"}}
     official = thor["ceilings"]["official"]
@@ -830,6 +842,7 @@ def with_l1_selection(base, lookup):
     thor = [report for report in reports if report.get("hardware", {}).get("id") == "nvidia-thor"]
     if len(thor) != 1:
         raise ValueError("Expected exactly one NVIDIA Thor report")
+    thor[0].pop("measurement", None)
     operators = thor[0]["operators"]
     for precision in ("BF16", "FP8", "NVFP4"):
         old = [point for point in operators[precision] if point.get("evidence_kind") != "l1"]
@@ -902,9 +915,7 @@ def main():
         elif any((args.mma_run, args.roofline_run, args.aligned_run, args.dispatch_run)):
             report = build_report(args.mma_run, args.roofline_run, args.aligned_run, args.dispatch_run)
         else:
-            report = with_l1_selection(
-                json.loads((args.base_report or DATA_DIR / "roofline.json").read_text(encoding="utf-8")),
-                json.loads((DATA_DIR / "thor_l1_lookup.json").read_text(encoding="utf-8")))
+            report = json.loads((args.base_report or DATA_DIR / "roofline.json").read_text(encoding="utf-8"))
         payload = json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         if args.output:
             args.output.write_text(payload, encoding="utf-8")
