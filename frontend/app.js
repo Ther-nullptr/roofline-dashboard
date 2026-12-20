@@ -139,11 +139,8 @@ function mountApp(devices) {
     const label = data.display?.title;
     setBilingualText(document.querySelector("#report-title"),
       label?.zh || title || "硬件性能分析", label?.en || title || "Hardware performance");
-    const profile = data.measurement?.profile;
     document.querySelector("#report-subtitle").textContent =
-      tr(measured + " 项实测", measured + " measured") +
-      (pending ? tr(" · " + pending + " 项待测", " · " + pending + " pending") : "") +
-      (profile ? " · " + profile : "");
+      tr(measured + " 项实测", measured + " measured") + (pending ? tr(" · " + pending + " 项待测", " · " + pending + " pending") : "");
     document.querySelector("#report").dataset.precision = precision;
     document.querySelector("#summary-precision").textContent = precision;
     const officialOnly = theoreticalOnly();
@@ -203,8 +200,7 @@ function mountApp(devices) {
     const digits = pt.tflops < 5 ? 4 : 2;
     const rate = value => value == null ? "—" : value.toFixed(digits) + " " + unit.throughput;
     const label = reading.throughput.previousElementSibling;
-    if (pt.statistic === "final_p50") setBilingualText(label, "决赛 P50 吞吐", "Final P50");
-    else if (pt.statistic === "replay_p50") setBilingualText(label, "重放 P50 吞吐", "Replay P50");
+    if (pt.statistic === "replay_p50") setBilingualText(label, "重放 P50 吞吐", "Replay P50");
     else if (pt.max_tflops == null && pt.p50_ms == null) setBilingualText(label, "吞吐", "Throughput");
     else setBilingualText(label, "平均吞吐", "Mean");
     reading.maximum.parentElement.hidden = pt.max_tflops == null;
