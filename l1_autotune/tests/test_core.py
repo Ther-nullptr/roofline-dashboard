@@ -165,7 +165,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(decide(series(2), series(2), "model", cfg)["selected"], "model")
 
     def test_tie_boundary_is_independent_of_candidate_order(self):
-        cfg = read_config()["measurement"]
+        cfg = dict(read_config()["measurement"], replay=7, drift=.2)
         def series(stage, candidate, cost):
             rounds = cfg[stage]
             return dict(mode="warm_anchor", samples_ms={"model": [1.] * rounds, candidate: [cost] * rounds},

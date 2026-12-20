@@ -1,34 +1,26 @@
-# 从真实前向到 Ada 的 36 个 Roofline 点
+# Ada 上的 L1 单算子调优与 Roofline 实测
 
-[看板与逐点结果](https://github.com/Ther-nullptr/roofline-dashboard/pull/9) · [看板数据](https://raw.githubusercontent.com/Ther-nullptr/roofline-dashboard/refs/pull/9/head/backend/roofline.json) · [使用说明](../README.md)
+[运行说明](../README.md) · [逐点时延 CSV](ada-comparison.csv) · [看板与选核](https://github.com/Ther-nullptr/roofline-dashboard/pull/9) · [看板数据](https://raw.githubusercontent.com/Ther-nullptr/roofline-dashboard/refs/pull/9/head/backend/roofline.json)
 
-RTX 6000 Ada 的 36 个点均来自同一轮 **Agent-guided Extended / Loose** 实测。Agent 做两次决定，先定范围和预算，再根据工具反馈决定补搜。工具负责找实现，程序用相同输入验数、计时和选优。看板保留了本轮的全部升降。
+**Agent-guided Extended 相对历史 Native，48 个矩阵合同的吞吐几何平均提升为 Strict 1.88%、Loose 2.25%。** 看板展示本轮 Agent-guided Extended 的 Loose 结果，共 36 个点。决赛按合同选核，看板按实际用途展示，两组数字分别汇总。
 
-## 两种调优流程
-
-| 环节 | 本分支的单次运行 | 本次 Ada 分阶段实验 |
-| --- | --- | --- |
-| 决策时机 | 启动前指定搜索范围，`run` 执行 | `discover` 完成后审查一次，`compete` 执行增量补搜并冻结候选 |
-| 矩阵提名 | 每工具每档按工具排名找首个逐调用合格者 | 所有工具合并短测，各档按全局排名寻找两个逐调用合格者 |
-| 矩阵决赛 | 多候选交错测 21 轮，单候选测 7 次 | 合并去重后统一测 21 轮，单候选相同 |
-
-下文记录分阶段实验。运行本分支请用 [README 中的命令](../README.md)。复算看板读数只需要公开的 JSON。
+Native 通过 `run` 取得基线。Agent-guided Extended 在 `discover` 前决定搜索范围和预算，在 `review` 后决定补搜。`compete` 完成增量搜索并冻结候选池。下游对两组使用相同的验数、计时和选优规则。
 
 ## 1. 确定测量对象
 
 - **硬件与预算**　RTX 6000 Ada 有 142 个 SM、96 MiB L2。每个问题的工作区上限为 256 MiB。
 - **输入**　用 Meta-Llama-3-8B 和 WikiText-2，批量为 1，文本偏移参数为 3072。Prefill 处理 2048 个 token，随后沿用 KV 缓存连续 Decode 两步。每步有 32 层 × 7 个线性投影和 1 个输出头，共 225 次 GEMM。输出头只算最后一个 token。
-- **分组**　阶段、形状、布局、数据类型、编码与工作区等条件相同的调用共用一个计算合同。每档精度有 Prefill 和 Decode 各 5 组（Q/O、K/V、Gate/Up、Down、Head），另加 4096³ 和 8192³ 两个标定方阵。四档精度共 48 个矩阵合同。加上编码等其他操作，两档误差标准各覆盖 93/93 个合同。
+- **分组**　阶段、形状、布局、数据类型、编码与工作区等条件相同的调用共用一个计算合同。每档精度有 Prefill 和 Decode 各 5 组（Q/O、K/V、Gate/Up、Down、Head），另加 4096³ 和 8192³ 两个标定方阵。四档精度共 48 个矩阵合同。加上编码等其他操作，Strict 和 Loose 各覆盖 93/93 个合同。
 
 ## 2. Agent 如何分配搜索预算
 
-`probe` 提供硬件资源与可用工具信息，`inspect` 可以核对合同与工具适用性。Native 使用 CUTLASS Profiler 的已注册实例、cuBLASLt Heuristic 推荐和 Triton 上游配置。本轮显式开启 Extended，允许扩充官方模板实例、按 CustomFind 查询能力并扩展 Autotune 配置。
+`probe` 提供硬件资源与可用工具信息，`inspect` 可以核对合同与工具适用性。Native 使用 CUTLASS Profiler 的已注册实例、cuBLASLt Heuristic 推荐和 Triton 上游配置。本轮 Agent-guided Extended 可按实际资源扩充官方模板实例、按 CustomFind 查询能力并扩展 Autotune 配置。两次决策分别见[初始策略](../configs/agent_initial.json)和[补搜策略](../configs/agent_supplement.json)。
 
-登记的搜索上限为 18 小时，给后续统一短测和逐调用验数预留 9 小时。单个物理问题的一次工具调用上限为 2 小时。等待审查的时间计入墙钟，单独记录，不占搜索预算。
+登记的搜索上限为 18 小时，给后续统一短测和逐调用验数预留 9 小时。单个问题的工具超时参数为 2 小时。等待审查的时间计入墙钟，单独记录，不占搜索预算。
 
 | 工具 | 第一次决策及依据 | 候选发现后的第二次决策 |
 | --- | --- | --- |
-| CUTLASS Profiler | 按 128×128 的分块估计，多数 Prefill 矩阵已有足够多的线程块，常规 Split-K 先取 1、2。单行 Decode 约有 8–112 块，先取 1、2、4、8、16。两阶段都保留扩展调度实例。 | INT4 仅有 CUTLASS 导出。Lt 返回状态 15，未得到算法 ID，Triton 缺少原生矩阵模板。仅对 5 个 INT4 Decode 合同追加 3、6、12、24、32 片。 |
+| CUTLASS Profiler | 按 128×128 的分块估计，多数 Prefill 矩阵已有足够多的线程块，常规 Split-K 先取 1、2。单行 Decode 约有 8–112 块，先取 1、2、4、8、16。两阶段都保留扩展调度实例。 | INT4 仅有 CUTLASS 导出。cuBLASLt 未返回可用的算法 ID，Triton 缺少原生矩阵模板。仅对 5 个 INT4 Decode 合同追加 3、6、12、24、32 片。 |
 | cuBLASLt | 保留全部推荐。按问题和累加模式分配能力检查次数，BF16 为 8192，FP8、INT8 各 4096，INT4 为 2048。 | BF16、FP8 Prefill 各有 25、70 条算法 ID 尚未查完。将这两组累计上限提高到 16384，从原游标继续。INT8 无未完成 ID。 |
 | Triton Autotune | 用 `early_only` 保留资源和流水级剪枝，跳过性能预测。Prefill 用上游配置，Decode 保留扩展。只关闭 Triton 的 FP8 FastAccum，其他工具独立处理。 | 本轮没有新的可用模板或可续查范围，沿用首轮配置。 |
 
@@ -78,28 +70,58 @@ for dtype, points in ada["operators"].items():
         print(dtype, p["name"], f"{rate:.4f}", f"{rate / roof:.1%}")
 ```
 
-## 5. 剪枝保留了哪些历史优胜配置
+## 5. Agent-guided Extended 相对 Native 的变化
 
-候选池冻结后，按合同和实现标识将 历史 Extended 的 48 个独立矩阵与本轮短测名单对齐。Strict 和 Loose 两档的 **48 个合同均保留了至少一个历史并列领先者**。
+**主对照看 48 个独立矩阵合同。** 两次实测的设备、模型输入、预算和计时设置一致。按合同标识匹配后，原始输入指纹、调用序列、运算量和逻辑字节均一致。每个代表都用 21 轮决赛时延的 P50。两个档位分别计算，逐点吞吐比为 `Native P50 / Agent-guided P50`，汇总取等权几何平均再减 1。
 
-若只看上次最终选定的代表，两档各确认有 2 个被剪掉。FP8、INT4 的 Prefill Head 分别使用串行 Split-K 8、6，超出了本轮常规 Prefill 仅取 1、2 片的范围。输出头实际只有一行，后续可以按有效行数和网格大小分组。Strict 另有 2 项 cuBLASLt 配置标识变化，无法确认是否为同一实现。
+| 精度 | 每档合同数 | Strict | Loose |
+| --- | ---: | ---: | ---: |
+| BF16 | 12 | +2.33% | +2.33% |
+| FP8 | 12 | +0.17% | +1.65% |
+| INT8 | 12 | +4.05% | +4.05% |
+| INT4 | 12 | +1.01% | +1.01% |
+| **全部** | **48** | **+1.88%** | **+2.25%** |
 
-各行都先逐点计算“本轮吞吐 / 对照吞吐”，再取几何平均并减 1。
+按吞吐变化的 ±1% 分组，Strict 有 16 项提升、31 项在区间内、1 项下降。Loose 分别为 19、28、1。两档的最大提升都是 INT8 Decode K/V（+25.78%），最大下降都是 INT4 Prefill Head（−3.34%）。
 
-| 对照 | 点数和口径 | Strict | Loose |
-| --- | --- | ---: | ---: |
-| 历史 Extended 固定决赛池重选 | 36 个展示点 | +0.01% | +0.47% |
-| 历史 Extended 单算子决赛 | 48 个独立矩阵 | −0.24% | −0.24% |
+| 合同 | Native 赢家与 P50 | Agent-guided Extended 赢家与 P50 |
+| --- | --- | --- |
+| INT8 Decode K/V | CUTLASS，Split-K 4，21.856 µs | cuBLASLt 能力枚举，Split-K 4，17.376 µs |
+| INT4 Prefill Head | CUTLASS Identity8，286.432 µs | CUTLASS Identity1，296.320 µs |
 
-[原看板](https://github.com/Ther-nullptr/roofline-dashboard/pull/7) 汇集了历轮重放的最高汇总吞吐。换成同一轮 Loose P50 后，32 个点上升、4 个下降，几何平均变化为 **+6.84%**。例如 INT4 Decode-Q 从 1.5344 降到 1.1703 TOPS。统计量、部分输出类型与流量边界都发生过变化，这个数字只描述页面读数的变化。
+两档各有 36 个矩阵代表来自扩展范围。Strict 为 22 个补充注册的 CUTLASS 官方模板和 14 个通过 cuBLASLt 能力枚举找到的实现，Loose 分别为 25 个和 11 个。这些代表均在首轮发现。两档都没有选中第二次补搜产生的实现。输出头虽然属于 Prefill，实际只处理最后一个 token。下一轮制定分片范围时，值得同时看有效行数与线程块数。
 
-要评估 Agent 节省了多少搜索时间，还需在同一硬件、工具链、工作负载、总预算和计时协议下，独立重复固定 Extended 和分阶段 Extended。此次沿用已有历史对照。
+**看板按 36 个点复算。** 历史 Native 的展示点来自早期模型回放，与上表的单算子实验分开取数。模型内投影与 Linear Core 来自相同的 7 轮回放协议，投影会计入 Core，不能把各自的收益相加。历史 Native 方阵用 7 次独立回放，本轮方阵用 21 轮决赛，单列模型子集便于核对。
+
+| 看板范围 | 每档点数 | Strict | Loose |
+| --- | ---: | ---: | ---: |
+| 模型内投影 | 20 | +2.85% | +3.64% |
+| Linear Core | 8 | +1.89% | +1.92% |
+| 模型子集 | 28 | +2.58% | +3.14% |
+| 加上 8 个方阵的全部展示点 | 36 | +2.77% | +3.39% |
+
+以上均是已有实测的离线配对。两次调优代码有变化，结果包含搜索空间与策略的共同影响。这里没有单独测量 Agent 节约的搜索时间，也没有测量整模型端到端加速。
+
+[CSV](ada-comparison.csv) 用 `operator` 和 `dashboard` 区分两种取数范围。每行同时保留 Strict 和 Loose 的两组 P50（微秒）、样本数、运算量和逻辑字节。`source` 列中 `upstream` 为原生来源，`official_template` 为补充注册的官方模板，`capability_enumeration` 为能力枚举。Linear Core 列出各工具每步的调用数。在仓库根目录用 Python 复算主要结果。
+
+```python
+import csv
+from statistics import geometric_mean
+with open("l1_autotune/docs/ada-comparison.csv", encoding="utf-8") as f:
+    rows = list(csv.DictReader(f))
+for scope in ("operator", "model", "dashboard"):
+    group = [r for r in rows if r["scope"] == scope or
+             (scope == "model" and r["scope"] == "dashboard" and not r["point"].startswith("Square"))]
+    for p in ("strict", "loose"):
+        ratios = [float(r[p+"_native_us"]) / float(r[p+"_guided_us"]) for r in group]
+        print(scope, len(group), p, f"{geometric_mean(ratios) - 1:+.2%}")
+```
 
 ## 6. 之前的试错如何改变了测量方法
 
 | 遇到的问题 | 核对结果 | 对后续实验的影响 |
 | --- | --- | --- |
 | Ada 上 CUTLASS 并行 Split-K 有 18 次请求失败 | 虽有目标 GEMM，构建还缺配套的 FP32 中间输出和归约实例。补齐构建后，6 次 BF16 请求得到 765 个可绑定组合，最终无并行方案入选。 | 搜索前分别核对主算子、归约注册和工作区。可绑定与最终入选分开统计。 |
-| Thor 上 cuBLASLt Algo 67 枚举成本异常 | 同样的 33 组问题，首次做了 412,599,264 次 AlgoCheck，合法数为零。只换头文件仍复现。更换运行库后，Tile 和 Stages 列表为空，仅需检查 66 次，仍无合法项。 | 先核对实际加载的运行库和可枚举参数，再根据检查次数、合法数和剩余游标分配预算。 |
-| 两种 FP8 累加模式重复占用决赛席位 | Thor 运行库明确提示该选项无效，两组配置及工作区一致。两个 FP8 合同的 Lt Extended 短测从 5,138 项减至 2,569 项。Ada 缺少同等证据。 | 只在有实机证据的环境合并等价配置。 |
-| 独立 GEMM 合格，整表回放仍超差 | 早期 Ada FP8 Loose 在第 29 层 Q 投影上相对 L2 为 0.47888%，超过 0.45%。峰值误差 0.877953% 仍在 0.90% 内。 | [早期重选实验](https://github.com/Ther-nullptr/roofline-dashboard/pull/6#issuecomment-7847748972) 仅在原决赛池内补位，再验证完整前向。保留两项误差和真实回放，避免独立验数掩盖传播后的失败。 |
+| Thor 上 cuBLASLt 一种算法的枚举成本异常 | 同样的 33 组问题，首次做了 412,599,264 次 AlgoCheck，合法数为零。只换头文件仍复现。更换运行库后，Tile 和 Stages 列表为空，仅需检查 66 次，仍无合法项。 | 先核对实际加载的运行库和可枚举参数，再根据检查次数、合法数和剩余游标分配预算。 |
+| 两种 FP8 累加模式重复占用决赛席位 | Thor 运行库明确提示该选项无效，两组配置及工作区一致。两个 FP8 合同的 cuBLASLt 短测从 5,138 项减至 2,569 项。Ada 缺少同等证据。 | 只在有实机证据的环境合并等价配置。 |
+| 独立 GEMM 合格，整表回放仍超差 | 早期 Ada FP8 Loose 在第 29 层 Q 投影上相对 L2 为 0.47888%，超过 0.45%。峰值误差 0.877953% 仍在 0.90% 内。 | 早期重选实验 仅在原决赛池内补位，再验证完整前向。保留两项误差和真实回放，避免独立验数掩盖传播后的失败。 |

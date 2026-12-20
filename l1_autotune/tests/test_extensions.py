@@ -22,7 +22,7 @@ class Extensions(unittest.TestCase):
                            allow_fp8_fast_accum=True)
 
     def test_search_modes_are_explicit_and_policy_only_narrows(self):
-        extended = read_config(search="extended")
+        extended = read_config(search="guided_extended")
         self.assertEqual(self.cfg["search"], "native")
         for name, flag in (("triton", "expand_configs"), ("cublaslt", "custom_find"),
                            ("cutlass", "schedule_extensions")):
@@ -53,44 +53,239 @@ class Extensions(unittest.TestCase):
         for precision, expected in (("BF16", 1), ("INT8", 2)):
             self.assertEqual(len(space(contract(precision, "decode", "matrix", 1, 128, 256, (), 0))), expected)
 
-    def test_lt_overlapping_routes_only_launch_once(self):
+    def test_lt_filtered_rows_keep_original_rank_and_skip_rejected_combinations(self):
         from unittest.mock import Mock
-        import sys
         plan = Mock(version=1)
-        plan.algorithm.side_effect = [(dict(token=t, attributes=[], swizzle=0), 0) for t in ("a", "a", "b")]
-        ctx = Context(Path(), {}, {"custom_find": True}, Mock(), {"version": 1})
-        indices = [("upstream", 0), ("capability_enumeration", 0), ("capability_enumeration", 1)]
+        plan.algorithm.return_value = (dict(token="a", attributes=[], swizzle=0), 0)
+        def recommend(*args):
+            args[-1]._obj.value = 4
+            return 0
+        plan.recommend.side_effect = recommend
+        plan.counts.return_value = dict(count=4, accepted=1, duplicates=1, workspace_exceeded=1,
+                                        reduction_rejected=0, rejected_by_status={"15": 1})
+        ctx = Context(Path(), {}, {}, Mock(), {"version": 1})
         torch = Mock(cuda=Mock(mem_get_info=lambda: (100000, 100000)))
-        torch.empty.return_value.numel.return_value = 0
-        with patch.dict(sys.modules, torch=torch), \
-                patch.object(cublaslt, "build", return_value="test.so"), \
-                patch.object(cublaslt, "Plan", return_value=plan), \
-                patch.object(cublaslt, "_indices", return_value=indices), \
-                patch.object(cublaslt, "raw_output"), \
-                patch.object(cublaslt, "_measure", side_effect=[.1, .02]) as measure:
-            rows = list(cublaslt._recommend(self.op, (), ctx, False))
-        self.assertEqual(measure.call_count, 2)
-        self.assertEqual([(r.source, r.profiler_ms) for r in rows],
-                         [("upstream", .1), ("capability_enumeration", .02)])
+        op = dict(self.op, slabs=1, inputs=[{"alignment": 256}]*2)
+        with patch.dict("sys.modules", torch=torch), patch.object(cublaslt, "build", return_value="test.so"), \
+                patch.object(cublaslt, "Plan", return_value=plan), patch.object(cublaslt, "function", return_value=lambda *_: 3):
+            rows = list(cublaslt._recommend(op, (), ctx, False))
+        plan.launch.assert_not_called()
+        plan.algorithm.assert_called_once_with(0)
+        self.assertEqual([(r.source, r.profiler_ms) for r in rows], [("upstream", None)])
+        self.assertEqual([c.args[0] for c in ctx.record.call_args_list], ["heuristic", "recommended"])
+        self.assertEqual(ctx.record.call_args.kwargs["rank"], 3)
+
+    def test_lt_requires_explicit_hint_on_the_current_query(self):
+        callbacks, masks = [], []
+        def register(cb):
+            callbacks.append(cb)
+            return 0
+        def mask(value):
+            masks.append(value)
+            return 0
+        def recommend(name, msg, rc):
+            callbacks[-1](3, name, msg)
+            return rc
+        plan = SimpleNamespace(lib=None, recommend=recommend)
+        query = b"cublasLtMatmulAlgoGetHeuristic"
+        hint = b"Fast accumulation attribute has no effect on the current GPU"
+        with patch.object(cublaslt, "WORKER_HINTS", True), patch.dict("os.environ", {}, clear=True):
+            for name, msg, status, ignored in [(query, hint, 0, True), (query, hint, 15, False),
+                                                (query, b"other", 0, False), (b"AlgoCheck", hint, 0, False)]:
+                with patch.object(cublaslt, "function", side_effect=[register, mask]):
+                    self.assertEqual(cublaslt._request(plan, (name, msg, status), True), (status, ignored))
+                    self.assertEqual(masks[-2:], [4, 0])
+                    self.assertIsNone(callbacks[-1])
+            plan.recommend = lambda: 0
+            with patch.dict("os.environ", CUBLASLT_LOG_LEVEL="3"), patch.object(cublaslt, "function") as fn:
+                self.assertEqual(cublaslt._request(plan, (), True), (0, False))
+                fn.assert_not_called()
+
+    def test_lt_merge_only_proven_equivalents(self):
+        cfg = dict(token="same", version=1)
+        modes = cublaslt._Accumulation()
+        modes.expanded_budget = 512
+        self.assertFalse(modes.duplicate(False, "heuristic", cfg, 8))
+        self.assertFalse(modes.duplicate(True, "heuristic", cfg, 8))
+        self.assertFalse(modes.reuse_expansion(512))
+        modes.ignored = True
+        self.assertTrue(modes.reuse_expansion(512))
+        self.assertFalse(modes.reuse_expansion(1024))
+        self.assertTrue(modes.duplicate(True, "custom_find", cfg, 8))
+        self.assertFalse(modes.duplicate(True, "custom_find", cfg, 16))
+        self.assertFalse(modes.duplicate(True, "custom_find", dict(cfg, version=2), 8))
+        self.assertFalse(modes.duplicate(True, "heuristic", dict(cfg, token="new"), 8))
+        self.assertFalse(modes.reuse_expansion(512))
+        self.assertEqual(modes.merged, 1)
+
+    def test_lt_empty_regular_keeps_fast_and_no_hint_keeps_both(self):
+        from unittest.mock import Mock
+        ctx = Context(Path(), {}, {"custom_find": True}, Mock())
+        op = dict(self.op, slabs=1, inputs=[{"alignment": 256}]*2)
+        def ids(obj, capacity, buf, n):
+            buf[0] = 1
+            n._obj.value = 1
+            return 0
+        def fn(lib, name, *types):
+            return ids if name == "lt_ids" else lambda obj, index: index
+        torch = Mock(cuda=Mock(mem_get_info=lambda: (100000, 100000)))
+        for off, ignored, expected, expansions in [(0, True, [True], 2), (1, False, [False, True], 2),
+                                                    (1, True, [False], 1)]:
+            plan = Mock(version=1)
+            plan.counts.side_effect = [dict(accepted=off), dict(accepted=1)]
+            plan.algorithm.side_effect = lambda i: (dict(version=1, token="same", attributes=[], swizzle=0), 0)
+            with patch.dict("sys.modules", torch=torch), patch.object(cublaslt, "build", return_value="test.so"), \
+                    patch.object(cublaslt, "Plan", return_value=plan), patch.object(cublaslt, "function", fn), \
+                    patch.object(cublaslt, "_request", side_effect=[(0, False), (0, ignored)]), \
+                    patch.object(cublaslt, "_expand", return_value=[]) as expand:
+                rows = list(cublaslt.tune(op, (), ctx))
+            self.assertEqual([r.config.get("fast_accum", False) for r in rows], expected)
+            self.assertEqual(expand.call_count, expansions)
+            self.assertEqual(ctx.record.call_args.kwargs["reused_expansion"], expansions == 1)
+
+    def test_lt_counts_distinguish_reduction_and_status_codes(self):
+        def totals(obj, values, error):
+            values[:] = 12, 1, 2
+            error(-2, 1)
+            error(15, 5)
+            error(7, 2)
+            return 1
+        with patch.object(cublaslt, "function", return_value=totals):
+            counts = cublaslt.Plan.counts(SimpleNamespace(lib=None, obj=None))
+        self.assertEqual(counts, dict(count=12, accepted=1, duplicates=1, workspace_exceeded=2,
+                                     reduction_rejected=1, rejected_by_status={"15": 5, "7": 2}))
+
+    def test_lt_aggregate_and_archived_rejections(self):
+        rows = [dict(event="lt_combinations", key="a", backend="cublaslt", status=0, count=1000003,
+                     duplicates=1, accepted=1, workspace_exceeded=1, reduction_rejected=0,
+                     rejected_by_status={"15": 1000000}),
+                dict(event="rejected", key="a", backend="cublaslt", rank=0)]
+        with patch.object(audit, "rows", return_value=rows):
+            stats = audit._tool_stats(None, {}, {}, False, False)[0]["a"]
+            self.assertEqual(stats["rejected_algorithms"], 1000002)
+            self.assertEqual(stats["rejected_status_15"], 1000000)
+            self.assertEqual(stats["duplicates"], 1)
+            rows[0]["count"] += 1
+            with self.assertRaisesRegex(ValueError, "counts"):
+                audit._tool_stats(None, {}, {}, False, False)
 
     def test_lt_custom_find_with_unsupported_heuristic(self):
         ctx = Context(None, {}, {"custom_find": True}, lambda *a, **kw: None)
-        plan = SimpleNamespace(obj=None, lib=None, version=1, recommend=lambda *a: 15)
+        plan = SimpleNamespace(obj=None, lib=None, version=1, recommend=lambda *a: 15, counts=lambda: dict(accepted=2, count=2, rejected_by_status={}))
         op = dict(self.op, slabs=1, inputs=[{"alignment": 256}]*2)
         def ids(plan, capacity, buf, n):
             buf[0] = 35
             n._obj.value = 1
             return 0
-        def expand(plan, algo, n):
+        def prepare(plan, algo, caps, limited):
             self.assertEqual(algo, 35)
-            n._obj.value = 2
             return 0
-        with patch.object(cublaslt, "function", side_effect=[ids, expand]):
+        with patch.object(cublaslt, "function", side_effect=[ids, prepare, lambda *a: 0]):
             rows = list(cublaslt._indices(plan, (), ctx, False, op, 1024))
-        self.assertEqual(rows, [("capability_enumeration", 0), ("capability_enumeration", 1)])
+        self.assertEqual(rows, [("custom_find", 0, 0), ("custom_find", 1, 0)])
         ctx.options.clear()
         with self.assertRaises(Unsupported):
             list(cublaslt._indices(plan, (), ctx, False, op, 1024))
+
+    def test_lt_rotates_even_when_limited_query_fails(self):
+        cfg = read_config(search="guided_extended")
+        self.assertEqual(cfg["tools"]["cublaslt"]["max_checks"], 131072)
+        for n in (0, True, 131073):
+            with self.assertRaisesRegex(ValueError, "max_checks"):
+                policy.apply(cfg, {"tools": {"cublaslt": {"max_checks": n}}})
+        events, calls = [], []
+        ctx = Context(None, {}, {"max_checks": 1030}, lambda event, **kw: events.append((event, kw)))
+        batch = {}
+        plan = SimpleNamespace(obj=None, lib=None, counts=batch.copy, checkpoint=lambda i: {"cursor": 1035})
+        def prepare(obj, algo, caps, limited):
+            caps._obj.value = 1
+            limited._obj.value = 15 if algo == 1 else 0
+            n = int(algo == 2)
+            batch.update(count=n, accepted=n, rejected_by_status={})
+            return 0
+        def expand(obj, algo, limit):
+            calls.append((algo, limit))
+            n = limit if algo == 1 else 2
+            batch.update(count=n, accepted=1, rejected_by_status={"15": n-1})
+            return algo == 1
+        with patch.object(cublaslt, "function", side_effect=[prepare, expand]):
+            rows = list(cublaslt._expand(plan, [1, 2], ctx, False, float("inf")))
+        self.assertEqual(calls, [(1, 515), (2, 515), (1, 513)])
+        self.assertEqual(rows, [("limited", 0, 0), ("custom_find", 0, 0),
+                                ("custom_find", 0, 0), ("custom_find", 0, 515)])
+        first, second = (r for event, r in events if event == "lt_combinations")
+        self.assertTrue(first["incomplete"])
+        self.assertEqual(first["cap_errors"], 1)
+        self.assertEqual(first["rejected_by_status"], {"15": 1026})
+        self.assertEqual(first["cursor"], 1035)
+        self.assertFalse(second["incomplete"])
+
+    def test_custom_find_continues_at_exact_cursor_with_net_budget(self):
+        from unittest.mock import Mock
+        pending = dict(event="lt_combinations", fast_accum=False, algo=1, count=10, incomplete=True,
+                       cursor=12, seeds="11", space="axes")
+        records = [dict(event="heuristic", fast_accum=False, version=1, workspace=65536),
+                   dict(event="custom_find", fast_accum=False, ids=[1, 2]),
+                   pending, dict(event="lt_combinations", fast_accum=False, algo=2, count=2, incomplete=False)]
+        prior = dict(implementations=[dict(config=dict(token="11", version=1), workspace=0)])
+        options = dict(custom_find=True, max_checks=15, _previous=prior, _lt_records=records)
+        ctx = Context(Path(), {}, options, Mock())
+        plan = Mock(version=1, obj=None)
+        plan.counts.return_value = dict(count=3, accepted=1, duplicates=2, rejected_by_status={})
+        plan.algorithm.return_value = (dict(version=1, token="22", attributes=[1], swizzle=0), 0)
+        fns = {name: Mock(return_value=0) for name in ("lt_set_scales", "lt_remember", "lt_rank",
+                                                        "lt_prepare", "lt_expand")}
+        torch = Mock(cuda=Mock(mem_get_info=lambda: (100000, 100000)))
+        with patch.dict("sys.modules", torch=torch), patch.object(cublaslt, "build", return_value="test.so"), \
+                patch.object(cublaslt, "Plan", return_value=plan), \
+                patch.object(cublaslt, "function", side_effect=lambda lib, fn, *a, **k: fns[fn]):
+            output = list(cublaslt.tune(self.op, (), ctx))
+            self.assertEqual([c.config["token"] for c in output], ["22"])
+            plan.recommend.assert_not_called()
+            plan.restore.assert_called_once_with(pending)
+            fns["lt_prepare"].assert_not_called()
+            fns["lt_expand"].assert_called_once_with(None, 1, 3)
+            fns["lt_remember"].assert_called_once_with(None, b"\x11", 1)
+            self.assertEqual(ctx.record.call_args.kwargs["count"], 3)
+            self.assertEqual(ctx.record.call_args.kwargs["resume_from"], 12)
+            pending.pop("cursor")
+            with self.assertRaisesRegex(ValueError, "missing CustomFind cursor"):
+                list(cublaslt.tune(self.op, (), ctx))
+            pending["incomplete"] = False
+            self.assertFalse(list(cublaslt.tune(self.op, (), ctx)))
+            self.assertEqual(ctx.record.call_args.args[0], "skipped")
+
+    def test_custom_find_restore_binds_seed_bytes_and_axes(self):
+        plan = object.__new__(cublaslt.Plan)
+        plan.obj, plan.lib = None, None
+        axis = b"tile"
+        def checkpoint(obj, algo, emit):
+            emit(b"\0\x01", 2)
+            emit(axis, len(axis))
+            return 29
+        def restore(obj, algo, cursor, seeds, size):
+            self.assertEqual((algo, cursor, seeds, size), (42, 29, b"\0\x01", 2))
+            return 0
+        with patch.object(cublaslt, "function", side_effect=[checkpoint, restore, checkpoint, restore, checkpoint]):
+            row = dict(algo=42, **plan.checkpoint(42))
+            plan.restore(row)
+            axis = b"new"
+            with self.assertRaisesRegex(ValueError, "capabilities changed"):
+                plan.restore(row)
+
+    def test_lt_deadline_keeps_finished_batch(self):
+        from unittest.mock import Mock
+        ctx = Context(None, {}, {}, Mock())
+        plan = Mock()
+        plan.checkpoint.return_value = {"cursor": 1}
+        plan.counts.return_value = dict(count=1, accepted=1, rejected_by_status={})
+        with patch.object(cublaslt, "function", side_effect=[lambda *a: 0, lambda *a: True]), \
+                patch.object(cublaslt, "monotonic", side_effect=[0, 1, 3, 3]):
+            rows = cublaslt._expand(plan, [1], ctx, False, 2)
+            self.assertEqual(next(rows), ("custom_find", 0, 0))
+            with self.assertRaises(TimeoutError):
+                next(rows)
+        self.assertTrue(ctx.record.call_args.kwargs["incomplete"])
 
     def test_strict_replay_and_model_intervals_are_per_precision(self):
         limits = strict_policy(self.cfg["measurement"])
@@ -185,7 +380,6 @@ class Extensions(unittest.TestCase):
         self.assertTrue(self.cfg["allow_fp8_fast_accum"])
         self.assertNotIn("FP8", self.cfg["merged_projections"])
         self.assertNotIn("cutlass_evt", self.cfg["tools"])
-        self.assertEqual(read_config(DEFAULT.with_name("extended.json"))["search"], "extended")
         with patch.object(policy, "read_object", return_value={"merged_projections": ["FP8"]}):
             with self.assertRaisesRegex(ValueError, "L2"):
                 read_config("merged.json")

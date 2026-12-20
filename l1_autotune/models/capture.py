@@ -1,4 +1,4 @@
-"""Capture once per physical contract. Retain one sample per role and step for replay and validation."""
+"""Capture once per physical contract. Retain baseline inputs for tool discovery and per-call validation."""
 import hashlib
 
 from . import llama, original, quantization

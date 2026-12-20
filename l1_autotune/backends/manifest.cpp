@@ -15,20 +15,28 @@ static const cl::Manifest* registry() {
     return rc == Status::kSuccess ? &manifest : nullptr;
 }
 
+static const char* gemm_precision(const cl::GemmDescription& d) {
+    using T = cl::NumericTypeID;
+    const auto acc = d.tile_description.math_instruction.element_accumulator;
+    if (d.A.element != d.B.element) return nullptr;
+    if (d.A.element == T::kBF16 && d.D.element == T::kBF16 && acc == T::kF32) return "BF16";
+#ifdef HAS_FE4M3
+    if (d.A.element == T::kFE4M3 && d.D.element == T::kF32 && acc == T::kF32) return "FP8";
+#endif
+    if (d.D.element == T::kS32 && acc == T::kS32) {
+        if (d.A.element == T::kS8) return "INT8";
+        if (d.A.element == T::kS4) return "INT4";
+    }
+    return nullptr;
+}
+
 // Require the same partial type and reduction that execute() will bind.
 static const char* parallel_type(const cl::Operation* op) {
     if (op->description().kind != cl::OperationKind::kGemm) return "-";
     auto& d = static_cast<const cl::GemmDescription&>(op->description());
-    using T = cl::NumericTypeID;
-    const auto acc = d.tile_description.math_instruction.element_accumulator;
-    if (d.A.element != d.B.element) return "-";
-    const char* type = nullptr;
-    if (d.A.element == T::kBF16 && d.D.element == T::kBF16 && acc == T::kF32) type = "BF16";
-    if (d.D.element == T::kS32 && acc == T::kS32) {
-        if (d.A.element == T::kS8) type = "INT8";
-        if (d.A.element == T::kS4) type = "INT4";
-    }
+    const char* type = gemm_precision(d);
     if (!type) return "-";
+    const auto acc = d.tile_description.math_instruction.element_accumulator;
     const cl::ReductionFunctionalKey key(cl::Provider::kCUTLASS,acc,acc,d.D.element,d.element_epilogue);
     auto& table = cl::Singleton::get().operation_table.reduction_operations;
     return table.count(key) && cl::find_gemm_operation_for_parallel_reduction(op) ? type : "-";
@@ -51,16 +59,10 @@ static std::string operation_route(const cl::Operation* op) {
     if (d.gemm_kind != cl::GemmKind::kUniversal || d.A.element != d.B.element ||
         d.A.layout != cl::LayoutTypeID::kRowMajor || d.B.layout != cl::LayoutTypeID::kColumnMajor)
         return "-";
-    const auto acc = d.tile_description.math_instruction.element_accumulator;
-    const char* p = nullptr;
-    if (d.A.element == T::kBF16 && d.D.element == T::kBF16 && acc == T::kF32) p = "BF16";
-    else if (d.A.element == T::kS8 && d.D.element == T::kS32 && acc == T::kS32) p = "INT8";
-    else if (d.A.element == T::kS4 && d.D.element == T::kS32 && acc == T::kS32) p = "INT4";
-#ifdef HAS_FE4M3
-    else if (d.A.element == T::kFE4M3 && d.D.element == T::kF32 && acc == T::kF32) p = "FP8";
-#endif
-    else if (d.A.element == T::kBF16 && d.D.element == T::kF32 && acc == T::kF32) return "-";
-    else return "*:*";
+    const char* p = gemm_precision(d);
+    if (d.A.element == T::kBF16 && d.D.element == T::kF32 &&
+        d.tile_description.math_instruction.element_accumulator == T::kF32) return "-";
+    if (!p) return "*:*";
     if (d.D.layout == cl::LayoutTypeID::kRowMajor) return std::string(p) + ":row";
     if (d.D.layout == cl::LayoutTypeID::kColumnMajor) return std::string(p) + ":column";
     return std::string(p) + ":*";

@@ -5,6 +5,21 @@ import random
 from ..contracts import digest, output_spec
 
 
+def accuracy_scope(policy):
+    """Describe what Strict and Loose measure at the L1 GEMM boundary."""
+    return dict(implementation_error=dict(reference="same_encoded_operands", unit="ratio",
+                                          max_points_per_check=policy["points"],
+                                          aggregation="max_over_calls_and_representative"),
+                quantization_loss=dict(status="not_evaluated", stage="model_integration"))
+
+
+def implementation_error(checks):
+    """Include the representative sample used in both eligibility checks."""
+    scores = checks + [c["representative"] for c in checks if "representative" in c]
+    return dict(max_relative_l2=max(s["relative_l2"] for s in scores),
+                max_peak=max(s["peak"] for s in scores))
+
+
 def strict_policy(policy, precision=None):
     if precision == "BF16" and "bf16_strict_relative_l2" in policy:
         return dict(policy, relative_l2=policy["bf16_strict_relative_l2"], peak=policy["bf16_strict_peak"])

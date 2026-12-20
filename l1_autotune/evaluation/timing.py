@@ -6,7 +6,7 @@ from itertools import combinations
 from statistics import median
 
 
-SEEDS = {"screen": 11, "formal": 23, "replay": 47}
+SEEDS = {"screen": 11, "short": 11, "formal": 23, "replay": 47}
 
 
 def capture(binding, args, reference, warmup, *, pool=None):
@@ -19,12 +19,12 @@ def capture(binding, args, reference, warmup, *, pool=None):
         out = binding.run(args)
     finally:
         graph.capture_end()
-    graph.replay()
-    numeric = reference.output(out)
     # Keep every referenced allocation and loaded module alive with the graph.
     def replay():
         graph.replay()
-    replay.numeric = numeric
+    if reference is not None:
+        graph.replay()
+        replay.numeric = reference.output(out)
     replay.resources = (binding, args, out)
     return replay
 
@@ -51,7 +51,7 @@ class Timer:
     def measure(self, runners, stage):
         import torch
         ids = sorted(runners)
-        rounds = self.policy["replay" if stage == "formal" and len(ids) == 1 else stage]
+        rounds = self.policy[stage]
         events = {i: [(torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True))
                       for _ in range(rounds)] for i in ids}
         for r, order in enumerate(orders(len(ids), rounds, SEEDS[stage])):

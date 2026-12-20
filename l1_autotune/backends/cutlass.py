@@ -15,6 +15,8 @@ from ..policy import positive, series
 
 TYPES = {"BF16": ("bf16", "bf16"), "INT8": ("s8", "s32"), "INT4": ("s4", "s32"),
          "FP8": ("fe4m3", "f32"), "NVFP4": ("f4", "f32")}
+SPLIT_AXIS = {"BF16": "bf16_split_k", "INT8": "integer_split_k",
+              "INT4": "integer_split_k", "FP8": "fp8_split_k"}
 OPTIONS = {
     "nvmmh": lambda v: type(v) is bool,
     "schedule_extensions": lambda v: type(v) is bool,
@@ -36,7 +38,7 @@ def requests(op, options, *, integer_parallel=False):
     p = op["precision"]
     src, dst = TYPES[p]
     kind = "block_scaled_gemm" if p == "NVFP4" else "gemm"
-    split_option = {"BF16": "bf16_split_k", "INT8": "integer_split_k", "INT4": "integer_split_k", "FP8": "fp8_split_k"}.get(p)
+    split_option = SPLIT_AXIS.get(p)
     splits = options.get(split_option)
     if splits is not None and (not isinstance(splits, list) or not splits or
                                any(type(s) is not int or s < 1 for s in splits)):
@@ -193,11 +195,21 @@ def _batches(calls, size=None, ranks=None):
 def _query_splits(op, cfg, ctx, so, args, counts, view):
     # Query effective K partitions from the single-slice descriptor before launching multi-slice runs.
     # BF16 must never run a serial split with intermediate BF16 rounding.
-    option = {"BF16": "bf16_split_k", "INT8": "integer_split_k",
-              "INT4": "integer_split_k", "FP8": "fp8_split_k"}.get(op["precision"])
+    option = SPLIT_AXIS.get(op["precision"])
     splits = ctx.options.get(option, ()) if cfg["split"] == 1 and option in ctx.options else (cfg["split"],)
+    previous = ctx.options.get("_previous_options", {}).get(option, ())
+    collective = cfg["kernel"].startswith("cutlass3x_")
     for split in splits:
-        if split <= 1 or split in counts:
+        if split <= 1 or split in previous or (split in counts and (not collective or counts[split])):
+            continue
+        if collective:
+            # Scheduler scratch is not an array of partial sums. Keep a request
+            # if any observed launch configuration satisfies the exact binding.
+            try:
+                _binder(op, dict(cfg, parallel=True, split=split), ctx, so)(args, None, U(), True)
+                counts[split] = split
+            except Unsupported:
+                counts[split] = None
             continue
         partials = U()
         info = dict(kernel=cfg["kernel"], view=view, split=split)
@@ -310,7 +322,7 @@ def profile_groups(op, options, registered, catalog, ctx, parallel_ready=(), des
                         unknown.append(name)
                     continue
             variants += 1
-        # CUTLASS 3.x supports runtime controls through the Profiler. A standard
+        # The Profiler supports runtime controls for eligible kernels. A standard
         # installation needs no project catalog. CSV reports requests, not effect.
         axes = requested.intersection(meta.get("runtime_axes", requested if name.startswith("cutlass3x_") else ()))
         available.update(axes)
@@ -334,6 +346,14 @@ def profile_groups(op, options, registered, catalog, ctx, parallel_ready=(), des
     fast_ok = op["precision"] == "FP8" and (options.get("diagnostic_fast") or op.get("allow_fp8_fast_accum"))
     for (axes, stream, variant), names in groups.items():
         opts = {k: v for k, v in options.items() if k not in requested or k in axes}
+        if "_previous_options" in options:
+            axis = "stream_k_splits" if stream else SPLIT_AXIS.get(op["precision"])
+            if not axis or (variant and not stream):
+                continue
+            previous = options["_previous_options"].get(axis, (1,))
+            opts[axis] = [n for n in options.get(axis, ()) if n not in previous]
+            if not opts[axis]:
+                continue
         if variant and not stream:
             opts["integer_split_k"] = opts["fp8_split_k"] = opts["bf16_split_k"] = [1]
         if stream:
@@ -341,10 +361,12 @@ def profile_groups(op, options, registered, catalog, ctx, parallel_ready=(), des
         integer = op["precision"] in ("INT8", "INT4")
         for kind, view, params in requests(op, opts, integer_parallel=integer):
             if stream:
-                splits = options.get("stream_k_splits", [1])
+                splits = opts.get("stream_k_splits", [1])
                 params += ["--split_k_mode=serial", "--split_k_slices=" + ",".join(map(str, splits))]
             allowed = names
-            need_parallel = (integer or op["precision"] == "BF16") and "--split_k_mode=parallel" in params
+            need_parallel = "--split_k_mode=parallel" in params
+            if "_previous_options" in options and not stream and op["precision"] == "BF16" and not need_parallel:
+                continue  # BF16's single-slice reference was already profiled.
             if need_parallel:
                 allowed = names.intersection(parallel_ready)
                 if not allowed:
@@ -456,6 +478,24 @@ def tune(op, args, ctx):
         raise Unsupported(extra.get("reason", info.get("installed_gap")))
 
 
+def _restore_splits(op, args, ctx, so, sha, parallel, partitions, tested):
+    """Query new splits from the original single-slice bindings, without timing them again."""
+    covered = defaultdict(set)
+    for item in ctx.options["_previous"]["implementations"]:
+        cfg = item["config"]
+        if cfg["library_sha256"] != sha or cfg["stream_k"] or cfg.get("schedule_variant"):
+            continue
+        view = "column" if cfg["transpose"] else "direct_column" if cfg["output_order"] == "column" else "row"
+        name = cfg["kernel"]
+        if cfg["parallel"]:
+            covered[view, name].add(cfg["split"])
+            continue
+        tested[view, name].add(cfg.get("effective_split", cfg["split"]))
+        if cfg["split"] == 1 and (name in parallel or (op["precision"] != "BF16" and name.startswith("cutlass_"))):
+            _query_splits(op, cfg, ctx, so, args, partitions.setdefault((view, name), {}), view)
+    return covered
+
+
 def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
     if info and (sha != info["library_sha256"] or deps != info.get("dependencies", deps)
                  or file_hash(exe) != info["profiler_sha256"]):
@@ -471,6 +511,8 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
     failures = 0
     catalog = info.get("schedules", {})
     calls = list(profile_groups(op, options, registered, catalog, ctx, parallel, descriptors=descriptors))
+    if "_previous" in options:
+        covered = _restore_splits(op, args, ctx, so, sha, parallel, partitions, tested_effective)
     ranks = _pre_rank(op, ctx, calls, catalog, descriptors)
     grouped = _parallel_groups(calls, partitions, registered)
     batch_size = options.get("profiler_batch_size", 64)
@@ -480,6 +522,17 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
         split_arg = next((a for a in params if a.startswith("--split_k_slices=")), None)
         slice_text = split_arg.split("=")[1] if split_arg else None
         slice_val = int(slice_text) if slice_text and "," not in slice_text else None
+        if is_parallel and "_previous" in options:
+            missing = {n for n in allowed if (view, n) not in partitions}
+            if missing:
+                ctx.record("capability_gap", reason="no single-slice binding for parallel supplement",
+                           view=view, count=len(missing))
+            allowed -= missing
+            kept = {n for n in allowed if slice_val not in covered[view, n]}
+            dedup_splits += len(allowed) - len(kept)
+            allowed = kept
+            if not allowed:
+                continue
         # manifest.cpp binds one INT32/FP32 partial per effective partition.
         # Skip impossible parallel launches before Profiler allocates the partials.
         if is_parallel and slice_val * op["m"] * op["n"] * 4 > op["workspace"]:
@@ -508,7 +561,7 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
             missing = requested - set(info[kind + "_flags"])
             if missing:
                 ctx.record("capability_gap", reason=f"Profiler {kind} does not advertise {sorted(missing)}")
-                if "--split_k_mode=parallel" in params and missing & {"split_k_mode", "split_k_slices"}:
+                if missing & {"split_k_mode", "split_k_slices"} and (is_parallel or "_previous" in options):
                     continue
                 params = [a for a in params if a[2:].split("=")[0] not in missing]
         ws_flag = _workspace_flag(options)
@@ -553,9 +606,9 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
                 ctx.record("unbound", config=cfg, reason=str(e))
                 continue
             split = cfg["split"]
-            if ((op["precision"] == "FP8" or name in parallel or op["precision"].startswith("INT"))
-                    and name.startswith("cutlass_") and not cfg["parallel"] and not cfg["stream_k"]
-                    and not cfg.get("schedule_variant")):
+            legacy = name.startswith("cutlass_") and (op["precision"] == "FP8" or op["precision"].startswith("INT"))
+            if ((legacy or (name in parallel and split == 1))
+                    and not cfg["parallel"] and not cfg["stream_k"] and not cfg.get("schedule_variant")):
                 counts = partitions.setdefault((view, name), {})
                 _query_splits(op, cfg, ctx, so, args, counts, view)
                 if split == 1:
@@ -568,8 +621,11 @@ def _profile(op, args, ctx, info, exe, lib, so, sha, deps, *, embedded=False):
             cfg.update(level="P1" if variant else "P0", library_sha256=sha, dependencies=deps)
             elapsed = cfg.pop("profiler_ms")
             yield Candidate("cutlass", "official_template" if variant else "upstream", cfg, (so,), size.value, elapsed)
-    if dedup_splits or over_budget:
-        ctx.record("pruning", equivalence_splits=dedup_splits, parallel_workspace=over_budget)
+    unavailable = sum(v is None for (_, name), counts in partitions.items() if name.startswith("cutlass3x_")
+                      for v in counts.values())
+    if dedup_splits or over_budget or unavailable:
+        ctx.record("pruning", equivalence_splits=dedup_splits, parallel_workspace=over_budget,
+                   parallel_unbound=unavailable)
     if failures:
         raise RuntimeError(f"{failures} Profiler invocation(s) failed or returned malformed rows")
 

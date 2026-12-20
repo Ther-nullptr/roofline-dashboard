@@ -87,8 +87,22 @@ def probe(cfg):
 def preview(cfg, report):
     from .contracts import ROUTES, workspace_bytes
     from .models.original import requirements
+    from .policy import eligibility, tool_options, PHASES
     scope = cfg.get("families")
+    matrix = {}
+    for name, tool in report["tools"].items():
+        opts = cfg["tools"][name]
+        routes = {}
+        for p in cfg["precisions"]:
+            for phase in PHASES:
+                op = dict(family="matrix", precision=p, phase=phase)
+                status, reason = eligibility(op, opts, tool)
+                resolved = tool_options(opts, phase, p)
+                routes[f"{p}.{phase}"] = dict(status=status, reason=reason,
+                    timeout_s=min(cfg["budget"]["tool_timeout_s"], resolved.get("timeout_s", float("inf"))))
+        matrix[name] = dict(version=tool.get("version"), headers=tool.get("headers"), routes=routes)
     return dict(search=cfg.get("search", "native"), device=report["device"], load=cfg["load"], requested=cfg["precisions"],
+                matrix=matrix,
                 allow_fp8_fast_accum=cfg.get("allow_fp8_fast_accum", False),
                 projections=dict.fromkeys(cfg["precisions"], "split"),
                 families={p: [f for f in ("matrix", *ROUTES[p][2]) if not scope or f in scope]

@@ -19,6 +19,38 @@ class SelectionTests(unittest.TestCase):
         self.cfg = read_config()
         self.op = dict(family="matrix", precision="FP8", m=128, n=256, k=1024)
 
+    def test_guided_comparison_matches_ceiling_and_separates_review_time(self):
+        from l1_autotune import policy
+        from l1_autotune.evaluation.points import compare
+        cfg = read_config(search="guided_extended")
+        env = dict(device={"uuid": "A"}, tools={"cublaslt": {"version": 1}})
+        native = dict(config=read_config(), code="same", schema=15, environment=env, assets={})
+        narrowed = policy.apply(cfg, {"tools": {"cublaslt": {"max_checks": 100}}})
+        guided = dict(native, schema=16, config=narrowed, guided={"ceiling": cfg})
+        ledger = {"left": [dict(event="stage_time", stage="search", seconds=15)],
+                  "right": [dict(event="stage_time", stage="discover", seconds=2),
+                            dict(event="review_ready", time_ns=10**9),
+                            dict(event="review_decision", time_ns=9*10**9),
+                            dict(event="stage_time", stage="supplement", seconds=1),
+                            dict(event="stage_time", stage="search", seconds=4)]}
+        reports = [dict(workload="same", coverage=dict(tools={}, errors=[]), missing=[], incomplete=[],
+                        dashboard={"FP8": {"Q": dict(p50_ms=t, contract_id="q")}}) for t in (2., 1.)]
+        with patch("l1_autotune.records.verified_registration", side_effect={"left": native, "right": guided}.get), \
+                patch("l1_autotune.records.rows", side_effect=ledger.get), \
+                patch("l1_autotune.pipeline.verify", side_effect=reports):
+            result = compare("left", "right")
+            self.assertEqual(result["native"]["search_seconds"], 15)
+            self.assertEqual(result["guided_extended"]["search_seconds"], 7)
+            self.assertEqual(result["guided_extended"]["review_wait_seconds"], 8)
+            self.assertEqual(result["points"][0]["guided_extended"]["p50_ms"], 1.)
+            self.assertEqual(result["points"][0]["speedup"], 2.)
+            self.assertAlmostEqual(result["summary"]["default"]["throughput_change_pct"], 100.)
+            with patch.dict(guided, code="other"), self.assertRaisesRegex(ValueError, "tuning code"):
+                compare("left", "right")
+            changed = dict(env, tools={"cublaslt": {"version": 3}})
+            with patch.dict(guided, environment=changed), self.assertRaisesRegex(ValueError, "base tools"):
+                compare("left", "right")
+
     def test_tuner_changes_leave_runtime_identity_unchanged(self):
         from l1_autotune.pipeline import _same_environment
         previous = runtime.runtime_id()
@@ -100,8 +132,8 @@ class SelectionTests(unittest.TestCase):
     def test_timer_has_no_control_probes_or_per_sample_sync(self):
         from unittest.mock import Mock
         policy = self.cfg["measurement"]
-        self.assertEqual([policy[x] for x in ("formal", "replay")], [21, 7])
-        for stage, count, n in [("formal", 7, 1), ("formal", 21, 3), ("replay", 7, 1)]:
+        self.assertEqual([policy[x] for x in ("short", "formal")], [5, 21])
+        for stage, count, n in [("short", 5, 1), ("short", 5, 3), ("formal", 21, 1), ("formal", 21, 3)]:
             event = Mock()
             event.elapsed_time.return_value = 0.25
             timer = SimpleNamespace(policy=policy, evict=None)
@@ -113,6 +145,7 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(event.synchronize.call_count, 1)
 
     def test_tool_only_and_isolated_replay_failure(self):
+        self.cfg['measurement'].update(replay=7, drift=.2)
         reg = dict(schema=5, config=self.cfg)
         def times(stage, **cost):
             return dict(mode="warm_anchor", before=[1], after=[1],
@@ -127,6 +160,7 @@ class SelectionTests(unittest.TestCase):
         self.assertIn("bad", formal["timing"]["samples_ms"])
 
     def test_formal_winner_only_and_no_substitution(self):
+        self.cfg['measurement'].update(replay=7, drift=.2)
         reg = dict(schema=6, config=self.cfg)
         policy = self.cfg["measurement"]
         series = {k: [v]*policy["formal"] for k, v in dict(base=.5, a=1., b=.995, c=2.).items()}
@@ -143,6 +177,7 @@ class SelectionTests(unittest.TestCase):
         self.assertIsNone(adjudicate(formal, replay, reg, self.op, {})["selected"])
 
     def test_winner_drift_uses_relative_cost_not_wall_clock(self):
+        self.cfg['measurement'].update(replay=7, drift=.2)
         reg = dict(schema=7, config=self.cfg)
         trial = dict(before=[1.], after=[1.], samples_ms={"b": [1.], "w": [.8]})
         formal = dict(baseline="b", finalists={"b": {"backend": "model"}}, timing=trial)
@@ -252,15 +287,18 @@ class SelectionTests(unittest.TestCase):
             ordered = nvmmh.prioritize(self.op, ctx, items, evt=True)
         self.assertEqual(ordered, [items[2], items[1], items[0], items[3]])
 
-    def test_integer_parallel_requires_typed_reduction(self):
+    def test_parallel_requires_typed_reduction(self):
         events = []
         ctx = Context(None, {}, {}, lambda *args, **kw: events.append(kw), {})
-        for p in ("INT8", "INT4"):
+        for p in ("BF16", "FP8", "INT8", "INT4"):
             for ready in (set(), {"supported"}):
-                calls = profile_groups(dict(self.op, precision=p), self.cfg["tools"]["cutlass"],
-                                       {"supported", "other"}, {}, ctx, ready)
+                registered = {"supported", "other"}
+                calls = list(profile_groups(dict(self.op, precision=p), self.cfg["tools"]["cutlass"],
+                                            registered, {}, ctx, ready))
                 parallel = [names for _, _, args, names, _ in calls if "--split_k_mode=parallel" in args]
                 self.assertEqual(parallel, [ready, ready] if ready else [])
+                serial = [names for _, _, args, names, _ in calls if "--split_k_mode=parallel" not in args]
+                self.assertEqual(serial, [registered, registered])
         self.assertTrue(any("reduction" in item.get("reason", "") for item in events))
 
     def test_registered_stream_k_does_not_require_a_generated_catalog(self):
@@ -328,6 +366,27 @@ class SelectionTests(unittest.TestCase):
         with patch.object(cutlass, "_binder", bind):
             cutlass._query_splits(op, {"kernel":"test", "split":1}, ctx, None, (), counts, "column")
         self.assertEqual(counts, {4:3, 8:7})
+
+    def test_collective_parallel_requires_one_exact_binding_per_split(self):
+        from l1_autotune.backends import cutlass
+        op = dict(self.op, precision="FP8")
+        ctx = Context(None, {}, {"fp8_split_k": [1, 2, 4]}, None)
+        counts = {}
+        cfg = dict(kernel="cutlass3x_test", split=1, swizzle=1)
+        def bind(op, candidate, ctx, so):
+            def query(args, scratch, size, mode):
+                self.assertTrue(candidate["parallel"])
+                self.assertEqual(mode, 1)
+                if candidate["swizzle"] == 1 or candidate["split"] == 4:
+                    raise cutlass.Unsupported("Manifest binding status -4")
+            return query
+        with patch.object(cutlass, "_binder", bind):
+            cutlass._query_splits(op, cfg, ctx, None, (), counts, "row")
+            self.assertEqual(counts, {2: None, 4: None})
+            cutlass._query_splits(op, dict(cfg, swizzle=2), ctx, None, (), counts, "row")
+        self.assertEqual(counts, {2: 2, 4: None})
+        serial = ["--split_k_mode=serial", "--split_k_slices=1,2,4"]
+        self.assertEqual(cutlass._parallel_args(serial, counts), serial)
 
     def test_stronger_alignment_preserves_recipe_and_role(self):
         op = dict(self.op, inputs=[dict(alignment=64, stride=[8,1])])
@@ -399,11 +458,16 @@ class SelectionTests(unittest.TestCase):
             return dict(relative_l2=.002 if i in "ab" else .0001, peak=.0002)
         with patch.object(qualification, "Bound", side_effect=lambda op, data, ctx: data["id"]), patch.object(qualification, "append"):
             for layer, loose in enumerate("ab"):
-                q.check(SimpleNamespace(check=check), layer, "q", 0)
+                q.check(SimpleNamespace(check=check), layer, f"layers.{layer}.q", 0)
                 self.assertEqual(q.nominees(), {"strict": ["c"], "loose": [loose]})
             self.assertEqual(calls.count(("a", 0)), 1)
             self.assertEqual(len(q.checked["b"]), 1)
             self.assertEqual(len(q.checked["c"]), 2)
+            q.checked.clear()
+            for layer in range(2):
+                q.check(SimpleNamespace(check=check), layer, f"layers.{layer}.q", 0)
+            self.assertEqual(len(q.checked["b"]), 2)
+            self.assertEqual(calls.count(("c", 1)), 1)
 
     def test_budget_exhaustion_keeps_only_checked_candidates(self):
         exports = {i: dict(backend="cutlass", config={}, id=i) for i in "ab"}
@@ -424,7 +488,8 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(cutlass_evt._package(), "cutlass")
 
     def test_replay_reports_drift_once_without_promoting_another_candidate(self):
-        from l1_autotune.evaluation import contest
+        from l1_autotune.evaluation import reselect as contest
+        self.cfg["measurement"].update(replay=7, drift=.2)
         group = SimpleNamespace(op=dict(self.op, phase="prefill"), samples={"q": ()})
         comparison = dict(finalists={"winner": {}, "other": {}}, input="q",
                           selection={"selected": "winner", "status": "strict_winner"},
@@ -462,6 +527,7 @@ class SelectionTests(unittest.TestCase):
 
         raw_inv = (
             b"cutlass3x_sm100_gemm_2sm\t128\t128\t-\tFP8:row\t64\t6\t4,1,1\t128,128,32\t2,1,1\n"
+            b"cutlass_fp8\t128\t128\tFP8\tFP8:row\t64\t3\t2,2,1\t16,8,32\t1,1,1\n"
             b"cutlass3x_sm100_gemm_dyn\t128\t128\t-\t*:*\t64\t4\t4,1,1\t128,128,32\t0,0,1\n"
             b"cutlass_bf16\t64\t128\tBF16\tBF16:column\t32\t3\t2,2,1\t16,8,16\t1,1,1\n"
         )
@@ -469,7 +535,9 @@ class SelectionTests(unittest.TestCase):
         with patch.object(cutlass_catalog.C, "CDLL"), \
                 patch.object(cutlass_catalog, "function", return_value=lambda: raw_inv):
             _, _, par, desc = cutlass_catalog.inventory(ctx, "x.so", "BF16", descriptors=True)
+            _, _, fp8 = cutlass_catalog.inventory(ctx, "x.so", "FP8")
         self.assertEqual(par, {"cutlass_bf16"})
+        self.assertEqual(fp8, {"cutlass_fp8"})
         self.assertEqual(desc["cutlass3x_sm100_gemm_2sm"]["precision"], "FP8")
         self.assertEqual(desc["cutlass3x_sm100_gemm_2sm"]["raw_cluster"], [2, 1, 1])
         self.assertEqual(desc["cutlass3x_sm100_gemm_dyn"]["raw_cluster"], [0, 0, 1])
@@ -537,7 +605,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(serial_row, [{base_i8}])
         self.assertEqual(parallel_row, [])
 
-    def test_workspace_flag_and_both_phases_keep_native_rank(self):
+    def test_workspace_flag_and_both_phases_use_joint_short_rank(self):
         from l1_autotune.backends import cutlass
         from l1_autotune.evaluation import contest
         self.assertEqual(cutlass._workspace_flag({}), [])
@@ -548,12 +616,43 @@ class SelectionTests(unittest.TestCase):
         for phase in ("prefill", "decode"):
             group = SimpleNamespace(op=dict(family="matrix", phase=phase), samples={"q/1": ()})
             batch = dict(key="query", implementations=[a, b, a, c])
-            with patch.object(contest, "discover", return_value=batch), patch.object(contest, "Timer") as timer, \
+            samples = {runtime.identity(x): [v]*5 for x, v in [(a, 3), (b, 2), (c, 1)]}
+            with patch.object(contest, "discover", return_value=batch), \
+                    patch.object(contest, "remaining_budget", return_value=1), \
+                    patch.object(contest, "short_trials", return_value=dict(samples_ms=samples)) as trials, \
                     patch.object(contest, "append", side_effect=lambda root, ev, **kw: kw):
-                result = contest.compete(None, dict(config=dict(tools={"cutlass": {}})), {}, "k", group)
-                self.assertEqual(result["ranks"], [list(map(runtime.identity, (a,b,c)))])
-                self.assertEqual(result["discoveries"], ["query"])
-                timer.assert_not_called()
+                result = contest.compete(None, dict(config=dict(tools={"cutlass": {}})), {"query": batch}, "k", group)
+                self.assertEqual(result["ranks"], [list(map(runtime.identity, (c, b, a)))])
+                self.assertEqual(len(trials.call_args.args[-2]), 3)
+
+    def test_joint_slots_share_calls_and_refill_both_profiles(self):
+        exports = {i: dict(backend="cutlass", id=i) for i in "abcd"}
+        q = qualification.Qualifier("k", self.op, Context(None, {}, {}, None), [list(exports)], exports,
+                                    self.cfg["measurement"], short={"strict": list("bcd")})
+        def check(i, step):
+            if i == "b" and step:
+                raise ValueError("failed")
+            return dict(relative_l2=.002 if i == "a" else .0001, peak=.0002)
+        with patch.object(qualification, "Bound", side_effect=lambda op, data, ctx: data["id"]), patch.object(qualification, "append"):
+            for step in range(2):
+                q.check(SimpleNamespace(check=check), step, "q", step)
+        self.assertEqual(q.nominees(), {"loose": ["a", "c"], "strict": ["c", "d"]})
+        self.assertEqual(len(q.checked["d"]), 1)
+
+    def test_single_finalist_always_gets_formal_measurement(self):
+        from l1_autotune.evaluation import contest
+        item = {"backend": "cutlass"}
+        op = dict(self.op, phase="decode")
+        score = dict(relative_l2=0., peak=0.)
+        group = SimpleNamespace(op=op, samples={"q": ()}, calls=[["q", 1]], numeric={"a": [score]},
+                                nominees={"strict": ["a"], "loose": ["a"]}, tested={"cutlass": 1})
+        with patch.object(contest, "Bound"), patch.object(contest, "capture"), patch.object(contest, "Timer") as timer, \
+                patch.object(contest, "append", side_effect=lambda root, event, **kw: kw):
+            timer.return_value.measure.return_value = dict(samples_ms={"a": [1.] * 21})
+            result = contest.formal(None, dict(config=self.cfg, environment={"device": {}}), "q", group, {"a": item})
+        self.assertEqual(timer.return_value.measure.call_args.args[1], "formal")
+        self.assertEqual(result["strict_selection"]["selected"], "a")
+        self.assertEqual(result["selection"], result["strict_selection"])
 
     def test_pre_rank_serial_split_preservation_and_full_evt_evaluation(self):
         from contextlib import nullcontext

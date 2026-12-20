@@ -1,0 +1,15 @@
+{
+  "tools": {
+    "cutlass": {
+      "phases": ["decode"],
+      "precisions": ["INT4"],
+      "integer_split_k": [1, 2, 3, 4, 6, 8, 12, 16, 24, 32]
+    },
+    "cublaslt": {
+      "phases": ["prefill"],
+      "precisions": ["BF16", "FP8"],
+      "max_checks": 16384
+    }
+  },
+  "reason": "INT4 只从 CUTLASS 获得候选，给单行 Decode 追加未测分片。BF16、FP8 Prefill 仍有未完成的算法，从原游标续查。"
+}

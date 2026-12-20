@@ -28,8 +28,7 @@ def probe(device, options):
     from .. import policy
     from .cutlass_build import library_sources
     root = Path(os.environ.get("L1_CUTLASS", ""))
-    active = [policy.tool_options(options, ph) for ph in options.get("phases", policy.PHASES)]
-    can_build = bool(any(opts.get("build_supplement") for opts in active)
+    can_build = bool(any(opts.get("build_supplement") for _, _, opts in policy.variants(options))
                      and os.getenv("L1_CUTLASS") and nvcc_path())
     if can_build and not ((root / "tools/profiler/src").is_dir()
                           and all(path.is_file() for path in library_sources(root))):

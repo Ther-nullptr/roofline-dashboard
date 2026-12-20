@@ -5,8 +5,6 @@ import time
 
 from .contracts import encode, file_hash, digest
 
-SCHEMA = 13
-
 
 def code_id(*, core=False):
     # Experiments keep their own complete snapshot. The core consumes the
@@ -27,8 +25,6 @@ def verified_registration(root):
     first = next(rows(root), {})
     if first.get("event") != "registered" or first.get("registration") != digest(registration):
         raise ValueError("registration changed")
-    if registration.get("schema") not in range(8, SCHEMA + 1) or registration.get("mode") not in (None, "inspect", "functional", "diagnostic"):
-        raise ValueError("unsupported run format")
     return registration
 
 
@@ -62,17 +58,28 @@ def bind_choices(state, key, loose, strict):
 def apply_backfill(state, row):
     key, profile = row["key"], row["profile"]
     formal = state["formal"][key]
+    if "reserve" in row:
+        item = row["reserve"]
+        uid = item["id"]
+        formal["finalists"][uid] = item["implementation"]
+        formal["checks"][uid] = item["checks"]
+        formal["timing"]["samples_ms"][uid] = item["samples"]
+        formal["excluded"][profile].extend(item["excluded"])
+        formal.setdefault("reserves", {})[uid] = profile
     formal.setdefault("backfills", {}).setdefault(profile, []).append(row)
     formal["strict_selection" if profile == "strict" else "selection"] = row["choice"]
     bind_choices(state, key, formal["selection"], formal["strict_selection"])
 
 
 def index(root):
-    saved = dict(qualification_s=0., capture={}, discovery={}, shortlist={}, formal={}, replay={}, validation={}, execution={}, aggregate={}, linear={})
-    for event in ("replay", "execution", "aggregate", "linear"):
-        saved["strict_" + event] = {}
+    saved = dict(qualification_s=0., capture={}, discovery={}, shortlist={}, formal={}, validation={})
     for row in rows(root):
-        if row["event"] == "inherit":
+        if row["event"] == "registered" and row.get("schema", 1) < 15:
+            for event in ("replay", "execution", "aggregate", "linear"):
+                saved[event], saved["strict_" + event] = {}, {}
+        elif row["event"] in ("review_ready", "review_decision", "pool_frozen"):
+            saved[row["event"]] = row
+        elif row["event"] == "inherit":
             from .evaluation.reselect import inherit
             saved = inherit(verified_registration(root))
         elif row["event"] == "backfill":
@@ -82,6 +89,8 @@ def index(root):
         elif row["event"] in ("validated", "validation_error"):
             saved["validation"][row["key"], row["id"], row["source"]] = row
         elif row["event"] in saved:
+            if row["event"] == "shortlist":
+                saved["qualification_s"] += row.get("seconds", 0)
             saved[row["event"]][row["key"]] = row
     return saved
 

@@ -33,6 +33,8 @@ def variants(entry, enabled):
         item = copy(entry)
         item.swizzling_functor = functor
         item.prefix += "_stream_k" if stream else "_" + functor.name.lower()
+        # Newer CUTLASS generators cache the name before we copy the registered op.
+        vars(item).pop("_procedural_name", None)
         yield item, True
 
 
@@ -151,14 +153,28 @@ def prepare(root, cfg, environment):
     from .. import policy
     from .cutlass_catalog import probe_pair
     raw = cfg["tools"]["cutlass"]
-    active = [policy.tool_options(raw, ph) for ph in raw.get("phases", policy.PHASES)]
-    active = [opts for opts in active if opts.get("build_supplement")]
-    precisions = [p for p in cfg["precisions"] if p in ("BF16", "INT8", "INT4", "FP8")
-                  and any(p in opts.get("precisions", cfg["precisions"])
-                          and "matrix" in opts.get("families", ["matrix"]) for opts in active)]
+    active, precisions = [], []
+    for p in cfg["precisions"]:
+        if p not in ("BF16", "INT8", "INT4", "FP8"):
+            continue
+        for ph in raw.get("phases", policy.PHASES):
+            opts = policy.tool_options(raw, ph, p)
+            if (opts.get("build_supplement") and p in opts.get("precisions", [p])
+                    and "matrix" in opts.get("families", ["matrix"])):
+                active.append(opts)
+                if p not in precisions:
+                    precisions.append(p)
     if not precisions or (cfg["families"] and "matrix" not in cfg["families"]):
         return {}
     out = root / "artifacts/cutlass"
+    # A prebuilt pair is a tool installation. No workload records or timings are imported.
+    installed = os.getenv("L1_CUTLASS_SUPPLEMENT")
+    if installed:
+        import shutil
+        out.mkdir()
+        for name in ("cutlass_profiler", "native_gemm.so", "l1_autotune_catalog.json"):
+            shutil.copy2(Path(installed) / name, out / name)
+        return probe_pair(environment["device"], out / "cutlass_profiler", out / "native_gemm.so")
     jobs = max((opts.get("build_jobs") or 0 for opts in active), default=0) or min(os.cpu_count() or 1, 4)
     cmd = [sys.executable, "-B", "-m", __name__, str(out), "--supplement", "--precisions",
            *precisions, "--jobs", str(jobs)]

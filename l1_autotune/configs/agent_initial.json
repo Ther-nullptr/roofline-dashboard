@@ -1,0 +1,36 @@
+{
+  "tools": {
+    "cutlass": {
+      "prefill": {
+        "bf16_split_k": [1, 2],
+        "integer_split_k": [1, 2],
+        "fp8_split_k": [1, 2]
+      },
+      "decode": {
+        "bf16_split_k": [1, 2, 4, 8, 16],
+        "integer_split_k": [1, 2, 4, 8, 16],
+        "fp8_split_k": [1, 2, 4, 8, 16]
+      }
+    },
+    "cublaslt": {
+      "max_checks": 8192,
+      "by_precision": {
+        "INT8": {
+          "max_checks": 4096
+        },
+        "FP8": {
+          "max_checks": 4096
+        },
+        "INT4": {
+          "max_checks": 2048
+        }
+      }
+    },
+    "triton": {
+      "prefill": {
+        "expand_configs": false
+      }
+    }
+  },
+  "reason": "多数 Prefill 矩阵已有足够的线程块，先保留单片与双片。单行 Decode 网格小，保留更多分片。按精度设置每个累加模式的 cuBLASLt 检查上限。"
+}

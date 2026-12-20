@@ -75,6 +75,75 @@ class PolicyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 policy.apply(self.cfg, {"tools": {"cublaslt": {"recommendations": value}}})
 
+    def test_per_precision_budgets_and_phase_overrides(self):
+        plan = {"tools": {"cublaslt": {
+            "timeout_s": 80, "decode": {"timeout_s": 60},
+            "by_precision": {"BF16": {"timeout_s": 40, "decode": {"timeout_s": 20, "max_checks": 512}}}
+        }}}
+        cfg = policy.apply(read_config(search="guided_extended"), plan)
+        opts = cfg["tools"]["cublaslt"]
+        self.assertEqual([policy.tool_options(opts, ph, p)["timeout_s"]
+                          for p in ("FP8", "BF16") for ph in policy.PHASES], [80, 60, 40, 20])
+        self.assertEqual(policy.tool_options(opts, "decode", "BF16")["max_checks"], 512)
+        self.assertEqual(policy.tool_options(opts, "prefill", "BF16")["max_checks"], 131072)
+        for change in ({"timeout_s": 21}, {"max_checks": 513}):
+            with self.assertRaisesRegex(ValueError, "exceeds"):
+                policy.apply(cfg, {"tools": {"cublaslt": {"by_precision": {"BF16": {"decode": change}}}}})
+
+    def test_precision_scope_does_not_change_timing_or_grant_permissions(self):
+        for name, change in (("cutlass", {"profiler_iterations": 9}),
+                             ("cutlass", {"profiler_warmup": 2}),
+                             ("cutlass", {"profiler_sleep_ms": 1}),
+                             ("cutlass", {"bf16_split_k": [1, 2]}),
+                             ("triton", {"timeout_s": 301}),
+                             ("cublaslt", {"custom_find": True})):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                policy.apply(self.cfg, {"tools": {name: {"by_precision": {"BF16": {"decode": change}}}}})
+        for scope in ({"unknown": {}}, {"BF16": {"timeout_s": False}}, {"FP8": {"prefill": {"site": "q"}}}):
+            with self.assertRaises(ValueError):
+                policy.validate({"cutlass": {"by_precision": scope}})
+
+    def test_only_target_precision_changes_eligibility_and_phase_sharing(self):
+        opts = {"by_precision": {"FP8": {"decode": {"families": ["scale"]}}}}
+        policy.validate({"triton": opts})
+        op = dict(precision="FP8", phase="decode", family="matrix")
+        tool = dict(available=True, families=["matrix"])
+        self.assertEqual(policy.eligibility(op, opts, tool)[0], "excluded")
+        self.assertEqual(policy.eligibility(dict(op, precision="BF16"), opts, tool)[0], "eligible")
+        self.assertTrue(policy.phase_specific(opts, "FP8"))
+        self.assertFalse(policy.phase_specific(opts, "BF16"))
+
+    def test_compare_requires_shared_tools_policy_and_budget(self):
+        from l1_autotune.evaluation.points import compare
+        runs = {}
+        for mode in ("native", "guided_extended"):
+            tools = dict(cublaslt=dict(version=1, method=mode, available=True, families=["matrix"]),
+                         cutlass=dict(version="example", profiler=f"/{mode}/profiler"))
+            runs[mode] = dict(config=read_config(search=mode), code="same", schema=15, assets={}, runtime="test",
+                              environment=dict(device={"uuid": "same"}, tools=tools))
+        with patch.object(pipeline, "verified_registration", return_value=runs["native"]), \
+                patch.object(pipeline, "index", return_value=dict(capture={})), \
+                patch.object(audit, "coverage", return_value=dict(tools={}, errors=[])), \
+                patch.object(Path, "write_text"), patch.object(Path, "replace"):
+            report = pipeline.verify(Path("runs"), points=True, publish=True)
+        self.assertEqual(report["accuracy"]["implementation_error"]["reference"], "same_encoded_operands")
+        self.assertEqual(report["accuracy"]["quantization_loss"],
+                         dict(status="not_evaluated", stage="model_integration"))
+        extended = runs["guided_extended"]
+        cfg = extended["config"]
+        extended.update(schema=16, guided=dict(ceiling=cfg))
+        with patch.object(records, "rows", return_value=[]), patch.object(records, "verified_registration", side_effect=runs.__getitem__), \
+                patch.object(pipeline, "verify", return_value=report) as verify:
+            self.assertEqual(compare("native", "guided_extended")["accuracy"], report["accuracy"])
+            for obj, change in ((extended["environment"]["tools"]["cublaslt"], {"version": 2}),
+                                (extended["environment"]["tools"]["cublaslt"], {"families": []}),
+                                (cfg["tools"]["triton"], {"decode": {"fast_accum": "off"}}),
+                                (cfg["tools"]["cublaslt"], {"max_checks": 1}),
+                                (cfg["budget"], {"search_s": 1})):
+                with self.subTest(change=change), patch.dict(obj, change), self.assertRaises(ValueError):
+                    compare("native", "guided_extended")
+            self.assertEqual(verify.call_count, 2)
+
     def test_profiler_axes_are_explicit_and_validated(self):
         options = dict(raster_order=["along_m", "along_n"], swizzle_size=[1, 4])
         policy.validate({"cutlass": options})
@@ -86,6 +155,46 @@ class PolicyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 policy.validate({"cutlass": invalid})
 
+    def test_cutlass_supplement_reuses_bindings_and_skips_equivalent_splits(self):
+        op = dict(precision="FP8", m=64, n=128, k=512, workspace=1 << 24)
+        regular, stream = "cutlass_basic", "cutlass_basic_stream_k"
+        cfg = dict(kernel=regular, library_sha256="lib", split=1, parallel=False,
+                   stream_k=False, transpose=False, output_order="row")
+        old = [cfg, dict(cfg, split=2), dict(cfg, parallel=True, split=2)]
+        options = dict(fp8_split_k=[1, 2, 3, 4], stream_k_splits=[1, 2, 4], nvmmh=False, timeout_s=10,
+                       _previous_options=dict(fp8_split_k=[1, 2], stream_k_splits=[1, 2]),
+                       _previous=dict(implementations=[dict(config=c) for c in old]))
+        ctx = Context(Path(), {}, options, lambda *a, **kw: None)
+        inv = ({regular, stream}, [], {regular}, {n: dict(precision="FP8", order="row") for n in (regular, stream)})
+        queries = []
+
+        def binder(op, cfg, ctx, so):
+            def query(args, scratch, required, query):
+                queries.append(cfg["split"])
+                required.value = {3: 2, 4: 4}[cfg["split"]] * op["m"] * op["n"] * 4
+            return query
+
+        with patch.object(Path, "mkdir"), patch.object(cutlass, "inventory", return_value=inv), \
+                patch.object(cutlass, "_binder", side_effect=binder), \
+                patch.object(cutlass.subprocess, "run", return_value=SimpleNamespace(returncode=0, stderr="", stdout="")) as run:
+            list(cutlass._profile(op, (), ctx, {}, Path("exe"), Path("lib"), "bridge", "lib", {}))
+        self.assertEqual(queries, [3, 4])
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(len(commands), 3)
+        self.assertTrue(all("--split_k_slices=4" in cmd for cmd in commands))
+        self.assertEqual(sum("--split_k_mode=parallel" in cmd for cmd in commands), 1)
+        self.assertEqual(sum(f"--kernels={stream}" in cmd for cmd in commands), 1)
+
+    def test_bf16_supplement_does_not_repeat_single_slice(self):
+        op = dict(precision="BF16", m=64, n=64, k=256)
+        opts = dict(bf16_split_k=[1, 2, 4], _previous_options={"bf16_split_k": [1, 2]})
+        ctx = Context(Path(), {}, opts, lambda *a, **kw: None)
+        calls = list(cutlass.profile_groups(op, opts, {"gemm"}, {}, ctx, {"gemm"}))
+        self.assertEqual(len(calls), 2)
+        for _, _, params, _, _ in calls:
+            self.assertIn("--split_k_mode=parallel", params)
+            self.assertIn("--split_k_slices=4", params)
+
     def test_stdin_policy_stdout_json(self):
         env = dict(device=None, tools={"cutlass": dict(available=False)})
         with patch("l1_autotune.hardware.probe", return_value=env), patch("sys.stdout", new_callable=io.StringIO) as out:
@@ -96,7 +205,7 @@ class PolicyTests(unittest.TestCase):
             self.assertEqual(plan["projections"]["BF16"], "split")
             self.assertEqual(plan["requested"], ["BF16"])
             with self.assertRaises(ValueError):
-                main(["run", "--config", "-", "--policy", "-"])
+                main(["discover", "--config", "-", "--policy", "-"])
 
     def test_eligibility_distinguishes_skips_from_gaps(self):
         op = dict(precision="INT8", family="matrix")
@@ -318,20 +427,15 @@ class PolicyTests(unittest.TestCase):
             audit._check_sources(None, {"discovery": {k_pre: {"backend": "cutlass", "implementations": [impl]}}},
                                  ev, {k_pre: head_pre}, reg_audit)
 
-    def test_config_edits_do_not_change_core(self):
+    def test_template_and_experiment_edits_do_not_change_core(self):
         with patch("l1_autotune.records.file_hash", side_effect=lambda p: p.name) as hashed:
             code_id(core=True)
             folders = {call.args[0].parent.name for call in hashed.call_args_list}
-            self.assertFalse({"tests", "configs"} & folders)
+            self.assertFalse({"tests", "experiments", "configs"} & folders)
             self.assertTrue({"models", "backends", "runtime", "evaluation"} <= folders)
-
-    def test_unknown_run_format_rejected_before_replay(self):
-        for registration in ({"schema": records.SCHEMA + 1}, {"schema": records.SCHEMA, "mode": "unknown"}):
-            first = dict(event="registered", registration=digest(registration))
-            with patch.object(records, "read_registration", return_value=registration), \
-                    patch.object(records, "rows", return_value=iter([first])):
-                with self.assertRaisesRegex(ValueError, "unsupported run format"):
-                    records.verified_registration(None)
+            hashed.reset_mock()
+            code_id()
+            self.assertIn("experiments", {call.args[0].parent.name for call in hashed.call_args_list})
 
     def test_mutated_registration_rejected_before_resume_probes_or_workers(self):
         with patch.object(records, "read_registration", return_value={"config": {}}), \
@@ -430,7 +534,7 @@ class AuditTests(unittest.TestCase):
 
     def comparison(self):
         self.reg.update(schema=3, runtime="test")
-        self.reg["config"]["measurement"] = policy = dict(read_config()["measurement"], screen=3)
+        self.reg["config"]["measurement"] = policy = dict(read_config()["measurement"], screen=3, replay=7, drift=.2)
         group = self.state["capture"]["BF16"]["groups"][self.key]
         base = dict(backend="model", config={}, source="baseline", sha256={}, workspace=0, files=[])
         data = dict(backend="cublaslt", config={"token": "token", "level": "P0"}, source="upstream",

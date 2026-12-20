@@ -1,35 +1,41 @@
-"""Orchestrate capture, independent native searches and a fresh replay process."""
+"""Capture baseline inputs and freeze independent operator selections."""
 from collections import Counter
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import subprocess
 import sys
+from time import monotonic
 
-from . import hardware
+from . import guidance, hardware
 from .contracts import binding_key, digest, encode
-from .evaluation.contest import compete, formal, next_choice, replay
+from .evaluation.contest import compete, formal
 from .evaluation.qualification import qualify
 from .evaluation import audit, functional
 from .evaluation.timing import adjudicate
 from .models import llama
 from .models.capture import capture
-from .records import SCHEMA, append, apply_backfill, code_id, index, verified_registration, strict_view
-from .evaluation.numerics import NumericError, strict_policy
+from .records import append, code_id, index, verified_registration, strict_view
+from .evaluation.numerics import NumericError, accuracy_scope, strict_policy
 from .runtime import check_files, identity, runtime_id
 
 
-def register(cfg, name, *, functional=False, inspect=False, diagnostic=False):
+def register(cfg, name, *, functional=False, inspect=False, diagnostic=False, guided=None):
+    if not inspect and cfg["search"] != ("guided_extended" if guided else "native"):
+        raise ValueError("use run for Native or discover --policy for Agent-guided Extended")
     if inspect and functional:
         raise ValueError("choose inspect or functional")
     if functional and cfg["limit_per_family_phase"] != 1:
         raise ValueError("use a bounded config such as l1_autotune/configs/smoke.json for --functional")
-    environment = hardware.probe(cfg)
+    ceiling = guided["ceiling"] if guided else cfg
+    environment = hardware.probe(ceiling)
     if environment["device"] is None:
         raise RuntimeError(environment["reason"])
     registration = dict(config=cfg, code=code_id(core=True), runtime=runtime_id(), environment=environment,
-                        schema=SCHEMA,
+                        schema=16 if guided else 15,
                         assets=llama.assets(cfg))
+    if guided:
+        registration["guided"] = guided
     if inspect:
         registration["mode"] = "inspect"
     elif functional:
@@ -45,14 +51,14 @@ def register(cfg, name, *, functional=False, inspect=False, diagnostic=False):
     (root / "artifacts").mkdir()
     if not inspect and environment["tools"].get("cutlass", {}).get("can_build"):
         from .backends.cutlass_build import prepare
-        registration["cutlass_build"] = prepare(root, cfg, environment)
+        registration["cutlass_build"] = prepare(root, ceiling, environment)
     (root / "registration.json").write_text(encode(registration) + "\n")
-    append(root, "registered", registration=digest(registration))
+    append(root, "registered", schema=registration["schema"], registration=digest(registration))
     return root
 
 
 def _entries(state, captured):
-    """Individual replay is sufficient for partial tables and calibration."""
+    """Read historical tables with the replay requirement of their original schema."""
     entries = {}
     for key, group in captured["groups"].items():
         result = state["replay"].get(key)
@@ -75,64 +81,11 @@ def _complete_model(original, entries):
     return len(model) == request["observed_contracts"] - request.get("calibration_contracts", 0) and model <= entries.keys()
 
 
-def _chain(root, registration, state, p, session, prefix=""):
-    from .evaluation.linear_core import measure
-    from .runtime import Table
-    original = state["capture"][p]
-    entries = _entries(state, original)
-    if not _complete_model(original, entries):
-        return
-    pending = dict(device=registration["environment"]["device"], runtime=registration["runtime"], entries=entries)
-    table = Table(root / "lookup.json", pending=pending)
-    execution = _static_forward(registration["config"], p, original, table, session=session)
-    state["execution"][p] = append(root, prefix + "execution", key=p, **execution)
-    raw = measure(session, table, registration, original, full=False)
-    state["aggregate"][p] = append(root, prefix + "aggregate", key=p, **raw)
-    if "parent" in registration:
-        return  # Re-selection requests the raw dashboard intervals only.
-    if p == "BF16":
-        # No online preparation or writeback. Both graph boundaries coincide.
-        full = dict(tokens=raw["tokens"], steps=[{k: row[k] for k in ("step", "calls", "samples_ms")}
-                                                for row in raw["steps"]], same_as="aggregate")
-    else:
-        full = measure(session, table, registration, original, full=True)
-    if raw["tokens"] != full["tokens"]:
-        raise ValueError("GEMM and unfused projections produced different tokens")
-    state["linear"][p] = append(root, prefix + "linear", key=p, **full)
-
-
-def _forward_profile(root, registration, state, p, session, groups, *, strict):
-    cfg = registration["config"]
-    profile = "strict" if strict else "loose"
-    limits = strict_policy(cfg["measurement"], p) if strict else cfg["measurement"]
-    active = dict(registration, config=dict(cfg, measurement=limits))
-    while True:
-        view = strict_view(state, limits, precisions=[p]) if strict else state
-        if p in view["aggregate" if "parent" in registration else "linear"]:
-            return
-        try:
-            return _chain(root, active, view, p, session, "strict_" if strict else "")
-        except NumericError as exc:
-            key, site, step = exc.location
-            event = state["formal"][key]
-            failed = view["formal"][key]["selection"]["selected"]
-            choice = next_choice(event, groups[key].calls, limits, profile)
-            row = append(root, "backfill", key=key, profile=profile, precision=p, failed=failed,
-                         site=site, step=step, numeric=exc.evidence, choice=choice)
-            apply_backfill(state, row)
-        if not choice["selected"]:
-            return
-        # A candidate already replayed for the other profile keeps its receipt.
-        if not any(state[name].get(key, {}).get("id") == choice["selected"]
-                   for name in ("replay", "strict_replay")):
-            receipt = replay(root, registration, key, groups[key], event, strict=strict)
-            state[receipt["event"]][key] = receipt
-
-
 def _worker(root, p, stage):
     import torch
     registration = verified_registration(root)
     state = index(root)
+    guidance.restore(registration, state)
     registration["qualification_s"] = state["qualification_s"]
     if hardware.device() != registration["environment"]["device"] or code_id(core=True) != registration["code"]:
         raise ValueError("registered CUDA device or code changed")
@@ -143,23 +96,18 @@ def _worker(root, p, stage):
         if stage == "inspect":
             return
         torch.cuda.empty_cache()
+        if "guided" in registration:
+            if stage in ("discover", "supplement") and "pool_frozen" not in state:
+                if p not in state["capture"]:
+                    state = index(root)
+                return guidance.collect(root, registration, state, groups, stage == "supplement")
+            if stage != "search" or "pool_frozen" not in state:
+                raise ValueError("expected frozen discovery before competition")
+        if stage == "replay":  # Archived reselect command only.
+            from .evaluation.reselect import replay_parent
+            return replay_parent(root, registration, state, p, session, groups)
         for key, group in groups.items():
             if stage == "search" and key in state["shortlist"]:
-                continue
-            if stage == "replay":
-                event = state["formal"].get(key)
-                if not event:
-                    continue
-                winner = event["selection"]["selected"]
-                other = event.get("strict_selection", {}).get("selected")
-                for strict, uid in ((False, winner), (True, other)):
-                    receipt = "strict_replay" if strict else "replay"
-                    if not uid or (strict and uid == winner) or key in state[receipt]:
-                        continue
-                    try:
-                        state[receipt][key] = replay(root, registration, key, group, event, strict=strict)
-                    except Exception as exc:
-                        append(root, "group_error", key=key, stage=receipt, precision=p, reason=str(exc)[:1600])
                 continue
             op = group.op
             print(stage, p, op["phase"], op["family"], (op["m"], op["n"], op["k"]), flush=True)
@@ -173,24 +121,12 @@ def _worker(root, p, stage):
         if stage == "search":
             del groups
             state = index(root)
+            registration["qualification_s"] = state["qualification_s"]
             for key, group, qualified in qualify(root, registration, state, p, session):
                 try:
                     formal(root, registration, key, group, qualified)
                 except Exception as exc:
                     append(root, "group_error", key=key, stage="formal", precision=p, reason=str(exc)[:1600])
-        elif stage == "replay":
-            # Retain just the canonical input in case a replacement lacks a replay.
-            for key, group in groups.items():
-                if key in state["formal"]:
-                    tag = state["formal"][key]["input"]
-                    group.samples = {tag: group.samples[tag]}
-                group.control = None
-            for strict in (False, True):
-                try:
-                    _forward_profile(root, registration, state, p, session, groups, strict=strict)
-                except ValueError as exc:
-                    stage_name = "strict_forward" if strict else "loose_forward"
-                    append(root, "stage_error", precision=p, stage=stage_name, reason=str(exc)[:1600])
 
 
 def _raw_table(root, registration, state, coverage):
@@ -218,6 +154,9 @@ def _raw_table(root, registration, state, coverage):
 
 def build_table(root, registration, state, *, details=False, deep=True):
     coverage = audit.coverage(root, registration, state, details, deep=deep)
+    if registration.get("schema", 1) >= 15:
+        table, report = _operator_table(root, registration, state, "loose")
+        return table, report["decisions"], coverage
     if registration.get("schema", 1) >= 9:
         return _raw_table(root, registration, state, coverage)
     # Historical prepacked-to-BF16 ledgers keep their original decision rules.
@@ -252,31 +191,97 @@ def build_table(root, registration, state, *, details=False, deep=True):
                 entries=entries), dict(decisions), coverage
 
 
+def _operator_table(root, registration, state, profile):
+    from statistics import median
+    entries, decisions, missing = {}, Counter(), {}
+    for precision, captured in state["capture"].items():
+        missing[precision] = []
+        for key, group in captured["groups"].items():
+            final = state["formal"].get(key, {})
+            pick = final.get("strict_selection") if profile == "strict" else None
+            pick = pick or final.get("selection", {"status": "unmeasured"})
+            decisions[pick["status"]] += 1
+            uid = pick.get("selected")
+            if not uid:
+                missing[precision].append(key)
+                continue
+            data = final["finalists"][uid]
+            check_files(root, data)
+            entry = dict(contract=group["contract"], id=uid, implementation=data, status=pick["status"],
+                         artifact_id=digest(data["sha256"]))
+            if pick["status"] != "fixed_operator":
+                entry["p50_ms"] = median(final["timing"]["samples_ms"][uid])
+            entries[key] = entry
+    table = dict(schema=registration["schema"], device=registration["environment"]["device"],
+                 runtime=registration["runtime"], profile=profile, search=registration["config"]["search"],
+                 entries=entries)
+    return table, dict(entries=len(entries), decisions=dict(decisions), missing_by_precision=missing,
+                       incomplete=[p for p, keys in missing.items() if keys])
+
+
 def verify(root, *, publish=False, details=False, points=False, linear=False):
     registration = verified_registration(root)
     state = index(root)
+    guidance.restore(registration, state)
+    if "guided" in registration and "pool_frozen" not in state:
+        raise ValueError("discovery in progress, use review")
     if registration.get("mode") == "inspect":
         return audit.inspection(root, registration, state)
     if registration.get("mode") == "functional":
         coverage = audit.coverage(root, registration, state, details, deep=not publish)
         return dict(functional.summary(root, registration, state), coverage=coverage)
-    table, decisions, coverage = build_table(root, registration, state, details=details, deep=not publish)
     diagnostic = registration.get("mode") == "diagnostic"
     schema = registration.get("schema", 1)
-    if schema >= 10:
-        table["search"] = registration["config"]["search"]
-        if schema >= 11:
-            table["profile"] = "loose"
-        elif "FP8" in state["capture"]:
-            table["fp8"] = "loose"
-
     def publish_table(path, table):
         if publish:
             pending = path.with_suffix(".pending")
             pending.write_text(encode(table) + "\n")
             pending.replace(path)
         elif json.loads(path.read_text()) != table:
-            raise ValueError(f"{path.name} differs from verified replay results")
+            raise ValueError(f"{path.name} differs from verified results")
+
+    if schema >= 15:
+        if linear:
+            raise ValueError("Linear Core is a model measurement available only in earlier runs")
+        from .evaluation.points import operator_points
+        coverage = audit.coverage(root, registration, state, details, deep=not publish)
+        result = dict(run=str(root), search=registration["config"]["search"], coverage=coverage,
+                      accuracy=accuracy_scope(registration["config"]["measurement"]),
+                      captured=list(state["capture"]), runtime_matches=runtime_id() == registration["runtime"])
+        if "guided" in registration:
+            from .evaluation.points import _search_cost
+            result["guided"] = dict(initial=registration["guided"]["plan"], review=state["review_decision"]["plan"],
+                                    pool=state["pool_frozen"]["pool"], **_search_cost(root))
+        if diagnostic:
+            result["mode"] = "diagnostic"
+        stem = "diagnostic" if diagnostic else "lookup"
+        for profile, suffix in (("loose", ""), ("strict", ".strict")):
+            frozen, report = _operator_table(root, registration, state, profile)
+            publish_table(root / f"{stem}{suffix}.json", frozen)
+            if points:
+                report["dashboard"] = operator_points(state, frozen)
+            if profile == "loose":
+                result.update(report)
+                coverage["published_calls"] = 0 if diagnostic else sum(
+                    len(g["calls"]) for c in state["capture"].values()
+                    for k, g in c["groups"].items() if k in frozen["entries"])
+            else:
+                report["missing"] = [k for keys in report["missing_by_precision"].values() for k in keys]
+                result["strict"] = report
+        result["missing"] = sorted(set(registration["config"]["precisions"]) - state["capture"].keys())
+        if points:
+            result["workload"] = digest({k: (g["inputs"], g["calls"]) for c in state["capture"].values()
+                                         for k, g in c["groups"].items()})
+        return result
+
+    # Archived experiments retain their recorded replay and model interval requirements.
+    table, decisions, coverage = build_table(root, registration, state, details=details, deep=not publish)
+    if schema >= 10:
+        table["search"] = registration["config"]["search"]
+        if schema >= 11:
+            table["profile"] = "loose"
+        elif "FP8" in state["capture"]:
+            table["fp8"] = "loose"
 
     if diagnostic:
         coverage["published_calls"] = 0
@@ -337,6 +342,10 @@ def execute_table(root, *, strict=False):
     from .runtime import Table
     reg, state = verified_registration(root), index(root)
     table = Table(root / ("lookup.strict.json" if strict else "lookup.json"))
+    if reg["schema"] >= 15:
+        for entry in table.entries.values():
+            table.bind(entry["contract"])
+        return dict(bound=len(table.entries))
     if llama.assets(reg["config"]) != reg["assets"]:
         raise ValueError("model or corpus differs from the registered assets")
     cfg = reg["config"]
@@ -384,17 +393,59 @@ def _same_environment(current, registered):
     return stable(current) == stable(registered)
 
 
-def run(root, *, resume=False):
+def _stage(root, p, stage):
+    cmd = [sys.executable, "-B", "-m", "l1_autotune.pipeline", str(root), p, stage]
+    started = monotonic()
+    result = subprocess.run(cmd, stdout=sys.stderr)
+    append(root, "stage_time", stage=stage, precision=p, seconds=monotonic() - started, exit=result.returncode)
+    if result.returncode:
+        append(root, "worker_error", precision=p, stage=stage, exit=result.returncode)
+    return result.returncode
+
+
+def _guided(root, reg, decision):
+    state = index(root)
+    guidance.restore(reg, state)
+    if decision is not None:
+        guidance.decide(root, reg, state, decision)
+    settled = "review_decision" in state
+    if not settled and "review_ready" in state:
+        return guidance.review(root, reg, state)
+    if "pool_frozen" not in state:
+        stage = "supplement" if settled else "discover"
+        for p in reg["config"]["precisions"]:
+            record = state["capture"].get(p)
+            if record and not any(key in record["groups"] for key, *_ in guidance.tasks(reg, state, settled)):
+                continue
+            if _stage(root, p, stage):
+                raise RuntimeError(f"{p} {stage} interrupted. Resume this run.")
+            state = index(root)
+        if next(guidance.tasks(reg, state, settled), None):
+            raise RuntimeError("incomplete discovery, resume before competition")
+        if not settled:
+            append(root, "review_ready", pool=guidance.pool(state))
+            return guidance.review(root, reg, state)
+        append(root, "pool_frozen", pool=guidance.pool(state), decision=digest(state["review_decision"]))
+
+
+def run(root, *, resume=False, decision=None):
     registration = verified_registration(root)
     cfg = registration["config"]
-    if registration.get("schema") != SCHEMA:
+    ceiling = registration.get("guided", {}).get("ceiling", cfg)
+    if registration.get("schema") not in (15, 16) and not (registration.get("schema") == 13 and "parent" in registration):
         raise ValueError("resume archived runs using their registered source snapshot")
-    if resume and (code_id(core=True) != registration["code"] or not _same_environment(hardware.probe(cfg), registration["environment"])
+    if decision is not None and "guided" not in registration:
+        raise ValueError("compete expects a guided discovery")
+    if resume and (code_id(core=True) != registration["code"] or not _same_environment(hardware.probe(ceiling), registration["environment"])
                    or llama.assets(cfg) != registration["assets"]):
         raise ValueError("code, tools, device or model changed. Use a new run.")
     print(root, flush=True, file=sys.stderr)
+    if "guided" in registration:
+        report = _guided(root, registration, decision)
+        if report is not None:
+            return report
     stages = {"inspect": ("inspect",), "functional": ("discover", "validate")}.get(
-        registration.get("mode"), ("search", "replay"))
+        registration.get("mode"), ("search",))
     inherited = None
     if "parent" in registration:
         stages = ("replay",)
@@ -410,19 +461,19 @@ def run(root, *, resume=False):
             if stage == "search" and keys and keys <= state["formal"].keys():
                 continue
             if stage == "replay":
-                done = "aggregate" if "parent" in registration else "linear"
+                done = "aggregate"
                 if not keys or (p in state[done] and p in strict_view(
                         state, strict_policy(cfg["measurement"], p), precisions=[p])[done]):
                     continue
-            cmd = [sys.executable, "-B", "-m", "l1_autotune.pipeline", str(root), p, stage]
-            result = subprocess.run(cmd, stdout=sys.stderr)
-            if result.returncode:
-                append(root, "worker_error", precision=p, stage=stage, exit=result.returncode)
+            _stage(root, p, stage)
     return verify(root, publish=True)
 
 
 if __name__ == "__main__":
     path, precision, phase = sys.argv[1:]
+    if precision == "FP8":
+        from .backends import cublaslt
+        cublaslt.WORKER_HINTS = True
     try:
         _worker(Path(path), precision, phase)
     except Exception as exc:

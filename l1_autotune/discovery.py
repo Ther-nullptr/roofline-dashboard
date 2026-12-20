@@ -20,8 +20,9 @@ def discovery_key(op, backend, options=None):
     # Phase changes preconditioning, not the kernel (notably the last-token Head),
     # unless prefill and decode configure different search options for this tool.
     body = {k: v for k, v in op.items() if k != "phase"}
-    if options is not None and policy.phase_specific(options):
-        return digest([backend, body, op["phase"], policy.tool_options(options, op["phase"])])
+    precision = op.get("precision")
+    if options is not None and policy.phase_specific(options, precision):
+        return digest([backend, body, op["phase"], policy.tool_options(options, op["phase"], precision)])
     return digest([backend, body])
 
 
@@ -33,7 +34,8 @@ def _worker(root, name):
         raise RuntimeError("CUDA device changed")
     payload = torch.load(sys.stdin.buffer, weights_only=True, map_location="cpu")
     op, args = payload["op"], tuple(x.cuda() for x in payload["args"])
-    _invoke(root, name, registration, op, args, payload["timeout"], payload["start"], payload["progress"])
+    _invoke(root, name, registration, op, args, payload["timeout"], payload["start"], payload["progress"],
+            batch=payload.get("batch"))
 
 
 def _results(exports):
@@ -48,17 +50,21 @@ def _results(exports):
     return dict(implementations=implementations, profiler_ms=timings)
 
 
-def _invoke(root, name, registration, op, args, timeout, start, progress=None):
+def _invoke(root, name, registration, op, args, timeout, start, progress=None, *, batch=None):
     cfg = registration["config"]
     device = registration["environment"]["device"]
-    raw_options = cfg["tools"][name]
-    key = discovery_key(op, name, raw_options)
+    if batch is None:
+        raw_options = cfg["tools"][name]
+        key = discovery_key(op, name, raw_options)
+        resolved = policy.tool_options(raw_options, op.get("phase"), op.get("precision"))
+        extra = {}
+    else:
+        key, resolved, extra = batch
 
     def record(event, **details):
         append(root, event, backend=name, key=key, **details)
 
-    resolved = policy.tool_options(raw_options, op.get("phase"))
-    options = dict(resolved, timeout_s=timeout)
+    options = dict(resolved, **extra, timeout_s=timeout)
     probed = registration["environment"]["tools"][name]
     if name == "cutlass" and registration.get("cutlass_build") and resolved.get("build_supplement", True):
         probed = dict(probed, supplement=registration["cutlass_build"])
@@ -102,19 +108,20 @@ def remaining_budget(registration, saved):
     return total - registration.get("qualification_s", 0) - sum(row["seconds"] for row in saved.values())
 
 
-def discover(root, op, args, name, registration, saved):
+def discover(root, op, args, name, registration, saved, *, batch=None):
     import torch
-    raw_options = registration["config"]["tools"][name]
+    raw_options = batch[1] if batch else registration["config"]["tools"][name]
     native = physical(op, name)
-    key = discovery_key(native, name, raw_options)
+    key = batch[0] if batch else discovery_key(native, name, raw_options)
     if key in saved:
         return saved[key]
     first = (root / "results.jsonl").stat().st_size
     start = time.monotonic()
     budget = registration["config"]["budget"]
     available = registration["environment"]["tools"][name]
-    remaining = remaining_budget(registration, saved)
-    timeout = min(budget["tool_timeout_s"], int(remaining))
+    remaining = remaining_budget(registration, saved) - registration.get("guided", {}).get("reserve_s", 0)
+    opts = policy.tool_options(raw_options, op.get("phase"), op["precision"])
+    timeout = min(budget["tool_timeout_s"], opts.get("timeout_s", budget["tool_timeout_s"]), int(remaining))
 
     def stop(status, reason, exports=()):
         append(root, "discovery", backend=name, key=key, status=status, reason=reason,
@@ -126,13 +133,14 @@ def discover(root, op, args, name, registration, saved):
     elif timeout <= 0:
         stop("budget_exhausted", "native discovery budget")
     elif name == "cublaslt":
-        _invoke(root, name, registration, native, next(blocks(native, args)), timeout, start)
+        _invoke(root, name, registration, native, next(blocks(native, args)), timeout, start, batch=batch)
     else:
         # Workers share the runtime environment used by probe and static replay.
         # Transfer only this problem's inputs. No CUDA IPC or persistent copies.
         with tempfile.TemporaryFile(dir=root) as transfer, tempfile.TemporaryFile(dir=root) as progress:
             sample = tuple(t.detach().cpu() for t in next(blocks(native, args)))
-            torch.save(dict(op=native, args=sample, timeout=timeout, start=start, progress=progress.fileno()), transfer)
+            torch.save(dict(op=native, args=sample, timeout=timeout, start=start, progress=progress.fileno(),
+                            batch=batch), transfer)
             transfer.seek(0)
             command = [sys.executable, "-B", "-m", __name__, str(root), name]
             source = str(Path(__file__).resolve().parents[1])

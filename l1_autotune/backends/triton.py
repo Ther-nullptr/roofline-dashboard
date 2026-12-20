@@ -87,8 +87,8 @@ def probe(device, options):
         except RuntimeError as exc:
             telemetry["reason"] = f"{type(exc).__name__}: {exc}"[:300]
     from .. import policy
-    modes = {ph: policy.tool_options(options, ph).get("pruning", "auto")
-             for ph in options.get("phases", policy.PHASES)}
+    modes = {(f"{p}.{ph}" if p else ph): opts.get("pruning", "auto")
+             for p, ph, opts in policy.variants(options)}
     pruning = next(iter(modes.values())) if len(set(modes.values())) == 1 else modes
     return dict(available=True, families=["matrix", "amax", "scale", "quantize", "pack"], version=version,
                 matrix_precisions=["BF16", "INT8", "FP8"] if sources else [],

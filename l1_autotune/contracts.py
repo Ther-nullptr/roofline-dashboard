@@ -59,10 +59,10 @@ def read_config(path=DEFAULT, *, search=None):
             raise ValueError(f"unknown {key} option")
         cfg[key] = {**defaults[key], **cfg.get(key, {})}
     mode = search or cfg.get("search", "native")
-    if mode not in ("native", "extended"):
-        raise ValueError("unknown search mode")
+    if mode not in ("native", "guided_extended"):
+        raise ValueError("choose native or use discover --policy for Agent-guided Extended")
     cfg["search"] = mode
-    if mode == "extended":
+    if mode == "guided_extended":
         tools = defaults["tools"]
         cut = tools["cutlass"]
         cut.update(schedule_extensions=True, build_supplement=True, stream_k_splits=[1])
@@ -88,10 +88,9 @@ def read_config(path=DEFAULT, *, search=None):
     if cfg["calibration_sizes"] != [] and not policy.series(cfg["calibration_sizes"], policy.positive):
         raise ValueError("calibration_sizes must contain distinct positive integers")
     for name, opts in cfg["tools"].items():
-        for phase in policy.PHASES:
-            effective = policy.tool_options(opts, phase)
-            if mode == "native" and any(effective.get(f) for f in policy.EXTENSIONS):
-                raise ValueError(f"{name} expansion requires extended search")
+        for _, _, effective in policy.variants(opts):
+            if mode == "native" and any(effective.get(f) for f in (*policy.EXTENSIONS, "build_supplement")):
+                raise ValueError(f"{name} expansion requires guided_extended search")
     routes = cfg["precisions"]
     if not routes or set(routes) - set(ROUTES):
         raise ValueError("unknown or duplicate precision")

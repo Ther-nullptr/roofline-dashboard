@@ -42,6 +42,36 @@ class ContractTests(unittest.TestCase):
         self.assertNotEqual(_exec_signature(a), _exec_signature(b))
         self.assertNotEqual(identity(freeze(a, None)), identity(freeze(b, None)))
 
+    def test_formal_only_table_and_points_share_one_contract(self):
+        from l1_autotune.evaluation.points import operator_points
+        data = freeze(Candidate("triton", "upstream", {}), None)
+        uid = identity(data)
+        op = contract("BF16", "prefill", "matrix", 8, 8, 8, (), 0)
+        key = binding_key(op)
+        group = dict(contract=op, calls=[["attn.q_proj", 0], ["attn.o_proj", 0]])
+        times = {uid: [1.] * 11 + [2.] * 10}
+        pick = selection(times, .01)
+        checks = [dict(relative_l2=.0001, peak=.0002, representative=dict(relative_l2=.0003, peak=.0006)),
+                  dict(relative_l2=.0004, peak=.0005)]
+        event = dict(finalists={uid: data}, selection=pick, strict_selection=pick,
+                     timing=dict(samples_ms=times), checks={uid: checks})
+        state = dict(capture={"BF16": dict(groups={key: group})}, formal={key: event})
+        reg = dict(schema=15, config=read_config(), environment=dict(device={}), runtime="test")
+        for profile in ("loose", "strict"):
+            table, result = pipeline._operator_table(None, reg, state, profile)
+            self.assertEqual(result["incomplete"], [])
+            points = operator_points(state, table)["BF16"]
+            self.assertEqual(list(points), ["Prefill Q/O"])
+            self.assertEqual(points["Prefill Q/O"]["samples"], 21)
+            self.assertEqual(points["Prefill Q/O"]["throughput"], 1024 / 1e9)
+            self.assertEqual(points["Prefill Q/O"]["implementation_error"],
+                             dict(max_relative_l2=.0004, max_peak=.0006))
+            self.assertNotIn("implementation_error", table["entries"][key])
+        event["strict_selection"] = selection({}, .01)
+        strict, report = pipeline._operator_table(None, reg, state, "strict")
+        self.assertEqual(strict["entries"], {})
+        self.assertEqual(report["incomplete"], ["BF16"])
+
     def test_decisions(self):
         self.assertEqual(selection({}, .01)["status"], "no_winner")
         self.assertEqual(selection({"a": [1.]}, .01)["status"], "sole_valid_candidate")
@@ -53,7 +83,7 @@ class ContractTests(unittest.TestCase):
 
         data = freeze(Candidate("triton", "upstream", {}), None)
         uid = identity(data)
-        policy = read_config()["measurement"]
+        policy = dict(read_config()["measurement"], replay=7, drift=.2)
         op = contract("INT8", "decode", "matrix", 1, 4, 8, (), 0)
         group = dict(contract=op, inputs={"q_proj/1": []}, calls=[["q_proj", 1]])
         check = dict(points=4, int32_checked=4, relative_l2=0., peak=0.,
@@ -99,6 +129,13 @@ class ContractTests(unittest.TestCase):
         core = points["Decode Linear Core"]
         self.assertEqual((core["p50_ms"], core["unfused_p50_ms"], core["ai"]), (4., 11., 20))
         self.assertAlmostEqual(core["mean"], 2000 * (1/3 + 1/5) / 2e9)
+        state["formal"] = {"sq": dict(timing=dict(samples_ms={"winner": [0.6] * 21}))}
+        points = dashboard(state, {"entries": entries}, intervals={"INT8": dict(steps=rows)})["INT8"]
+        square = points["Square 64³"]
+        self.assertEqual((square["statistic"], square["samples"], square["p50_ms"]), ("final_p50", 21, .6))
+        self.assertEqual(points["Prefill-Q"]["statistic"], "replay_p50")
+        self.assertEqual(points["Decode-Q"]["samples"], 4)
+        self.assertAlmostEqual(points["Decode Linear Core"]["throughput"], 2000 / 4 / 1e9)
 
     def test_legacy_fp8_nominations_keep_separate_selections(self):
         from l1_autotune.evaluation.numerics import sample_seed
@@ -110,7 +147,7 @@ class ContractTests(unittest.TestCase):
         def score(value):
             return dict(relative_l2=value, peak=value, points=4, int32_checked=0,
                         seed=sample_seed("qualification", "q", 1))
-        event = dict(input="q/1", finalists=candidates, timing=dict(samples_ms=times),
+        event = dict(input="q/1", finalists=candidates, timing=dict(mode="l2_sweep", samples_ms=times),
                      checks={"a": [score(.002)], "b": [score(.0001)]},
                      nominees=dict(loose=["a"], strict=["b"]),
                      selection=selection({"a": times["a"]}, policy["tie"]),
@@ -127,7 +164,7 @@ class ContractTests(unittest.TestCase):
         op = contract("BF16", "decode", "matrix", 1, 4, 8, (), 0)
         group = dict(contract=op, calls=[["q", 1]], inputs={"q/1": []})
         candidates = {i: dict(backend="cublaslt") for i in ("algo21", "algo13")}
-        timing = dict(samples_ms={"algo21": [.061760] * 21, "algo13": [.058368] * 21})
+        timing = dict(mode="l2_sweep", samples_ms={"algo21": [.061760] * 21, "algo13": [.058368] * 21})
         score = dict(points=4, int32_checked=0, relative_l2=.0001, peak=.0002,
                      seed=sample_seed("qualification", "q", 1))
         checks = {"algo21": [dict(score, representative=dict(score, peak=.007))], "algo13": [score]}
@@ -169,6 +206,7 @@ class ContractTests(unittest.TestCase):
     def test_forward_reuses_strict_receipt_and_audits_failure(self):
         from types import SimpleNamespace
         from l1_autotune.evaluation.audit import _after_failures
+        from l1_autotune.evaluation import reselect as pipeline
         from l1_autotune.evaluation.numerics import sample_seed
         cfg = read_config()
         limits = cfg["measurement"]
@@ -178,7 +216,7 @@ class ContractTests(unittest.TestCase):
             i: [dict(relative_l2=.001 if i == "a" else 0., peak=0.)] for i in samples},
             selection=selection(samples, .01), strict_selection={"selected": "b"})
         state = dict(formal={"k": f}, replay={"k": {"id": "a"}},
-                     strict_replay={"k": {"id": "b"}}, linear={})
+                     strict_replay={"k": {"id": "b"}}, aggregate={})
         failure = NumericError("L2", kind="matrix_error", relative_l2=.005, peak=0.,
                                seed=sample_seed("static", "q_proj", 0))
         failure.location = ("k", "q_proj", 0)
@@ -196,7 +234,7 @@ class ContractTests(unittest.TestCase):
             _after_failures(dict(calls=calls), f, "loose", samples, limits)
 
     def test_forward_exhaustion_never_crosses_profiles(self):
-        from l1_autotune.evaluation.contest import next_choice
+        from l1_autotune.evaluation.reselect import next_choice
         policy = read_config()["measurement"]
         f = dict(timing=dict(samples_ms={"a": [1.], "b": [2.]}),
                  checks={i: [dict(relative_l2=0., peak=0.)] for i in "ab"},
@@ -221,15 +259,16 @@ class ContractTests(unittest.TestCase):
             self.assertEqual(reselect.inherit(reg)["aggregate"]["FP8"], "already measured")
 
     def test_offline_comparison_pairs_profiles_and_flags_missing_points(self):
-        meta = dict(environment=dict(device={"uuid": "a"}), assets={})
-        runs = [dict(meta, config={"search": s}) for s in ("native", "extended")]
+        meta = dict(environment=dict(device={"uuid": "a"}), assets={}, code="same", schema=15)
+        runs = [dict(meta, config={"search": s}) for s in ("native", "guided_extended")]
+        runs[1].update(schema=16, guided=dict(ceiling=runs[1]["config"]))
         base = dict(workload="same", coverage=dict(tools={}, errors=[]), missing=[], incomplete=[])
         reports = [dict(base, dashboard={"FP8": {"Q": dict(p50_ms=t, contract_id="q")},
                                          "BF16": {"Q": dict(p50_ms=t, contract_id="b")}},
                         strict={"dashboard": {"FP8": {"K": dict(p50_ms=2.)} if t == 2 else {},
                                               "BF16": {"Q": dict(p50_ms=3., contract_id="b")}}})
                    for t in (2., 1.)]
-        with patch("l1_autotune.records.verified_registration", side_effect=runs), \
+        with patch("l1_autotune.records.rows", return_value=[]), patch("l1_autotune.records.verified_registration", side_effect=runs), \
              patch.object(pipeline, "verify", side_effect=reports):
             pairs = compare("a", "b")["points"]
         self.assertEqual([(r["precision"], r["profile"], r["speedup"]) for r in pairs],

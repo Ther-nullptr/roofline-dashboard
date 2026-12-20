@@ -27,13 +27,13 @@
       "swizzle_size": [1, 2, 4, 8],
       "raster_order": ["heuristic", "along_m", "along_n"]
     },
-    "cublaslt": {"recommendations": "auto"},
+    "cublaslt": {"recommendations": "auto", "max_checks": 131072},
     "triton": {"pruning": "early_only"}
   },
   "budget": {"tool_timeout_s": 7200, "search_s": 64800},
   "measurement": {
-    "warmup": 3, "formal": 21, "replay": 7, "per_tool": 2,
-    "tie": 0.01, "drift": 0.20, "points": 512, "relative_l2": 0.0045, "peak": 0.009,
+    "warmup": 3, "short": 5, "formal": 21,
+    "tie": 0.01, "points": 512, "relative_l2": 0.0045, "peak": 0.009,
     "strict_relative_l2": 0.00045, "strict_peak": 0.0009,
     "bf16_strict_relative_l2": 0.0015, "bf16_strict_peak": 0.006
   }
