@@ -82,7 +82,7 @@
               ],
               "sm_per_mma": 2
             },
-            "source": "20261203T164327Z #1",
+            "source": "TH-A#1",
             "scale_mode": "BF16",
             "p50_ms": 0.71401602,
             "tflops": 191.60555045133617,
@@ -112,7 +112,7 @@
               ],
               "sm_per_mma": 2
             },
-            "source": "20261203T164327Z #7",
+            "source": "TH-A#7",
             "scale_mode": "BF16",
             "p50_ms": 6.77100801,
             "tflops": 162.08985749540423,
@@ -368,7 +368,7 @@
             "parameters": {
               "recipe": "bf16_opt"
             },
-            "source": "20261209T034026Z #6,22,24",
+            "source": "TH-D#6,22,24",
             "p50_ms": 217.3008959144354,
             "tflops": 131.55902070606896,
             "p50_tflops": 131.56113726555907,
@@ -392,7 +392,7 @@
             "parameters": {
               "recipe": "bf16_opt"
             },
-            "source": "20261209T034026Z #6,22,24",
+            "source": "TH-D#6,22,24",
             "p50_ms": 61.0520108101191,
             "tflops": 0.24570305053758762,
             "p50_tflops": 0.24584475867111444,
@@ -426,7 +426,7 @@
               ],
               "sm_per_mma": 1
             },
-            "source": "20261203T164327Z #3",
+            "source": "TH-A#3",
             "scale_mode": "fp8_tensor",
             "p50_ms": 0.325919986,
             "tflops": 418.3848320297924,
@@ -456,7 +456,7 @@
               ],
               "sm_per_mma": 2
             },
-            "source": "20261203T164327Z #9",
+            "source": "TH-A#9",
             "scale_mode": "fp8_tensor",
             "p50_ms": 3.18876791,
             "tflops": 342.71005419442645,
@@ -743,7 +743,7 @@
             "parameters": {
               "recipe": "fp8_rtn_c1.0"
             },
-            "source": "20261209T034026Z #12,321,323",
+            "source": "TH-D#12,321,323",
             "p50_ms": 99.83289647102356,
             "tflops": 284.04758481467627,
             "p50_tflops": 286.3620510462276,
@@ -767,7 +767,7 @@
             "parameters": {
               "recipe": "fp8_rtn_c1.0"
             },
-            "source": "20261209T034026Z #12,321,323",
+            "source": "TH-D#12,321,323",
             "p50_ms": 30.596427999960724,
             "tflops": 0.4905644477619362,
             "p50_tflops": 0.49055781491941697,
@@ -801,10 +801,9 @@
               "split_k": 1,
               "reduction_scheme": 0,
               "cta_swizzle": 0,
-              "lt_version": 130400,
               "workspace_bytes": 0
             },
-            "source": "20261203T143245Z #1",
+            "source": "TH-B#1",
             "scale_mode": "single_alpha",
             "p50_ms": 0.2101439983,
             "tflops": 649.8226427374408,
@@ -838,7 +837,7 @@
               "scheduler": "DynamicPersistent",
               "sm_per_mma": 2
             },
-            "source": "20261207T143001Z #65,66,67",
+            "source": "TH-C#65,66,67",
             "scale_mode": "single_alpha",
             "p50_ms": 1.9548159837722778,
             "tflops": 563.5656927083447,
@@ -928,7 +927,6 @@
               "swizzle": 0,
               "split_k": 1,
               "algo_id": 66,
-              "lt_version": 130400,
               "workspace_bytes": 0,
               "tile_id": 24,
               "stages_id": 37,
@@ -1028,7 +1026,6 @@
               "swizzle": 0,
               "split_k": 1,
               "algo_id": 71,
-              "lt_version": 130100,
               "workspace_bytes": 0,
               "tile_id": 23,
               "stages_id": 37,
@@ -1110,7 +1107,7 @@
             "parameters": {
               "recipe": "nvfp4_rtn_c0.95"
             },
-            "source": "20261209T034026Z #3388,3391,3393",
+            "source": "TH-D#3388,3391,3393",
             "p50_ms": 58.129120007157326,
             "tflops": 492.09781313054543,
             "p50_tflops": 491.8077719361307,
@@ -1134,7 +1131,7 @@
             "parameters": {
               "recipe": "nvfp4_rtn_c1.0"
             },
-            "source": "20261209T034026Z #18,622,624",
+            "source": "TH-D#18,622,624",
             "p50_ms": 17.779001031332882,
             "tflops": 0.8444125070771807,
             "p50_tflops": 0.8442159847759882,
@@ -1228,7 +1225,7 @@
               "path": "single_kernel",
               "initialize_workspace_per_call": false
             },
-            "source": "20261212T144255Z_agx_27 #159",
+            "source": "AGX-B#159",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1265,7 +1262,7 @@
               "source": "heuristic",
               "path": "single_kernel"
             },
-            "source": "20261212T144255Z_agx_27 #602",
+            "source": "AGX-B#602",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1302,7 +1299,7 @@
               "source": "heuristic",
               "path": "single_kernel"
             },
-            "source": "20261212T060145Z_agx_orin_l1 #1702871",
+            "source": "AGX-A#1702871",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1340,7 +1337,7 @@
               "source": "heuristic",
               "path": "single_kernel"
             },
-            "source": "20261212T060145Z_agx_orin_l1 #1705770",
+            "source": "AGX-A#1705770",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1378,7 +1375,7 @@
               "source": "heuristic",
               "path": "single_kernel"
             },
-            "source": "20261213T095150Z_agx_official_l1_batch #2217",
+            "source": "AGX-F#2217",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1416,7 +1413,7 @@
               "source": "capability_expansion",
               "path": "single_kernel"
             },
-            "source": "20261212T144255Z_agx_27 #2085",
+            "source": "AGX-B#2085",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1449,12 +1446,12 @@
               "path": "single_kernel",
               "reduction": "xor_shuffle",
               "instruction": "SIMT",
-              "lib": "0vec",
+              "lib": "library-1",
               "slot": 1,
-              "binary": "fb3cf93c1446f71ca9c1123f704f1592414edc6cd9ea45ee32a432992c240ae8",
+              "binary": "artifact-7",
               "split": 1
             },
-            "source": "20261212T161340Z_agx_m1 #2491",
+            "source": "AGX-C#2491",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1482,7 +1479,7 @@
             "parameters": {
               "policy": "per_signature_runner_up"
             },
-            "source": "20261212T144255Z_agx_27 #11095",
+            "source": "AGX-B#11095",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1506,7 +1503,7 @@
             "parameters": {
               "policy": "measured_frozen_projection_set"
             },
-            "source": "20261212T181643Z_agx_incremental #6058",
+            "source": "AGX-D#6058",
             "scale_mode": "bf16",
             "contract": "bf16",
             "output_dtype": "BF16",
@@ -1542,7 +1539,7 @@
               "split": 1,
               "path": "single_kernel"
             },
-            "source": "20261212T144255Z_agx_27 #343",
+            "source": "AGX-B#343",
             "scale_mode": "square_pure_int32",
             "contract": "square_pure_int32",
             "output_dtype": "INT32",
@@ -1584,7 +1581,7 @@
               "path": "single_kernel",
               "initialize_workspace_per_call": false
             },
-            "source": "20261212T144255Z_agx_27 #783",
+            "source": "AGX-B#783",
             "scale_mode": "square_pure_int32",
             "contract": "square_pure_int32",
             "output_dtype": "INT32",
@@ -1621,7 +1618,7 @@
               "split": 1,
               "path": "evt_bf16"
             },
-            "source": "20261212T144255Z_agx_27 #3432",
+            "source": "AGX-B#3432",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -1659,7 +1656,7 @@
               "split": 1,
               "path": "evt_bf16"
             },
-            "source": "20261212T144255Z_agx_27 #3673",
+            "source": "AGX-B#3673",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -1697,7 +1694,7 @@
               "split": 1,
               "path": "evt_bf16"
             },
-            "source": "20261212T144255Z_agx_27 #3715",
+            "source": "AGX-B#3715",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -1735,7 +1732,7 @@
               "source": "capability_expansion",
               "path": "multi_kernel_epilogue"
             },
-            "source": "20261212T144255Z_agx_27 #3876",
+            "source": "AGX-B#3876",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -1768,12 +1765,12 @@
               "path": "multi_kernel_epilogue",
               "reduction": "xor_shuffle",
               "instruction": "SIMT",
-              "lib": "1vec",
+              "lib": "library-2",
               "slot": 5,
-              "binary": "8886fd5899aeb69164b64a1d56600a5c53dc29563b862048fdc6380271f98318",
+              "binary": "artifact-13",
               "split": 1
             },
-            "source": "20261212T181643Z_agx_incremental #3292",
+            "source": "AGX-D#3292",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -1801,7 +1798,7 @@
             "parameters": {
               "policy": "per_signature_best"
             },
-            "source": "20261212T144255Z_agx_27 #11341",
+            "source": "AGX-B#11341",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -1825,7 +1822,7 @@
             "parameters": {
               "policy": "measured_frozen_projection_set"
             },
-            "source": "20261212T161340Z_agx_m1 #3840",
+            "source": "AGX-C#3840",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -1866,7 +1863,7 @@
               "path": "single_kernel",
               "initialize_workspace_per_call": false
             },
-            "source": "20261212T144255Z_agx_27 #445",
+            "source": "AGX-B#445",
             "scale_mode": "square_pure_int32",
             "contract": "square_pure_int32",
             "output_dtype": "INT32",
@@ -1903,7 +1900,7 @@
               "split": 1,
               "path": "single_kernel"
             },
-            "source": "20261212T144255Z_agx_27 #885",
+            "source": "AGX-B#885",
             "scale_mode": "square_pure_int32",
             "contract": "square_pure_int32",
             "output_dtype": "INT32",
@@ -1940,7 +1937,7 @@
               "split": 1,
               "path": "evt_bf16"
             },
-            "source": "20261212T144255Z_agx_27 #5398",
+            "source": "AGX-B#5398",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -1978,7 +1975,7 @@
               "split": 1,
               "path": "evt_bf16"
             },
-            "source": "20261212T181643Z_agx_incremental #4458",
+            "source": "AGX-D#4458",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -2019,12 +2016,12 @@
               "stages": 4,
               "swizzle": 8,
               "split": 1,
-              "lib": "inc_2_2048_1",
+              "lib": "library-4",
               "slot": 5,
-              "binary": "35ec4c909c98d835f14a5c7c34ef58939e953bbdb32f095c838334bf78aeb3ac",
+              "binary": "artifact-16",
               "index": 12117
             },
-            "source": "20261212T181643Z_agx_incremental #4498",
+            "source": "AGX-D#4498",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -2062,7 +2059,7 @@
               "split": 1,
               "path": "evt_bf16"
             },
-            "source": "20261212T144255Z_agx_27 #5645",
+            "source": "AGX-B#5645",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -2100,7 +2097,7 @@
               "split": 1,
               "path": "evt_bf16"
             },
-            "source": "20261212T181643Z_agx_incremental #4751",
+            "source": "AGX-D#4751",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -2128,7 +2125,7 @@
             "parameters": {
               "policy": "per_signature_runner_up"
             },
-            "source": "20261212T144255Z_agx_27 #11491",
+            "source": "AGX-B#11491",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -2152,7 +2149,7 @@
             "parameters": {
               "policy": "measured_frozen_projection_set"
             },
-            "source": "20261212T181643Z_agx_incremental #6124",
+            "source": "AGX-D#6124",
             "scale_mode": "row_col",
             "contract": "row_col",
             "output_dtype": "BF16",
@@ -2236,7 +2233,6 @@
         }
       },
       "measurement": {
-        "date": "2026-12-20",
         "model": "Meta-Llama-3-8B",
         "dataset": "WikiText-2",
         "batch": 1,

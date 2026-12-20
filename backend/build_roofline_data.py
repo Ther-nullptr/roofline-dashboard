@@ -543,11 +543,11 @@ def _public_source(source):
 def _public_candidate(candidate):
     result = _fields(candidate, "backend implementation candidate_id stable run_replay_passed")
     result["parameters"] = _fields(candidate["parameters"],
-        "algo_id cluster group lt_version raster scheduler split_k stages swizzle tile warps workspace_bytes")
+        "algo_id cluster group raster scheduler split_k stages swizzle tile warps workspace_bytes")
     config = candidate["config"]
     result["config"] = _fields(config,
         "algo_id arch backend cluster_shape_id cta_swizzle custom_option epilogue execution_backend group "
-        "heuristic_rank inner_shape_id kernel lt_version method raster reduction_scheme scale_rounding schedule "
+        "heuristic_rank inner_shape_id kernel method raster reduction_scheme scale_rounding schedule "
         "scheduler split_k stages stages_id swizzle template tile tile_id tile_variant warp_specialize warps workspace")
     if "native_configuration" in config:
         result["config"]["native_configuration"] = _fields(config["native_configuration"],
@@ -641,6 +641,7 @@ def public_l1_lookup(lookup, score_rows):
         raise ValueError("The score CSV and lookup contain different operator IDs")
     table = []
     coverage = {}
+    cohorts = {}
     for row in lookup["operator_table"]:
         winner = row["winner"]
         selected = row["selected_measurement"]
@@ -673,6 +674,10 @@ def public_l1_lookup(lookup, score_rows):
             name: _public_rank(rank, result["measurements"])
             for name, rank in row["rank_by_frequency"].items()
         }
+        # Preserve grouping without publishing the runtime labels used in the ledger.
+        for entry in (*result["measurements"], *result["rank_by_frequency"].values()):
+            if entry.get("cohort"):
+                entry["cohort"] = cohorts.setdefault(entry["cohort"], f"group-{len(cohorts) + 1}")
         selection = next((m for m in result["measurements"] if m["source"] == result["selected_measurement"]), None)
         if winner and (selection is None or selection["frequency_profile"] != scored["Clock profile"]):
             raise ValueError(f"Missing or mismatched selected clock profile for {row['id']}")
