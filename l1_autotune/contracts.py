@@ -18,6 +18,7 @@ ROUTES = {
     "FP8": ("fp32", "e4m3fn_token_channel", ("fp8_scale", "fp8_encode")),
     "NVFP4": ("fp32", "e2m1_k16_ue4m3_two_global", ("global_scale", "block_scale", "nvfp4_pack")),
 }
+FAMILIES = {"matrix", *(step for _, _, steps in ROUTES.values() for step in steps)}
 
 
 def encode(value):
@@ -49,7 +50,7 @@ def file_hash(path):
     return h.hexdigest()
 
 
-def read_config(path=DEFAULT, *, search=None):
+def read_config(path=DEFAULT, *, search=None, agent_scope=False):
     defaults = json.loads(DEFAULT.read_text())
     cfg = {} if Path(path).resolve() == DEFAULT.resolve() else policy.read_object(path)
     if set(cfg) - set(defaults):
@@ -62,10 +63,12 @@ def read_config(path=DEFAULT, *, search=None):
     if mode not in ("native", "guided_extended"):
         raise ValueError("choose native or use discover --policy for Agent-guided Extended")
     cfg["search"] = mode
+    if agent_scope and mode == "guided_extended" and "precisions" not in cfg:
+        cfg["auto_precisions"] = True
     if mode == "guided_extended":
         tools = defaults["tools"]
         cut = tools["cutlass"]
-        cut.update(schedule_extensions=True, build_supplement=True, stream_k_splits=[1])
+        cut.update(schedule_extensions=True, build_supplement=True)
         for axis in ("integer_split_k", "bf16_split_k", "fp8_split_k"):
             cut[axis] = sorted(set(cut[axis]) | {3, 6, 12, 24})
         tools["triton"]["expand_configs"] = True
@@ -75,29 +78,19 @@ def read_config(path=DEFAULT, *, search=None):
     cfg = {**defaults, **cfg}
     if cfg["model"] != defaults["model"]:
         raise ValueError("this model adapter requires Llama-3-8B")
-    policy.validate(cfg["tools"])
+    policy.validate(cfg["tools"], native=mode == "native")
     if type(cfg["allow_fp8_fast_accum"]) is not bool:
         raise ValueError("allow_fp8_fast_accum must be boolean")
-    for field in ("precisions", "families", "merged_projections"):
-        values = cfg[field]
-        if (not isinstance(values, list) or not all(isinstance(v, str) for v in values)
-                or len(values) != len(set(values))):
-            raise ValueError(f"{field} must be a list of unique names")
-    if cfg["merged_projections"]:
+    if cfg["merged_projections"] != []:
         raise ValueError("merged projections belong to L2")
+    if not policy.names(cfg["precisions"], ROUTES):
+        raise ValueError("unknown or duplicate precision")
+    if cfg["families"] != [] and not policy.names(cfg["families"], FAMILIES):
+        raise ValueError("unknown or duplicate operator family")
     if cfg["calibration_sizes"] != [] and not policy.series(cfg["calibration_sizes"], policy.positive):
         raise ValueError("calibration_sizes must contain distinct positive integers")
-    for name, opts in cfg["tools"].items():
-        for _, _, effective in policy.variants(opts):
-            if mode == "native" and any(effective.get(f) for f in (*policy.EXTENSIONS, "build_supplement")):
-                raise ValueError(f"{name} expansion requires guided_extended search")
-    routes = cfg["precisions"]
-    if not routes or set(routes) - set(ROUTES):
-        raise ValueError("unknown or duplicate precision")
-    if set(cfg["families"]) - {"matrix", *(step for _, _, steps in ROUTES.values() for step in steps)}:
-        raise ValueError("unknown operator family")
     cap = cfg["workspace_mib"]
-    if cap is not None and (type(cap) is not int or cap < 1):
+    if cap is not None and not policy.positive(cap):
         raise ValueError("workspace_mib must be null or a positive integer")
     for key, num in {**cfg["load"], **cfg["budget"],
                      **cfg["measurement"]}.items():

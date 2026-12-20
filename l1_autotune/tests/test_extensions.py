@@ -29,7 +29,8 @@ class Extensions(unittest.TestCase):
             self.assertTrue(extended["tools"][name][flag])
             with self.assertRaisesRegex(ValueError, flag):
                 policy.apply(self.cfg, {"tools": {name: {flag: True}}})
-        self.assertEqual(extended["tools"]["cutlass"]["stream_k_splits"], [1])
+        self.assertEqual(extended["tools"]["cutlass"]["stream_k_splits"],
+                         self.cfg["tools"]["cutlass"]["stream_k_splits"])
         self.assertTrue({3, 6, 12, 24} <= set(extended["tools"]["cutlass"]["fp8_split_k"]))
         off = policy.apply(extended, {"tools": {"triton": {"fast_accum": "off"}, "cutlass": {}}})
         self.assertTrue(off["allow_fp8_fast_accum"])
@@ -50,6 +51,9 @@ class Extensions(unittest.TestCase):
         self.assertNotIn("GROUP_M", single.kwargs)
         self.assertEqual(len(space(dict(self.op, m=2048))), 6)
         self.assertEqual(len(space(dict(self.op, m=1, k=64))), 1)
+        kept = list(triton._expanded_configs([single, split], [single, split], dict(self.op, m=1)))
+        self.assertEqual([c.kwargs["SPLIT_K"] for c in kept], [1, 4])
+        self.assertIs(kept[-1].pre_hook, split.pre_hook)
         for precision, expected in (("BF16", 1), ("INT8", 2)):
             self.assertEqual(len(space(contract(precision, "decode", "matrix", 1, 128, 256, (), 0))), expected)
 
@@ -463,10 +467,24 @@ class Extensions(unittest.TestCase):
             self.assertEqual(list(cutlass.tune(self.op, (), ctx)), ["installed"])
             self.assertEqual(profile.call_count, 1)
 
+    def test_repair_reuses_installed_bridge_without_touching_extra_profiler(self):
+        from l1_autotune.backends import cutlass
+        prior = [dict(config=dict(library_sha256=sha), files=[sha + ".so"]) for sha in ("extra", "vendor")]
+        opts = dict(_previous=dict(implementations=prior), _native_only=True)
+        info = dict(installed=True, supplement=dict(available=True))
+        ctx = Context(Path(), {}, opts, None, info)
+        with patch.object(cutlass, "bridge", side_effect=AssertionError("unexpected build")), \
+                patch.object(cutlass, "library", return_value=(None, "vendor", {})), \
+                patch.object(cutlass, "_profile", return_value=iter(["installed"])) as profile:
+            self.assertEqual(list(cutlass.tune(self.op, (), ctx)), ["installed"])
+            self.assertEqual(profile.call_count, 1)
+            self.assertEqual(profile.call_args.args[6], "vendor.so")
+
     def test_mixed_registry(self):
         catalog = {"standard": dict(swizzle="Identity8", variant=False, runtime_axes=[]),
                    "mapped": dict(swizzle="Identity2", variant=True, runtime_axes=[]),
                    "stream": dict(swizzle="StreamK", variant=True, runtime_axes=[]),
+                   "installed_stream": dict(swizzle="StreamK", variant=False, runtime_axes=[]),
                    "modern": dict(swizzle=None, variant=False, runtime_axes=["swizzle_size"])}
         opts = self.cfg["tools"]["cutlass"]
         events = []
@@ -481,8 +499,10 @@ class Extensions(unittest.TestCase):
                 self.assertFalse(any(a.startswith("--raster_order=") for a in args))
                 if "stream" in names:
                     self.assertNotIn("--split_k_mode=parallel", args)
+                    self.assertIn("--split_k_slices=1", args)
+                if "installed_stream" in names:
                     self.assertIn("--split_k_slices=1,2,4,8,16,32", args)
-            self.assertEqual(found, set(catalog) if enabled else {"standard", "modern"})
+            self.assertEqual(found, set(catalog) if enabled else {"standard", "modern", "installed_stream"})
         self.assertTrue(any(e.get("axes") == ["raster_order"] for e in events))
 
     def test_fused_workspace_and_integer_checks(self):

@@ -153,19 +153,20 @@ def prepare(root, cfg, environment):
     from .. import policy
     from .cutlass_catalog import probe_pair
     raw = cfg["tools"]["cutlass"]
-    active, precisions = [], []
+    if cfg["families"] and "matrix" not in cfg["families"]:
+        return {}
+    active = []
     for p in cfg["precisions"]:
         if p not in ("BF16", "INT8", "INT4", "FP8"):
             continue
-        for ph in raw.get("phases", policy.PHASES):
-            opts = policy.tool_options(raw, ph, p)
-            if (opts.get("build_supplement") and p in opts.get("precisions", [p])
-                    and "matrix" in opts.get("families", ["matrix"])):
-                active.append(opts)
-                if p not in precisions:
-                    precisions.append(p)
-    if not precisions or (cfg["families"] and "matrix" not in cfg["families"]):
+        for phase in raw.get("phases", policy.PHASES):
+            op = dict(precision=p, phase=phase, family="matrix")
+            opts, status, _ = policy.resolve(op, raw, environment["tools"]["cutlass"])
+            if status != "excluded" and opts.get("build_supplement"):
+                active.append((p, opts))
+    if not active:
         return {}
+    precisions = list(dict.fromkeys(p for p, _ in active))
     out = root / "artifacts/cutlass"
     # A prebuilt pair is a tool installation. No workload records or timings are imported.
     installed = os.getenv("L1_CUTLASS_SUPPLEMENT")
@@ -175,10 +176,10 @@ def prepare(root, cfg, environment):
         for name in ("cutlass_profiler", "native_gemm.so", "l1_autotune_catalog.json"):
             shutil.copy2(Path(installed) / name, out / name)
         return probe_pair(environment["device"], out / "cutlass_profiler", out / "native_gemm.so")
-    jobs = max((opts.get("build_jobs") or 0 for opts in active), default=0) or min(os.cpu_count() or 1, 4)
+    jobs = max(opts.get("build_jobs", 0) for _, opts in active) or min(os.cpu_count() or 1, 4)
     cmd = [sys.executable, "-B", "-m", __name__, str(out), "--supplement", "--precisions",
            *precisions, "--jobs", str(jobs)]
-    if any(opts.get("schedule_extensions") for opts in active):
+    if any(opts.get("schedule_extensions") for _, opts in active):
         cmd.append("--schedules")
     try:
         with (root / "cutlass-build.log").open("w") as log:

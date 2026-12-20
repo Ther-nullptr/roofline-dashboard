@@ -577,7 +577,8 @@ def coverage(root, registration, state, details, *, deep=True):
                 continue
             uid = next(reversed(keys))
             batch = state["discovery"][uid]
-            candidates = [c for k in keys for c in state["discovery"][k]["implementations"]]
+            by_batch = {k: guidance.candidates(registration, op, state["discovery"][k]) for k in keys}
+            candidates = [c for items in by_batch.values() for c in items]
             ids = {identity(c): c for c in candidates}
             offered.update(ids)
             info["tools"][name] = dict(status=batch["status"], reason=batch["reason"],
@@ -589,7 +590,7 @@ def coverage(root, registration, state, details, *, deep=True):
                     row = state["discovery"][k]
                     total.update(stats[k])
                     batches.append(dict(key=k, status=row["status"], reason=row["reason"],
-                                        offered=len(row["implementations"]), **stats[k]))
+                                        offered=len(by_batch[k]), **stats[k]))
                 statuses = {entry["status"] for entry in batches}
                 status = batch["status"] if len(statuses) == 1 else "mixed"
                 info["tools"][name] = dict(status=status, batches=batches, offered=len(ids), **total)

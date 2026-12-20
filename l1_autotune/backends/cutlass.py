@@ -1,5 +1,6 @@
 """Only Profiler CSV timings nominate operations. Bind by exact manifest name."""
 from collections import defaultdict
+from dataclasses import replace
 import csv
 import ctypes as C
 import math
@@ -17,6 +18,7 @@ TYPES = {"BF16": ("bf16", "bf16"), "INT8": ("s8", "s32"), "INT4": ("s4", "s32"),
          "FP8": ("fe4m3", "f32"), "NVFP4": ("f4", "f32")}
 SPLIT_AXIS = {"BF16": "bf16_split_k", "INT8": "integer_split_k",
               "INT4": "integer_split_k", "FP8": "fp8_split_k"}
+SPLIT_FIELDS = frozenset((*SPLIT_AXIS.values(), "stream_k_splits"))
 OPTIONS = {
     "nvmmh": lambda v: type(v) is bool,
     "schedule_extensions": lambda v: type(v) is bool,
@@ -74,6 +76,29 @@ def requests(op, options, *, integer_parallel=False):
 
 def _stream_k(name):
     return "_stream_k" in name.lower() or "streamk" in name.lower()
+
+
+def template_precisions(tool):
+    """Ask the installed Profiler which input/output routes it sees on this GPU."""
+    exe, lib = _paths()
+    routes = {(src + ":row", src + ":column", dst): p for p, (src, dst) in TYPES.items()}
+    found = set()
+    for kind in ("gemm", "block_scaled_gemm"):
+        if not tool.get(kind + "_flags"):
+            continue
+        cmd = [str(exe), "--operation=" + kind, "--mode=enumerate", "--providers=cutlass",
+               "--profiling-enabled=false", "--verification-enabled=false", "--report-not-run=true"]
+        proc = subprocess.run(cmd, env=profiler_env(lib), text=True, capture_output=True, timeout=30)
+        if proc.returncode:
+            continue
+        rows = proc.stdout.partition("CSV Results:")[2].strip().splitlines()
+        for row in csv.DictReader(rows):
+            p = routes.get((row.get("A"), row.get("B"), row.get("D", "").partition(":")[0]))
+            if not p or row.get("Provider", "").lower() != "cutlass":
+                continue
+            if p != "NVFP4" or ("ue4m3xf4" in row["Operation"] and "vs16" in row["Operation"]):
+                found.add(p)
+    return sorted(found)
 
 
 def parse(row, op, view, *, diagnostic_fast=False):
@@ -348,7 +373,7 @@ def profile_groups(op, options, registered, catalog, ctx, parallel_ready=(), des
         opts = {k: v for k, v in options.items() if k not in requested or k in axes}
         if "_previous_options" in options:
             axis = "stream_k_splits" if stream else SPLIT_AXIS.get(op["precision"])
-            if not axis or (variant and not stream):
+            if not axis or variant:
                 continue
             previous = options["_previous_options"].get(axis, (1,))
             opts[axis] = [n for n in options.get(axis, ()) if n not in previous]
@@ -361,7 +386,7 @@ def profile_groups(op, options, registered, catalog, ctx, parallel_ready=(), des
         integer = op["precision"] in ("INT8", "INT4")
         for kind, view, params in requests(op, opts, integer_parallel=integer):
             if stream:
-                splits = opts.get("stream_k_splits", [1])
+                splits = [1] if variant else opts.get("stream_k_splits", [1])
                 params += ["--split_k_mode=serial", "--split_k_slices=" + ",".join(map(str, splits))]
             allowed = names
             need_parallel = "--split_k_mode=parallel" in params
@@ -460,13 +485,17 @@ def tune(op, args, ctx):
     if info.get("installed", True):
         try:
             exe, lib = _paths()
-            so = bridge(ctx, lib)
             _, sha, deps = library(lib)
+            prior = ctx.options.get("_previous", {}).get("implementations", ())
+            so = next((item["files"][0] for item in prior if item["config"]["library_sha256"] == sha), None)
+            so = so or bridge(ctx, lib)
             yield from _profile(op, args, ctx, info, exe, lib, so, sha, deps)
         except Exception as exc:
             errors.append(f"installed Profiler: {exc}")
-    if extra.get("available") and op["precision"] != "NVFP4":
+    if extra.get("available") and op["precision"] != "NVFP4" and not ctx.options.get("_native_only"):
         lib = ctx.root / "artifacts/cutlass/native_gemm.so"
+        if "_extension_axes" in ctx.options:
+            ctx = replace(ctx, options={**ctx.options, **ctx.options["_extension_axes"]})
         try:
             yield from _profile(op, args, ctx, extra, lib.with_name("cutlass_profiler"), lib,
                                 str(lib.relative_to(ctx.root)), file_hash(lib), {}, embedded=True)

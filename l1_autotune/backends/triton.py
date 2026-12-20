@@ -108,27 +108,33 @@ def _expanded_configs(configs, survivors, op):
     def tile(c):
         return (*(c.kwargs[k] for k in ("BLOCK_M", "BLOCK_N", "BLOCK_K")), c.num_warps, c.num_stages)
 
-    allowed = set()
+    def grouped(c, group=8):
+        cfg = copy(c)
+        cfg.kwargs = dict(c.kwargs, GROUP_M=group)
+        return cfg
+
+    allowed, native_splits = set(), set()
     for c in survivors:
-        bm, bn, *_ = tile(c)
-        allowed.add(tile(c))
+        shape = tile(c)
+        if c.kwargs["SPLIT_K"] != 1:
+            native_splits.add((shape, c.kwargs["SPLIT_K"]))
+            yield grouped(c)
+            continue
+        bm, bn, *_ = shape
+        allowed.add(shape)
         gm, gn = math.ceil(op["m"] / bm), math.ceil(op["n"] / bn)
         widths = set()
         for group in (8, 1, 2, 4, 16):
             width = min(gm, group) if gn > 1 else 1
             if width not in widths:
                 widths.add(width)
-                cfg = copy(c)
-                cfg.kwargs = dict(c.kwargs, GROUP_M=group)
-                yield cfg
+                yield grouped(c, group)
     if (op["precision"], op["output"]["dtype"]) in (("FP8", "float32"), ("INT8", "int32")):
         for c in configs:
-            split = c.kwargs["SPLIT_K"]
-            if (split in (2, 4, 8, 16) and c.pre_hook and tile(c) in allowed
-                    and (split - 1) * c.kwargs["BLOCK_K"] < op["k"]):
-                cfg = copy(c)
-                cfg.kwargs = dict(c.kwargs, GROUP_M=8)
-                yield cfg
+            split, shape = c.kwargs["SPLIT_K"], tile(c)
+            if (split in (2, 4, 8, 16) and c.pre_hook and shape in allowed
+                    and (shape, split) not in native_splits and (split - 1) * c.kwargs["BLOCK_K"] < op["k"]):
+                yield grouped(c)
 
 
 def _matrix_tuner(kernel, pruning, expand=None):
@@ -146,8 +152,7 @@ def _matrix_tuner(kernel, pruning, expand=None):
     prune = kernel.early_config_prune
     if expand is not None:
         def prune(configs, named_args, **kwargs):
-            singles = [c for c in configs if c.kwargs["SPLIT_K"] == 1]
-            survivors = kernel.early_config_prune(singles, named_args, **kwargs)
+            survivors = kernel.early_config_prune(configs, named_args, **kwargs)
             return list(_expanded_configs(configs, survivors, expand))
     tune = triton.autotune(configs=kernel.configs, key=kernel.keys,
                            prune_configs_by={"early_config_prune": prune})
@@ -330,9 +335,10 @@ def _upstream(op, a, w, out, ctx, fast):
     kwargs = _matrix_kwargs(module._kernel, op, fast, ctx.device.get("sms", 1))
 
     expand = op if ctx.options.get("expand_configs") else None
+    if expand and "GROUP_M" not in kwargs:
+        ctx.record("capability_gap", reason="upstream GEMM has no tunable GROUP_M")
+        expand = None
     if expand:
-        if "GROUP_M" not in kwargs:
-            raise Unsupported("upstream GEMM has no tunable GROUP_M")
         kwargs.pop("GROUP_M")
 
     def grid(meta):

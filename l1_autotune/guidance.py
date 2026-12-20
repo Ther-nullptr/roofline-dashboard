@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 
 from . import policy
-from .contracts import digest, physical
+from .contracts import DEFAULT, digest, physical
 from .discovery import discover, discovery_key, remaining_budget
 from .records import append, rows
 
@@ -16,20 +16,23 @@ def setup(ceiling, plan, reserve_s):
         reserve_s = total // 2
     if not 0 <= reserve_s < total:
         raise ValueError("reserve-s must be less than search_s and nonnegative")
-    return cfg, dict(ceiling=ceiling, plan=plan, reserve_s=reserve_s)
+    settings = dict(ceiling=ceiling, plan=plan, reserve_s=reserve_s)
+    if ceiling["search"] == "guided_extended":
+        defaults = policy.read_object(DEFAULT)["tools"]
+        settings["native"] = {k: defaults[k] for k in ceiling["tools"] if k in defaults}
+    return cfg, settings
 
 
 def _delta(name, op, before, after):
     """Only backends that can identify the unvisited portion may extend a batch."""
     if name == "cutlass":
-        from .backends.cutlass import SPLIT_AXIS
+        from .backends.cutlass import SPLIT_AXIS, SPLIT_FIELDS
         axis = SPLIT_AXIS.get(op["precision"])
-        if axis and not set(before[axis]) <= set(after[axis]):
+        axes = (axis, "stream_k_splits") if axis else ()
+        if any(set(before[k]) - set(after[k]) for k in axes):
             raise ValueError("supplement must retain previous splits")
-        if not set(before["stream_k_splits"]) <= set(after["stream_k_splits"]):
-            raise ValueError("supplement must retain previous Stream-K splits")
-        fields = (*SPLIT_AXIS.values(), "stream_k_splits")
-        changed = any(set(after[k]) - set(before[k]) for k in (axis, "stream_k_splits") if k)
+        fields = SPLIT_FIELDS | {"_extension_axes"}
+        changed = any(set(after[k]) - set(before[k]) for k in axes)
     elif name == "cublaslt" and before.get("custom_find"):
         fields = ("max_checks",)
         changed = after["max_checks"] > before["max_checks"]
@@ -41,26 +44,58 @@ def _delta(name, op, before, after):
     return changed
 
 
+def _options(reg, op, name, scope, initial):
+    probe = reg["environment"]["tools"][name]
+    opts, status = None, "excluded"
+    if name in scope:
+        opts, status, _ = policy.resolve(op, scope[name], probe)
+        if status == "excluded":
+            opts = None
+    base = reg["guided"].get("native", {}).get(name)
+    if base and (initial or opts is not None):
+        limit, status, _ = policy.resolve(op, tools(reg)[name], probe)
+        opts = None if status == "excluded" else policy.with_native(name, base, limit, opts)
+    return opts, status
+
+
+def _covered(name, options):
+    """A physical problem can have prior receipts from both phases."""
+    merged = dict(options[-1])
+    if name == "cutlass" and len(options) > 1:
+        from .backends.cutlass import SPLIT_FIELDS
+        for field in SPLIT_FIELDS:
+            merged[field] = sorted({x for opts in options for x in opts[field]})
+    return merged
+
+
+def installed_key(op, opts):
+    # Phase-specific tuning of additional templates must not split an installed-library repair.
+    installed = {k: v for k, v in opts.items() if k != "_extension_axes"}
+    return digest([discovery_key(physical(op, "cutlass"), "cutlass"), installed, []])
+
+
 def batches(reg, op, name):
     """Map a physical problem to distinct, reusable discovery receipts."""
-    tools = reg["config"]["tools"]
+    initial_tools = reg["config"]["tools"]
     native = physical(op, name)
     if "guided" not in reg:
-        return {discovery_key(native, name, tools[name]): tools[name]}
+        opts = initial_tools[name]
+        return {discovery_key(native, name, opts): opts}
     result = {}
-    for scope in (tools, reg.get("supplement", {})):
-        if name not in scope:
+    key = discovery_key(native, name)
+    for initial, scope in ((True, initial_tools), (False, reg.get("supplement", {}))):
+        opts, status = _options(reg, op, name, scope, initial)
+        if opts is None:
             continue
-        raw = scope[name]
-        status, _ = policy.eligibility(op, raw, reg["environment"]["tools"][name])
-        if status == "excluded":
-            continue
-        opts = policy.tool_options(raw, op["phase"], op["precision"])
-        opts.pop("precisions", None)
-        opts.pop("families", None)
-        if result and (status != "eligible" or not _delta(name, op, next(iter(result.values())), opts)):
-            continue
-        uid = digest([discovery_key(native, name), opts, list(result)])
+        if initial and name == "cutlass" and "discovery_source" in reg:
+            prefixes = reg["discovery_source"].get("prefixes", {})
+            result.update(sorted(prefixes.get(installed_key(op, opts), {}).items()))
+            if result:
+                opts.pop("_extension_axes", None)
+        if result:
+            if status != "eligible" or not _delta(name, op, _covered(name, list(result.values())), opts):
+                continue
+        uid = digest([key, opts, list(result)])
         result[uid] = opts
     return result
 
@@ -69,11 +104,20 @@ def tools(reg):
     return reg.get("guided", {}).get("ceiling", reg["config"])["tools"]
 
 
+def candidates(reg, op, batch):
+    """Share installed bindings across matching phases, keeping extra templates in their original phase."""
+    items = batch["implementations"]
+    phases = reg.get("discovery_source", {}).get("extension_phases", {}).get(batch.get("key"))
+    if phases and op["phase"] not in phases:
+        return [i for i in items if not i["config"].get("embedded") and not i["config"].get("schedule_variant")]
+    return items
+
+
 def tasks(reg, state, supplement):
     for record in state["capture"].values():
         for key, group in record["groups"].items():
             op = group["contract"]
-            for name in (reg.get("supplement", {}) if supplement else reg["config"]["tools"]):
+            for name in (reg.get("supplement", {}) if supplement else tools(reg)):
                 work = batches(reg, op, name)
                 if not work:
                     continue
@@ -92,8 +136,14 @@ def collect(root, reg, state, groups, supplement):
         opts = work[uid]
         extra = {}
         if len(work) > 1:
-            prior = next(iter(work))
-            extra = dict(_previous=saved[prior], _previous_options=work[prior])
+            previous = list(work)[:-1]
+            prior = previous[-1]
+            extra = dict(_previous=saved[prior], _previous_options=_covered(name, [work[k] for k in previous]))
+            if name == "cutlass":
+                extra["_native_only"] = not supplement
+                if len(previous) > 1:
+                    extra["_previous"] = dict(implementations=[
+                        item for k in previous for item in saved[k]["implementations"]])
             if name == "cublaslt":
                 if lt_records is None:
                     lt_records = defaultdict(list)
@@ -118,7 +168,7 @@ def restore(reg, state):
         if "budget" in plan:
             raise ValueError("the total budget is already registered")
         cfg = policy.apply(reg["guided"]["ceiling"], plan)
-        reg["supplement"] = cfg["tools"] if plan.get("tools") else {}
+        reg["supplement"] = cfg["tools"] if "tools" in plan else {}
     if "pool_frozen" in state:
         frozen = state["pool_frozen"]
         if frozen["pool"] != pool(state) or frozen["decision"] != digest(decision):
@@ -131,8 +181,8 @@ def decide(root, reg, state, plan):
     if pool(state) != state["review_ready"]["pool"]:
         raise ValueError("discovery changed since review")
     restore(reg, dict(state, review_decision=dict(plan=plan)))
-    pending = list(tasks(reg, state, True))
-    if reg["supplement"] and not pending:
+    # Resolve all requested groups before appending the one review decision.
+    if reg["supplement"] and not list(tasks(reg, state, True)):
         raise ValueError("no new scope in supplement, omit tools to proceed")
     state["review_decision"] = append(root, "review_decision", plan=plan)
 
@@ -162,7 +212,7 @@ def review(root, reg, state):
                         entries.append(dict(key=uid, status="pending"))
                         continue
                     entries.append(dict(key=uid, status=batch["status"], reason=batch["reason"],
-                                        exported=len(batch["implementations"]), seconds=batch["seconds"],
+                                        exported=len(candidates(reg, op, batch)), seconds=batch["seconds"],
                                         counts=stats[uid], gaps=gaps[uid]))
                     if catalogs[uid]:
                         entries[-1]["catalogs"] = catalogs[uid]
@@ -170,6 +220,9 @@ def review(root, reg, state):
                     entries.append(dict(status="excluded"))
             groups.append(item)
     remaining = remaining_budget(dict(reg, qualification_s=state["qualification_s"]), state["discovery"])
-    return dict(mode="review", run=str(root), groups=groups, remaining_s=remaining,
-                discovery_remaining_s=max(0, remaining - reg["guided"]["reserve_s"]),
-                initial=reg["guided"]["plan"], decision=state.get("review_decision", {}).get("plan"))
+    report = dict(mode="review", run=str(root), groups=groups, remaining_s=remaining,
+                  discovery_remaining_s=max(0, remaining - reg["guided"]["reserve_s"]),
+                  initial=reg["guided"]["plan"], decision=state.get("review_decision", {}).get("plan"))
+    if "discovery_source" in reg:
+        report["reuse"] = reg["discovery_source"]["summary"]
+    return report

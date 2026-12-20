@@ -40,7 +40,11 @@ def rows(root, offset=0):
     with (root / "results.jsonl").open("rb") as fh:
         fh.seek(offset)
         for line in fh:
-            yield json.loads(line)
+            row = json.loads(line)
+            yield row
+            if row["event"] == "reuse_discovery":
+                from .reuse import receipts
+                yield from receipts(root, verified_registration(root)["discovery_source"])
 
 
 def bind_choices(state, key, loose, strict):

@@ -61,8 +61,6 @@ def module(name):
 
 
 def probe(cfg):
-    from .policy import validate
-    validate(cfg["tools"])
     try:
         facts = device()
     except (ImportError, OSError, RuntimeError) as e:
@@ -75,11 +73,19 @@ def probe(cfg):
         except Exception as e:
             tools[name] = dict(available=False, reason=f"{type(e).__name__}: {e}")
     report = dict(device=facts, tools=tools)
+    if cfg.get("auto_precisions"):
+        from .policy import precision_scope
+        catalog = tools.get("cutlass", {})
+        templates = []
+        if facts and catalog.get("installed"):
+            templates = module("cutlass").template_precisions(catalog)
+        report["precision_scope"] = precision_scope(templates)
     if not facts:
         report["reason"] = reason
     from .backends.host import nvcc_path
-    if nvcc_path():
-        report["nvcc"] = subprocess.run([nvcc_path(), "--version"], text=True,
+    compiler = nvcc_path()
+    if compiler:
+        report["nvcc"] = subprocess.run([compiler, "--version"], text=True,
                                         capture_output=True, timeout=15).stdout.strip()
     return report
 
@@ -87,7 +93,9 @@ def probe(cfg):
 def preview(cfg, report):
     from .contracts import ROUTES, workspace_bytes
     from .models.original import requirements
-    from .policy import eligibility, tool_options, PHASES
+    from .policy import resolve, PHASES
+    if "precision_scope" in report:
+        cfg = dict(cfg, precisions=report["precision_scope"]["selected"])
     scope = cfg.get("families")
     matrix = {}
     for name, tool in report["tools"].items():
@@ -96,8 +104,7 @@ def preview(cfg, report):
         for p in cfg["precisions"]:
             for phase in PHASES:
                 op = dict(family="matrix", precision=p, phase=phase)
-                status, reason = eligibility(op, opts, tool)
-                resolved = tool_options(opts, phase, p)
+                resolved, status, reason = resolve(op, opts, tool)
                 routes[f"{p}.{phase}"] = dict(status=status, reason=reason,
                     timeout_s=min(cfg["budget"]["tool_timeout_s"], resolved.get("timeout_s", float("inf"))))
         matrix[name] = dict(version=tool.get("version"), headers=tool.get("headers"), routes=routes)

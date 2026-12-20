@@ -20,17 +20,23 @@ from .evaluation.numerics import NumericError, accuracy_scope, strict_policy
 from .runtime import check_files, identity, runtime_id
 
 
-def register(cfg, name, *, functional=False, inspect=False, diagnostic=False, guided=None):
+def register(cfg, name, *, functional=False, inspect=False, diagnostic=False, guided=None, reuse_discovery=None):
     if not inspect and cfg["search"] != ("guided_extended" if guided else "native"):
         raise ValueError("use run for Native or discover --policy for Agent-guided Extended")
     if inspect and functional:
         raise ValueError("choose inspect or functional")
     if functional and cfg["limit_per_family_phase"] != 1:
         raise ValueError("use a bounded config such as l1_autotune/configs/smoke.json for --functional")
-    ceiling = guided["ceiling"] if guided else cfg
-    environment = hardware.probe(ceiling)
+    environment = hardware.probe(guided["ceiling"] if guided else cfg)
     if environment["device"] is None:
         raise RuntimeError(environment["reason"])
+    if "precision_scope" in environment:
+        selected = environment["precision_scope"]["selected"]
+        if not selected:
+            raise ValueError("no precision evidence from Profiler, specify workload precisions after probe")
+        cfg = dict(cfg, precisions=selected)
+        if guided:
+            guided = dict(guided, ceiling=dict(guided["ceiling"], precisions=selected))
     registration = dict(config=cfg, code=code_id(core=True), runtime=runtime_id(), environment=environment,
                         schema=16 if guided else 15,
                         assets=llama.assets(cfg))
@@ -49,11 +55,16 @@ def register(cfg, name, *, functional=False, inspect=False, diagnostic=False, gu
     root = Path("runs", name).resolve()
     root.mkdir(parents=True)
     (root / "artifacts").mkdir()
-    if not inspect and environment["tools"].get("cutlass", {}).get("can_build"):
+    if reuse_discovery:
+        from .reuse import attach
+        attach(root, registration, reuse_discovery.resolve())
+    elif not inspect and "cutlass" in cfg["tools"] and environment["tools"]["cutlass"].get("can_build"):
         from .backends.cutlass_build import prepare
-        registration["cutlass_build"] = prepare(root, ceiling, environment)
+        registration["cutlass_build"] = prepare(root, cfg, environment)
     (root / "registration.json").write_text(encode(registration) + "\n")
     append(root, "registered", schema=registration["schema"], registration=digest(registration))
+    if reuse_discovery:
+        append(root, "reuse_discovery", **registration["discovery_source"]["summary"])
     return root
 
 
@@ -230,8 +241,17 @@ def verify(root, *, publish=False, details=False, points=False, linear=False):
     if registration.get("mode") == "functional":
         coverage = audit.coverage(root, registration, state, details, deep=not publish)
         return dict(functional.summary(root, registration, state), coverage=coverage)
+    cfg = registration["config"]
     diagnostic = registration.get("mode") == "diagnostic"
     schema = registration.get("schema", 1)
+    result = dict(run=str(root), search=cfg.get("search", "native"), captured=list(state["capture"]),
+                  missing=sorted(set(cfg["precisions"]) - state["capture"].keys()))
+    if diagnostic:
+        result["mode"] = "diagnostic"
+    if points:
+        result["workload"] = digest({k: (g["inputs"], g["calls"]) for c in state["capture"].values()
+                                     for k, g in c["groups"].items()})
+
     def publish_table(path, table):
         if publish:
             pending = path.with_suffix(".pending")
@@ -245,15 +265,14 @@ def verify(root, *, publish=False, details=False, points=False, linear=False):
             raise ValueError("Linear Core is a model measurement available only in earlier runs")
         from .evaluation.points import operator_points
         coverage = audit.coverage(root, registration, state, details, deep=not publish)
-        result = dict(run=str(root), search=registration["config"]["search"], coverage=coverage,
-                      accuracy=accuracy_scope(registration["config"]["measurement"]),
-                      captured=list(state["capture"]), runtime_matches=runtime_id() == registration["runtime"])
+        result.update(coverage=coverage, accuracy=accuracy_scope(cfg["measurement"]),
+                      runtime_matches=runtime_id() == registration["runtime"])
         if "guided" in registration:
             from .evaluation.points import _search_cost
             result["guided"] = dict(initial=registration["guided"]["plan"], review=state["review_decision"]["plan"],
                                     pool=state["pool_frozen"]["pool"], **_search_cost(root))
-        if diagnostic:
-            result["mode"] = "diagnostic"
+            if "discovery_source" in registration:
+                result["guided"]["reuse"] = registration["discovery_source"]["summary"]
         stem = "diagnostic" if diagnostic else "lookup"
         for profile, suffix in (("loose", ""), ("strict", ".strict")):
             frozen, report = _operator_table(root, registration, state, profile)
@@ -268,16 +287,12 @@ def verify(root, *, publish=False, details=False, points=False, linear=False):
             else:
                 report["missing"] = [k for keys in report["missing_by_precision"].values() for k in keys]
                 result["strict"] = report
-        result["missing"] = sorted(set(registration["config"]["precisions"]) - state["capture"].keys())
-        if points:
-            result["workload"] = digest({k: (g["inputs"], g["calls"]) for c in state["capture"].values()
-                                         for k, g in c["groups"].items()})
         return result
 
     # Archived experiments retain their recorded replay and model interval requirements.
     table, decisions, coverage = build_table(root, registration, state, details=details, deep=not publish)
     if schema >= 10:
-        table["search"] = registration["config"]["search"]
+        table["search"] = result["search"]
         if schema >= 11:
             table["profile"] = "loose"
         elif "FP8" in state["capture"]:
@@ -287,23 +302,17 @@ def verify(root, *, publish=False, details=False, points=False, linear=False):
         coverage["published_calls"] = 0
     else:
         publish_table(root / "lookup.json", table)
-    missing = sorted(set(registration["config"]["precisions"]) - state["capture"].keys())
     tools = {}
     for row in state["discovery"].values():
         tools.setdefault(row["backend"], Counter())[row["status"]] += 1
     finished = "aggregate" if "parent" in registration else "linear"
-    incomplete = [p for p, rec in state["capture"].items() if registration.get("schema", 1) >= 9
+    incomplete = [p for p, rec in state["capture"].items() if schema >= 9
                   and len(rec["groups"]) == rec["request"]["observed_contracts"] and p not in state[finished]]
-    result = dict(execution=state["execution"], incomplete=incomplete, run=str(root),
-                  captured=list(state["capture"]), missing=missing, decisions=decisions,
+    result.update(execution=state["execution"], incomplete=incomplete, decisions=decisions,
                   entries=len(table["entries"]), tools=tools, coverage=coverage,
                   runtime_matches=runtime_id() == table["runtime"])
-    result["search"] = registration["config"].get("search", "native")
-    if points:
-        result["workload"] = digest({k: (g["inputs"], g["calls"]) for c in state["capture"].values()
-                                     for k, g in c["groups"].items()})
     if schema >= 11 or (schema == 10 and "FP8" in state["capture"]):
-        limits = strict_policy(registration["config"]["measurement"])
+        limits = strict_policy(cfg["measurement"])
         precisions = list(state["capture"]) if schema >= 11 else ["FP8"]
         view = strict_view(state, limits, precisions=precisions)
         second, outcomes, _ = _raw_table(root, registration, view, {})
@@ -327,8 +336,6 @@ def verify(root, *, publish=False, details=False, points=False, linear=False):
             strict["linear_core"] = {name: {p: view[name][p] for p in precisions if p in view[name]}
                                      for name in ("aggregate", "linear")}
         result["strict"] = strict
-    if diagnostic:
-        result["mode"] = "diagnostic"
     if points:
         from .evaluation.points import dashboard
         result["dashboard"] = dashboard(state, table)
@@ -340,12 +347,13 @@ def verify(root, *, publish=False, details=False, points=False, linear=False):
 def execute_table(root, *, strict=False):
     import torch
     from .runtime import Table
-    reg, state = verified_registration(root), index(root)
+    reg = verified_registration(root)
     table = Table(root / ("lookup.strict.json" if strict else "lookup.json"))
     if reg["schema"] >= 15:
         for entry in table.entries.values():
             table.bind(entry["contract"])
         return dict(bound=len(table.entries))
+    state = index(root)
     if llama.assets(reg["config"]) != reg["assets"]:
         raise ValueError("model or corpus differs from the registered assets")
     cfg = reg["config"]

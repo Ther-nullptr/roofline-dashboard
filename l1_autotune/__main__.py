@@ -51,7 +51,7 @@ def main(argv=None):
             cmd.set_defaults(search="guided_extended")
         cmd.add_argument("--config", type=Path, default=DEFAULT, help="workload JSON file or - for stdin")
         if action != "run":
-            cmd.add_argument("--policy", type=Path, required=action == "discover",
+            cmd.add_argument("--policy", type=Path,
                              help="agent search plan JSON file or - for stdin")
         else:
             cmd.set_defaults(policy=None)
@@ -59,6 +59,7 @@ def main(argv=None):
         if action != "probe":
             cmd.add_argument("--name", help="new directory name under runs/")
         if action == "discover":
+            cmd.add_argument("--reuse-discovery", type=Path, help="reuse matching batches from a run awaiting review")
             cmd.add_argument("--reserve-s", type=int, help="seconds reserved for screening and qualification")
             cmd.add_argument("--diagnostic", action="store_true", help="no deployment table")
         if action == "run":
@@ -98,12 +99,16 @@ def main(argv=None):
     if args.command in ("run", "inspect", "probe", "discover"):
         if args.config == args.policy == Path("-"):
             raise ValueError("only one of --config and --policy can use stdin")
-        config = read_config(args.config, search=args.search)
+        config = read_config(args.config, search=args.search,
+                             agent_scope=args.command != "run" and not args.precision)
         if args.precision:
             config["precisions"] = [args.precision]
         guided = None
         plan = policy.read_object(args.policy) if args.policy else {}
         if args.command == "discover":
+            if args.reuse_discovery and not args.policy:
+                from .records import verified_registration
+                plan = verified_registration(args.reuse_discovery)["guided"]["plan"]
             config, guided = guidance.setup(config, plan, args.reserve_s)
         elif args.policy:
             config = policy.apply(config, plan)
@@ -112,6 +117,7 @@ def main(argv=None):
             result = dict(**report, plan=hardware.preview(config, report))
         else:
             result = pipeline.run(pipeline.register(config, args.name, guided=guided, inspect=args.command == "inspect",
+                                                    reuse_discovery=getattr(args, "reuse_discovery", None),
                                                     functional=getattr(args, "functional", False),
                                                     diagnostic=getattr(args, "diagnostic", False)))
     elif args.command == "review":

@@ -5,6 +5,7 @@ from time import monotonic
 
 from ..backends import Context
 from ..discovery import discover, remaining_budget
+from ..guidance import candidates
 from ..records import append
 from ..runtime import Bound, identity
 from .numerics import passes, Reference, eligible_ids, strict_policy
@@ -79,18 +80,18 @@ def _batches(root, registration, saved, key, group, args):
 
 def compete(root, registration, saved, key, group):
     args = next(iter(group.samples.values()))
-    ranks, discoveries = [], []
+    ranks, discoveries, pool = [], [], {}
     for batch in _batches(root, registration, saved, key, group, args):
-        rank = list(dict.fromkeys(map(identity, batch["implementations"])))
-        if rank:
-            ranks.append(rank)
+        offered = {identity(c): c for c in candidates(registration, group.op, batch)}
+        if offered:
+            ranks.append(list(offered))
+            pool.update(offered)
             discoveries.append(batch["key"])
     if group.op["family"] != "matrix":
         ranks.append([identity(group.baseline)])
     extra = {}
     if group.op["family"] == "matrix" and ranks:
         start = monotonic()
-        pool = {identity(c): c for d in discoveries for c in saved[d]["implementations"]}
         short = short_trials(root, registration, group.op, args, pool,
                              start + remaining_budget(registration, saved))
         elapsed = monotonic() - start

@@ -10,7 +10,7 @@ import time
 import traceback
 
 from . import hardware, policy
-from .backends import Context, Unsupported
+from .backends import Context, Unsupported, check_route
 from .contracts import blocks, digest, encode, physical
 from .records import append, rows, verified_registration
 from .runtime import freeze, identity
@@ -35,7 +35,7 @@ def _worker(root, name):
     payload = torch.load(sys.stdin.buffer, weights_only=True, map_location="cpu")
     op, args = payload["op"], tuple(x.cuda() for x in payload["args"])
     _invoke(root, name, registration, op, args, payload["timeout"], payload["start"], payload["progress"],
-            batch=payload.get("batch"))
+            batch=payload["batch"])
 
 
 def _results(exports):
@@ -51,15 +51,11 @@ def _results(exports):
 
 
 def _invoke(root, name, registration, op, args, timeout, start, progress=None, *, batch=None):
-    cfg = registration["config"]
     device = registration["environment"]["device"]
     if batch is None:
-        raw_options = cfg["tools"][name]
-        key = discovery_key(op, name, raw_options)
-        resolved = policy.tool_options(raw_options, op.get("phase"), op.get("precision"))
-        extra = {}
-    else:
-        key, resolved, extra = batch
+        options = registration["config"]["tools"][name]
+        batch = (discovery_key(op, name, options), policy.tool_options(options, op.get("phase"), op["precision"]), {})
+    key, resolved, extra = batch
 
     def record(event, **details):
         append(root, event, backend=name, key=key, **details)
@@ -72,9 +68,7 @@ def _invoke(root, name, registration, op, args, timeout, start, progress=None, *
     def checked(candidate):
         if candidate.backend != name or candidate.source == "baseline":
             raise ValueError("a tool may only nominate its own non-baseline implementations")
-        if name in ("cutlass", "cutlass_evt", "cublaslt", "triton"):
-            from .backends import check_route
-            check_route(op, name, candidate.source, candidate.config, options)
+        check_route(op, name, candidate.source, candidate.config, options)
         return freeze(candidate, root)
 
     if resolved.get("fast_accum") == "off":
@@ -120,14 +114,14 @@ def discover(root, op, args, name, registration, saved, *, batch=None):
     budget = registration["config"]["budget"]
     available = registration["environment"]["tools"][name]
     remaining = remaining_budget(registration, saved) - registration.get("guided", {}).get("reserve_s", 0)
-    opts = policy.tool_options(raw_options, op.get("phase"), op["precision"])
+    opts, status, reason = policy.resolve(op, raw_options, available)
+    batch = batch or (key, opts, {})
     timeout = min(budget["tool_timeout_s"], opts.get("timeout_s", budget["tool_timeout_s"]), int(remaining))
 
     def stop(status, reason, exports=()):
         append(root, "discovery", backend=name, key=key, status=status, reason=reason,
                **_results(exports), seconds=time.monotonic() - start)
 
-    status, reason = policy.eligibility(op, raw_options, available)
     if status != "eligible":
         stop(status, reason)
     elif timeout <= 0:

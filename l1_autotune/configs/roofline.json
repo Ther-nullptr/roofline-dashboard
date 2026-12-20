@@ -1,13 +1,4 @@
 {
-  "precisions": ["INT8", "BF16", "FP8", "INT4"],
   "workspace_mib": 256,
-  "calibration_sizes": [4096, 8192],
-  "tools": {
-    "cutlass": {},
-    "cublaslt": {},
-    "triton": {
-      "pruning": "early_only",
-      "fast_accum": "off"
-    }
-  }
+  "calibration_sizes": [4096, 8192]
 }
