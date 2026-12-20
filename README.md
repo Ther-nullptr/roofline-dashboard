@@ -87,9 +87,9 @@ python3 backend/build_standalone.py --report dist/roofline.json --output dist/in
 
 ## RTX 6000 Ada · Agent-guided Extended
 
-[测量流程、选核试错与 36 点复算代码](https://github.com/Yunyi-06/roofline-dashboard/blob/a32b10d61c70ff01bd4a53d295dec4ac20af9ba0/l1_autotune/docs/ada-agent-guided.md)
+[测量流程、选核试错与 36 点复算代码](https://github.com/Yunyi-06/roofline-dashboard/blob/3b0efe330f63c76800156a7a0aa6a498415e19d4/l1_autotune/docs/ada-agent-guided.md)
 
-2026-12-20 的 36 个点来自同一轮 Loose 选型。Meta-Llama-3-8B 在 WikiText-2 上以 B1 运行，Prefill 2048 个 token，沿用 KV 缓存连续 Decode 两步。工作区为 256 MiB。启动前 GPU 连续空闲 5 分钟，发现、补搜、竞争和回放共 281 次进程采样，未观测到其他计算进程占用 SM。
+2026-12-20 的 36 个点来自同一轮 Loose 选型。Meta-Llama-3-8B 在 WikiText-2 上以 B1 运行，Prefill 2048 个 token，沿用 KV 缓存连续 Decode 两步。工作区为 256 MiB。
 
 每种精度有 9 个点。两个方阵取 21 轮独立决赛时延的中位数。其余 7 点来自冻结选型后的 7 轮模型回放。Prefill 取 Q、O、Gate、Down 各 224 个区间，Decode 取 Q 的 448 个区间。两个 Linear Core 分别累计每步 225 次裸 GEMM 的时间，Decode 在同一轮内先对两步取平均。投影点和汇总点共用样本。
 
