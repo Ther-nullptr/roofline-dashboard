@@ -2235,6 +2235,19 @@
           "source": "https://www.nvidia.com/en-us/design-visualization/rtx-6000/"
         }
       },
+      "measurement": {
+        "date": "2026-12-20",
+        "model": "Meta-Llama-3-8B",
+        "dataset": "WikiText-2",
+        "batch": 1,
+        "prefill": 2048,
+        "decode_steps": 2,
+        "search": "agent_guided_extended",
+        "profile": "Loose",
+        "workspace_mib": 256,
+        "mode": "diagnostic",
+        "statistic": "p50"
+      },
       "operators": {
         "BF16": [
           {
@@ -2247,8 +2260,32 @@
             "shape": "4096×4096×4096",
             "evidence_kind": "calibration",
             "ai": 1365.3333333333333,
-            "tflops": 124.26647729331397,
-            "scope": "prepacked_gemm_only"
+            "tflops": 125.3712191813025,
+            "scope": "prepacked_raw_gemm",
+            "statistic": "final_p50",
+            "samples": 21,
+            "p50_ms": 1.0962560176849365,
+            "mean_tflops": 125.34355381963353,
+            "max_tflops": 125.41881691074565,
+            "ops": 137438953472,
+            "operand_bytes": 100663296,
+            "output_dtype": "BF16",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_bf16_s16816gemm_bf16_128x128_32x3_tn_align8",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                32
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_bf16_square_8192",
@@ -2260,8 +2297,27 @@
             "shape": "8192×8192×8192",
             "evidence_kind": "calibration",
             "ai": 2730.6666666666665,
-            "tflops": 125.58906922000152,
-            "scope": "prepacked_gemm_only"
+            "tflops": 128.80394153565834,
+            "scope": "prepacked_raw_gemm",
+            "statistic": "final_p50",
+            "samples": 21,
+            "p50_ms": 8.536319732666016,
+            "mean_tflops": 128.79844773941764,
+            "max_tflops": 128.82083752506446,
+            "ops": 1099511627776,
+            "operand_bytes": 402653184,
+            "output_dtype": "BF16",
+            "backend": "cublaslt",
+            "candidate_source": "capability_enumeration",
+            "parameters": {
+              "algo": 21,
+              "tile_id": 20,
+              "stages_id": 10,
+              "split": 1,
+              "reduction": 0,
+              "swizzle": 0,
+              "custom_option": 0
+            }
           },
           {
             "id": "ada_bf16_prefill_q",
@@ -2273,8 +2329,32 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1024.0,
-            "tflops": 113.82230647083684,
-            "scope": "prepacked_gemm_only"
+            "tflops": 121.59468252365556,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.5651519894599915,
+            "mean_tflops": 121.50309093208725,
+            "max_tflops": 121.74633776305251,
+            "ops": 68719476736,
+            "operand_bytes": 67108864,
+            "output_dtype": "BF16",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_bf16_s16816gemm_bf16_128x256_32x3_tn_align8",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                32
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_bf16_prefill_o",
@@ -2286,8 +2366,32 @@
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
             "ai": 1024.0,
-            "tflops": 113.81449895623726,
-            "scope": "prepacked_gemm_only"
+            "tflops": 121.46400370999785,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.5657600164413452,
+            "mean_tflops": 121.46949961910629,
+            "max_tflops": 121.65668053100445,
+            "ops": 68719476736,
+            "operand_bytes": 67108864,
+            "output_dtype": "BF16",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_bf16_s16816gemm_bf16_128x256_32x3_tn_align8",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                32
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_bf16_prefill_gate",
@@ -2299,8 +2403,32 @@
             "shape": "2048×14336×4096",
             "evidence_kind": "l1",
             "ai": 1246.608695652174,
-            "tflops": 120.00970973897462,
-            "scope": "prepacked_gemm_only"
+            "tflops": 125.5272086772244,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 1.9160640239715576,
+            "mean_tflops": 125.52626880390054,
+            "max_tflops": 125.56915331545251,
+            "ops": 240518168576,
+            "operand_bytes": 192937984,
+            "output_dtype": "BF16",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_bf16_s16816gemm_bf16_128x256_32x3_tn_align8",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                32
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_bf16_prefill_down",
@@ -2312,8 +2440,32 @@
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
             "ai": 1246.608695652174,
-            "tflops": 117.00957499626503,
-            "scope": "prepacked_gemm_only"
+            "tflops": 127.83184041229705,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 1.8815200328826904,
+            "mean_tflops": 127.8309233434169,
+            "max_tflops": 127.88513083278029,
+            "ops": 240518168576,
+            "operand_bytes": 192937984,
+            "output_dtype": "BF16",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_bf16_s16816gemm_bf16_128x256_32x3_tn_align8",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                32
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_bf16_decode_q",
@@ -2325,8 +2477,27 @@
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
             "ai": 0.9995119570522206,
-            "tflops": 0.579212340980554,
-            "scope": "prepacked_gemm_only"
+            "tflops": 0.7744283895488091,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 448,
+            "p50_ms": 0.043327998369932175,
+            "mean_tflops": 0.7643010789399324,
+            "max_tflops": 0.7889962428019803,
+            "ops": 33554432,
+            "operand_bytes": 33570816,
+            "output_dtype": "BF16",
+            "backend": "cublaslt",
+            "candidate_source": "upstream",
+            "parameters": {
+              "algo": 13,
+              "tile_id": 0,
+              "stages_id": 0,
+              "split": 1,
+              "reduction": 0,
+              "swizzle": 0,
+              "custom_option": 75
+            }
           },
           {
             "id": "ada_bf16_prefill_linear_core",
@@ -2336,9 +2507,23 @@
             "shape": "M=2048 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 1110.3566710108548,
-            "tflops": 68.59564070358837,
-            "scope": "live_linear_cuda_event_sum",
-            "shared": true
+            "tflops": 124.13392604432244,
+            "scope": "in_model_raw_gemm_sum",
+            "statistic": "replay_p50",
+            "samples": 7,
+            "p50_ms": 230.30249591171741,
+            "mean_tflops": 124.13408135931299,
+            "max_tflops": 124.13939385709092,
+            "ops": 28588352995328,
+            "operand_bytes": 25746999808,
+            "output_dtype": "BF16",
+            "backend": "cublaslt×1 cutlass×224",
+            "parameters": {
+              "calls_per_step": {
+                "cutlass": 224,
+                "cublaslt": 1
+              }
+            }
           },
           {
             "id": "ada_bf16_decode_linear_core",
@@ -2348,9 +2533,22 @@
             "shape": "M=1 · 225 Linear",
             "evidence_kind": "model_core",
             "ai": 0.9996331902501375,
-            "tflops": 0.6324747010370899,
-            "scope": "live_linear_cuda_event_sum",
-            "shared": true
+            "tflops": 0.8056572275293699,
+            "scope": "in_model_raw_gemm_sum",
+            "statistic": "replay_p50",
+            "samples": 7,
+            "p50_ms": 18.629904072266072,
+            "mean_tflops": 0.8039699754310922,
+            "max_tflops": 0.8064800768159971,
+            "ops": 15009316864,
+            "operand_bytes": 15014824448,
+            "output_dtype": "BF16",
+            "backend": "cublaslt×225",
+            "parameters": {
+              "calls_per_step": {
+                "cublaslt": 225
+              }
+            }
           }
         ],
         "FP8": [
@@ -2363,9 +2561,33 @@
             "k": 4096,
             "shape": "4096×4096×4096",
             "evidence_kind": "calibration",
-            "ai": 2047.0004880429478,
-            "tflops": 221.29326317764716,
-            "scope": "prepacked_gemm_only"
+            "ai": 1365.3333333333333,
+            "tflops": 241.64324920729055,
+            "scope": "prepacked_raw_gemm",
+            "statistic": "final_p50",
+            "samples": 21,
+            "p50_ms": 0.5687680244445801,
+            "mean_tflops": 241.76541618161025,
+            "max_tflops": 242.39331541929266,
+            "ops": 137438953472,
+            "operand_bytes": 100663296,
+            "output_dtype": "FP32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_s16832fastaccumgemm_e4m3_128x128_64x3_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                64
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": true
+            }
           },
           {
             "id": "ada_fp8_square_8192",
@@ -2376,9 +2598,29 @@
             "k": 8192,
             "shape": "8192×8192×8192",
             "evidence_kind": "calibration",
-            "ai": 4095.000244081035,
-            "tflops": 255.29896075219293,
-            "scope": "prepacked_gemm_only"
+            "ai": 2730.6666666666665,
+            "tflops": 256.8280433899304,
+            "scope": "prepacked_raw_gemm",
+            "statistic": "final_p50",
+            "samples": 21,
+            "p50_ms": 4.2811198234558105,
+            "mean_tflops": 256.77033247832344,
+            "max_tflops": 256.9720974846106,
+            "ops": 1099511627776,
+            "operand_bytes": 402653184,
+            "output_dtype": "FP32",
+            "backend": "cublaslt",
+            "candidate_source": "upstream",
+            "parameters": {
+              "algo": 60,
+              "tile_id": 20,
+              "stages_id": 15,
+              "split": 1,
+              "reduction": 0,
+              "swizzle": 1,
+              "custom_option": 0,
+              "fast_accum": true
+            }
           },
           {
             "id": "ada_fp8_prefill_q",
@@ -2389,10 +2631,33 @@
             "k": 4096,
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
-            "ai": 1637.4405621706032,
-            "tflops": 194.212033575679,
-            "scope": "prepacked_gemm_only",
-            "shared": true
+            "ai": 1170.2857142857142,
+            "tflops": 220.70746528394082,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.3113600015640259,
+            "mean_tflops": 220.44443512864623,
+            "max_tflops": 221.16206703102645,
+            "ops": 68719476736,
+            "operand_bytes": 58720256,
+            "output_dtype": "FP32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_s16832fastaccumgemm_e4m3_128x256_64x3_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                64
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": true
+            }
           },
           {
             "id": "ada_fp8_prefill_o",
@@ -2403,10 +2668,33 @@
             "k": 4096,
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
-            "ai": 1637.4405621706032,
-            "tflops": 221.58927619472684,
-            "scope": "prepacked_gemm_only",
-            "shared": true
+            "ai": 1170.2857142857142,
+            "tflops": 220.66211843488557,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.31142398715019226,
+            "mean_tflops": 220.65133850760807,
+            "max_tflops": 221.16206703102645,
+            "ops": 68719476736,
+            "operand_bytes": 58720256,
+            "output_dtype": "FP32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_s16832fastaccumgemm_e4m3_128x256_64x3_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                64
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": true
+            }
           },
           {
             "id": "ada_fp8_prefill_gate",
@@ -2417,9 +2705,33 @@
             "k": 4096,
             "shape": "2048×14336×4096",
             "evidence_kind": "l1",
-            "ai": 1910.4716293597085,
-            "tflops": 213.17588410760715,
-            "scope": "prepacked_gemm_only"
+            "ai": 1303.2727272727273,
+            "tflops": 231.75952034051323,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 1.0377919673919678,
+            "mean_tflops": 231.4565946893957,
+            "max_tflops": 232.13170412574038,
+            "ops": 240518168576,
+            "operand_bytes": 184549376,
+            "output_dtype": "FP32",
+            "backend": "cutlass",
+            "candidate_source": "upstream",
+            "kernel": "cutlass_tensorop_s16832fastaccumgemm_e4m3_128x128_64x3_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                64
+              ],
+              "stages": 3,
+              "compile_swizzle": "Identity8",
+              "split": 2,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": true
+            }
           },
           {
             "id": "ada_fp8_prefill_down",
@@ -2430,9 +2742,33 @@
             "k": 14336,
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
-            "ai": 2293.2225259704755,
-            "tflops": 207.1090202860952,
-            "scope": "prepacked_gemm_only"
+            "ai": 1977.3793103448277,
+            "tflops": 247.1212451302816,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.9732800126075745,
+            "mean_tflops": 247.13390733982786,
+            "max_tflops": 247.4711222304768,
+            "ops": 240518168576,
+            "operand_bytes": 121634816,
+            "output_dtype": "FP32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_s16832fastaccumgemm_e4m3_128x256_64x3_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                64
+              ],
+              "stages": 3,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": true
+            }
           },
           {
             "id": "ada_fp8_decode_q",
@@ -2443,9 +2779,28 @@
             "k": 4096,
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
-            "ai": 1.996587387328206,
-            "tflops": 0.9739610378891904,
-            "scope": "prepacked_gemm_only"
+            "ai": 1.9975615703486955,
+            "tflops": 1.000549668604107,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 448,
+            "p50_ms": 0.033535998314619064,
+            "mean_tflops": 0.9855614843611444,
+            "max_tflops": 1.0843598433294195,
+            "ops": 33554432,
+            "operand_bytes": 16797696,
+            "output_dtype": "FP32",
+            "backend": "cublaslt",
+            "candidate_source": "upstream",
+            "parameters": {
+              "algo": 35,
+              "tile_id": 13,
+              "stages_id": 17,
+              "split": 1,
+              "reduction": 0,
+              "swizzle": 1,
+              "custom_option": 0
+            }
           },
           {
             "id": "ada_fp8_prefill_linear_core",
@@ -2454,9 +2809,24 @@
             "m": 2048,
             "shape": "M=2048 · 225 Linear",
             "evidence_kind": "model_core",
-            "ai": 1820.9079975912653,
-            "tflops": 203.72743812370422,
-            "scope": "live_linear_cuda_event_sum"
+            "ai": 1340.3135050168055,
+            "tflops": 230.94303244041149,
+            "scope": "in_model_raw_gemm_sum",
+            "statistic": "replay_p50",
+            "samples": 7,
+            "p50_ms": 123.78963198512793,
+            "mean_tflops": 230.8360141002361,
+            "max_tflops": 230.98035065273822,
+            "ops": 28588352995328,
+            "operand_bytes": 21329601536,
+            "output_dtype": "FP32",
+            "backend": "cublaslt×64 cutlass×161",
+            "parameters": {
+              "calls_per_step": {
+                "cutlass": 161,
+                "cublaslt": 64
+              }
+            }
           },
           {
             "id": "ada_fp8_decode_linear_core",
@@ -2465,9 +2835,24 @@
             "m": 1,
             "shape": "M=1 · 225 Linear",
             "evidence_kind": "model_core",
-            "ai": 1.9972648463188098,
-            "tflops": 1.0474218871529577,
-            "scope": "live_linear_cuda_event_sum"
+            "ai": 1.9980651225179307,
+            "tflops": 1.179206437358121,
+            "scope": "in_model_raw_gemm_sum",
+            "statistic": "replay_p50",
+            "samples": 7,
+            "p50_ms": 12.72831998579204,
+            "mean_tflops": 1.1778823722584113,
+            "max_tflops": 1.1959386294829146,
+            "ops": 15009316864,
+            "operand_bytes": 7511925760,
+            "output_dtype": "FP32",
+            "backend": "cublaslt×64 cutlass×161",
+            "parameters": {
+              "calls_per_step": {
+                "cutlass": 161,
+                "cublaslt": 64
+              }
+            }
           }
         ],
         "INT8": [
@@ -2480,9 +2865,33 @@
             "k": 4096,
             "shape": "4096×4096×4096",
             "evidence_kind": "calibration",
-            "ai": 2047.0004880429478,
-            "tflops": 226.24995569205564,
-            "scope": "prepacked_gemm_only"
+            "ai": 1365.3333333333333,
+            "tflops": 238.29157995425172,
+            "scope": "prepacked_raw_gemm",
+            "statistic": "final_p50",
+            "samples": 21,
+            "p50_ms": 0.5767679810523987,
+            "mean_tflops": 238.25468157046976,
+            "max_tflops": 238.67559451593522,
+            "ops": 137438953472,
+            "operand_bytes": 100663296,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8816gemm_s8_128x128_64x2_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                64
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int8_square_8192",
@@ -2493,9 +2902,33 @@
             "k": 8192,
             "shape": "8192×8192×8192",
             "evidence_kind": "calibration",
-            "ai": 4095.000244081035,
-            "tflops": 240.97659873603124,
-            "scope": "prepacked_gemm_only"
+            "ai": 2730.6666666666665,
+            "tflops": 252.3074970315407,
+            "scope": "prepacked_raw_gemm",
+            "statistic": "final_p50",
+            "samples": 21,
+            "p50_ms": 4.357823848724365,
+            "mean_tflops": 252.31325687623186,
+            "max_tflops": 252.49476105741118,
+            "ops": 1099511627776,
+            "operand_bytes": 402653184,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8816gemm_s8_128x128_64x2_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                64
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int8_prefill_q",
@@ -2506,9 +2939,33 @@
             "k": 4096,
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
-            "ai": 1637.4405621706032,
-            "tflops": 221.06856799987278,
-            "scope": "prepacked_gemm_only"
+            "ai": 1170.2857142857142,
+            "tflops": 223.39370436526042,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.3076159954071045,
+            "mean_tflops": 223.02853479956042,
+            "max_tflops": 223.85945108116564,
+            "ops": 68719476736,
+            "operand_bytes": 58720256,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8816gemm_s8_128x256_64x2_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                64
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int8_prefill_o",
@@ -2519,10 +2976,33 @@
             "k": 4096,
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
-            "ai": 1637.4405621706032,
-            "tflops": 221.37465220880765,
-            "scope": "prepacked_gemm_only",
-            "shared": true
+            "ai": 1170.2857142857142,
+            "tflops": 223.25434721722917,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.3078080117702484,
+            "mean_tflops": 223.25602987964604,
+            "max_tflops": 223.83611219453965,
+            "ops": 68719476736,
+            "operand_bytes": 58720256,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8816gemm_s8_128x256_64x2_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                64
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int8_prefill_gate",
@@ -2533,9 +3013,33 @@
             "k": 4096,
             "shape": "2048×14336×4096",
             "evidence_kind": "l1",
-            "ai": 1910.4716293597085,
-            "tflops": 230.2543631548194,
-            "scope": "prepacked_gemm_only"
+            "ai": 1303.2727272727273,
+            "tflops": 238.07267980439627,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 1.0102720260620117,
+            "mean_tflops": 238.05626729339633,
+            "max_tflops": 238.41251452988294,
+            "ops": 240518168576,
+            "operand_bytes": 184549376,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8816gemm_s8_128x128_64x2_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                64
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int8_prefill_down",
@@ -2546,9 +3050,33 @@
             "k": 14336,
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
-            "ai": 2293.2225259704755,
-            "tflops": 247.29209425139086,
-            "scope": "prepacked_gemm_only"
+            "ai": 1977.3793103448277,
+            "tflops": 247.6097036061904,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.9713600277900696,
+            "mean_tflops": 247.61375038280653,
+            "max_tflops": 247.95278419910403,
+            "ops": 240518168576,
+            "operand_bytes": 121634816,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8816gemm_s8_128x256_64x2_tn_align16",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                64
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int8_decode_q",
@@ -2559,9 +3087,28 @@
             "k": 4096,
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
-            "ai": 1.996587387328206,
-            "tflops": 1.0012367769278645,
-            "scope": "prepacked_gemm_only"
+            "ai": 1.9975615703486955,
+            "tflops": 1.0121390231294543,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 448,
+            "p50_ms": 0.03315199911594391,
+            "mean_tflops": 0.9940309379447945,
+            "max_tflops": 1.0810061926039896,
+            "ops": 33554432,
+            "operand_bytes": 16797696,
+            "output_dtype": "INT32",
+            "backend": "cublaslt",
+            "candidate_source": "capability_enumeration",
+            "parameters": {
+              "algo": 21,
+              "tile_id": 15,
+              "stages_id": 23,
+              "split": 1,
+              "reduction": 0,
+              "swizzle": 0,
+              "custom_option": 0
+            }
           },
           {
             "id": "ada_int8_prefill_linear_core",
@@ -2570,9 +3117,24 @@
             "m": 2048,
             "shape": "M=2048 · 225 Linear",
             "evidence_kind": "model_core",
-            "ai": 1820.9079975912653,
-            "tflops": 230.14251893248098,
-            "scope": "live_linear_cuda_event_sum"
+            "ai": 1340.3135050168055,
+            "tflops": 235.33407233138362,
+            "scope": "in_model_raw_gemm_sum",
+            "statistic": "replay_p50",
+            "samples": 7,
+            "p50_ms": 121.47987204790115,
+            "mean_tflops": 235.32834332214483,
+            "max_tflops": 235.34603747385341,
+            "ops": 28588352995328,
+            "operand_bytes": 21329601536,
+            "output_dtype": "INT32",
+            "backend": "cublaslt×65 cutlass×160",
+            "parameters": {
+              "calls_per_step": {
+                "cutlass": 160,
+                "cublaslt": 65
+              }
+            }
           },
           {
             "id": "ada_int8_decode_linear_core",
@@ -2581,9 +3143,24 @@
             "m": 1,
             "shape": "M=1 · 225 Linear",
             "evidence_kind": "model_core",
-            "ai": 1.9972648463188098,
-            "tflops": 1.1046953254627656,
-            "scope": "live_linear_cuda_event_sum"
+            "ai": 1.9980651225179307,
+            "tflops": 1.2275238285747043,
+            "scope": "in_model_raw_gemm_sum",
+            "statistic": "replay_p50",
+            "samples": 7,
+            "p50_ms": 12.227312020026147,
+            "mean_tflops": 1.2198893065480754,
+            "max_tflops": 1.23152358887196,
+            "ops": 15009316864,
+            "operand_bytes": 7511925760,
+            "output_dtype": "INT32",
+            "backend": "cublaslt×161 cutlass×64",
+            "parameters": {
+              "calls_per_step": {
+                "cublaslt": 161,
+                "cutlass": 64
+              }
+            }
           }
         ],
         "INT4": [
@@ -2596,9 +3173,33 @@
             "k": 4096,
             "shape": "4096×4096×4096",
             "evidence_kind": "calibration",
-            "ai": 2728.8900455432663,
-            "tflops": 413.5239559792985,
-            "scope": "prepacked_gemm_only"
+            "ai": 1638.4,
+            "tflops": 445.9986706581741,
+            "scope": "prepacked_raw_gemm",
+            "statistic": "final_p50",
+            "samples": 21,
+            "p50_ms": 0.3081600069999695,
+            "mean_tflops": 444.93220319886075,
+            "max_tflops": 447.15954059542474,
+            "ops": 137438953472,
+            "operand_bytes": 83886080,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8832gemm_s4_128x128_128x2_tn_align32",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                128
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int4_square_8192",
@@ -2609,9 +3210,33 @@
             "k": 8192,
             "shape": "8192×8192×8192",
             "evidence_kind": "calibration",
-            "ai": 5459.55613407094,
-            "tflops": 474.5502828934893,
-            "scope": "prepacked_gemm_only"
+            "ai": 3276.8,
+            "tflops": 488.9604280272059,
+            "scope": "prepacked_raw_gemm",
+            "statistic": "final_p50",
+            "samples": 21,
+            "p50_ms": 2.2486720085144043,
+            "mean_tflops": 488.927413682673,
+            "max_tflops": 489.39920336976076,
+            "ops": 1099511627776,
+            "operand_bytes": 335544320,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8832gemm_s4_128x128_128x2_tn_align32",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                128
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int4_prefill_q",
@@ -2622,9 +3247,33 @@
             "k": 4096,
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
-            "ai": 2338.613883468079,
-            "tflops": 405.73248212592483,
-            "scope": "prepacked_gemm_only"
+            "ai": 1489.4545454545455,
+            "tflops": 400.1646599160506,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.1717280000448227,
+            "mean_tflops": 398.77106549277516,
+            "max_tflops": 401.6240247459209,
+            "ops": 68719476736,
+            "operand_bytes": 46137344,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8832gemm_s4_128x128_128x2_tn_align32",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                128
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int4_prefill_o",
@@ -2635,10 +3284,33 @@
             "k": 4096,
             "shape": "2048×4096×4096",
             "evidence_kind": "l1",
-            "ai": 2338.613883468079,
-            "tflops": 406.3247596153323,
-            "scope": "prepacked_gemm_only",
-            "shared": true
+            "ai": 1489.4545454545455,
+            "tflops": 400.12737084687865,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.17174400389194489,
+            "mean_tflops": 400.05156003991004,
+            "max_tflops": 401.6240247459209,
+            "ops": 68719476736,
+            "operand_bytes": 46137344,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8832gemm_s4_128x128_128x2_tn_align32",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                128
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int4_prefill_gate",
@@ -2649,9 +3321,33 @@
             "k": 4096,
             "shape": "2048×14336×4096",
             "evidence_kind": "l1",
-            "ai": 2604.69552874379,
-            "tflops": 426.5863693356191,
-            "scope": "prepacked_gemm_only"
+            "ai": 1592.888888888889,
+            "tflops": 453.6298441111301,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.5302079916000366,
+            "mean_tflops": 453.6264401811667,
+            "max_tflops": 454.72763179056835,
+            "ops": 240518168576,
+            "operand_bytes": 150994944,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8832gemm_s4_128x128_128x2_tn_align32",
+            "parameters": {
+              "tile": [
+                128,
+                128,
+                128
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int4_prefill_down",
@@ -2662,9 +3358,33 @@
             "k": 14336,
             "shape": "2048×4096×14336",
             "evidence_kind": "l1",
-            "ai": 3953.161168708765,
-            "tflops": 472.3134409613648,
-            "scope": "prepacked_gemm_only"
+            "ai": 3099.675675675676,
+            "tflops": 476.85528789094656,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 224,
+            "p50_ms": 0.5043839812278748,
+            "mean_tflops": 476.85266622779454,
+            "max_tflops": 477.37010681538385,
+            "ops": 240518168576,
+            "operand_bytes": 77594624,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_stream_k_tensorop_i8832gemm_s4_128x256_128x2_tn_align32",
+            "parameters": {
+              "tile": [
+                128,
+                256,
+                128
+              ],
+              "stages": 2,
+              "compile_swizzle": "StreamK",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int4_decode_q",
@@ -2675,9 +3395,33 @@
             "k": 4096,
             "shape": "1×4096×4096",
             "evidence_kind": "l1",
-            "ai": 3.9873429574642945,
-            "tflops": 1.534385509595185,
-            "scope": "prepacked_gemm_only"
+            "ai": 3.9912302070645556,
+            "tflops": 1.1702856982338188,
+            "scope": "in_model_raw_gemm",
+            "statistic": "replay_p50",
+            "samples": 448,
+            "p50_ms": 0.028672000393271446,
+            "mean_tflops": 1.1433615831039776,
+            "max_tflops": 1.2787511950836097,
+            "ops": 33554432,
+            "operand_bytes": 8407040,
+            "output_dtype": "INT32",
+            "backend": "cutlass",
+            "candidate_source": "official_template",
+            "kernel": "cutlass_identity4_tensorop_i16864gemm_s4_64x64_128x10_tn_align32",
+            "parameters": {
+              "tile": [
+                64,
+                64,
+                128
+              ],
+              "stages": 10,
+              "compile_swizzle": "Identity4",
+              "split": 1,
+              "parallel": false,
+              "transpose": true,
+              "fast_accum": false
+            }
           },
           {
             "id": "ada_int4_prefill_linear_core",
@@ -2686,9 +3430,23 @@
             "m": 2048,
             "shape": "M=2048 · 225 Linear",
             "evidence_kind": "model_core",
-            "ai": 2678.654574209619,
-            "tflops": 427.53519628363665,
-            "scope": "live_linear_cuda_event_sum"
+            "ai": 1753.6497982207293,
+            "tflops": 442.4799433237288,
+            "scope": "in_model_raw_gemm_sum",
+            "statistic": "replay_p50",
+            "samples": 7,
+            "p50_ms": 64.6093759201467,
+            "mean_tflops": 442.46777034314505,
+            "max_tflops": 442.50887433492613,
+            "ops": 28588352995328,
+            "operand_bytes": 16302201856,
+            "output_dtype": "INT32",
+            "backend": "cutlass×225",
+            "parameters": {
+              "calls_per_step": {
+                "cutlass": 225
+              }
+            }
           },
           {
             "id": "ada_int4_decode_linear_core",
@@ -2697,9 +3455,23 @@
             "m": 1,
             "shape": "M=1 · 225 Linear",
             "evidence_kind": "model_core",
-            "ai": 3.989736673443602,
-            "tflops": 1.7821999601895766,
-            "scope": "live_linear_cuda_event_sum"
+            "ai": 3.992931377866452,
+            "tflops": 1.7962666679984804,
+            "scope": "in_model_raw_gemm_sum",
+            "statistic": "replay_p50",
+            "samples": 7,
+            "p50_ms": 8.355839993804693,
+            "mean_tflops": 1.774044047828775,
+            "max_tflops": 1.8149956241275154,
+            "ops": 15009316864,
+            "operand_bytes": 3758971904,
+            "output_dtype": "INT32",
+            "backend": "cutlass×225",
+            "parameters": {
+              "calls_per_step": {
+                "cutlass": 225
+              }
+            }
           }
         ]
       },
