@@ -10,7 +10,7 @@ def strict_policy(policy, precision=None):
         return dict(policy, relative_l2=policy["bf16_strict_relative_l2"], peak=policy["bf16_strict_peak"])
     if "strict_relative_l2" in policy:
         return dict(policy, relative_l2=policy["strict_relative_l2"], peak=policy["strict_peak"])
-    # Schema 10 registered only FP8 thresholds.
+    # Legacy records registered only FP8 thresholds.
     return dict(policy, relative_l2=policy["fp8_strict_l2"], peak=policy["fp8_strict_peak"])
 
 

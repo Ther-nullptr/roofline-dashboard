@@ -98,7 +98,7 @@ def _valid_series(values, count):
 
 
 def check_measurement(timing, ids, stage, phase, policy):
-    """Read pre-schema-9 archived paired measurements, including their probes."""
+    """Read legacy paired measurements, including their probes."""
     mode = "l2_sweep" if phase == "decode" else "warm_anchor"
     probes = policy["warmup"] if stage == "screen" else policy["formal"]
     series = timing.get("samples_ms") if isinstance(timing, dict) else None

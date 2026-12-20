@@ -1,4 +1,4 @@
-"""Schema 9. Numerical cases also run on CPU if PyTorch is available."""
+"""Numerical cases also run on CPU if PyTorch is available."""
 import unittest
 from pathlib import Path
 from unittest.mock import patch
