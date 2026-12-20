@@ -1,6 +1,6 @@
 # 从真实前向到 Ada 的 36 个 Roofline 点
 
-[看板与逐点结果](https://github.com/Ther-nullptr/roofline-dashboard/pull/9) · [看板数据](https://github.com/Ther-nullptr/roofline-dashboard/blob/refs/pull/9/head/backend/roofline.json) · [使用说明](../README.md)
+[看板与逐点结果](https://github.com/Ther-nullptr/roofline-dashboard/pull/9) · [看板数据](https://raw.githubusercontent.com/Ther-nullptr/roofline-dashboard/refs/pull/9/head/backend/roofline.json) · [使用说明](../README.md)
 
 RTX 6000 Ada 的 36 个点均来自同一轮 **Agent-guided Extended / Loose** 实测。Agent 做两次决定，先定范围和预算，再根据工具反馈决定补搜。工具负责找实现，程序用相同输入验数、计时和选优。看板保留了本轮的全部升降。
 
@@ -59,7 +59,7 @@ RTX 6000 Ada 的 36 个点均来自同一轮 **Agent-guided Extended / Loose** �
 
 Ada 的 36 个点取自 **Loose**，逐点 Roofline 达成率的算术平均为 **82.14%**。例如 BF16 4096³ 的运算量是 `2 × 4096³`，P50 为 1.096256 ms，换算为 125.37 TFLOP/s。计算峰值按本轮 SM 频率众数 915 MHz 与参考 2505 MHz 的比例折算，得到 133.03 TFLOP/s。该点受算力限制，达成率约 94.2%。带宽保持 960 GB/s，INT4 计算峰值为推导值。
 
-在包含本轮 [看板数据](https://github.com/Ther-nullptr/roofline-dashboard/blob/refs/pull/9/head/backend/roofline.json) 的仓库根目录运行下面的代码，可以从逻辑字节和时延重新计算各点。浮点列单位是 TFLOP/s，整数列单位是 TOPS。
+在包含本轮 [看板数据](https://raw.githubusercontent.com/Ther-nullptr/roofline-dashboard/refs/pull/9/head/backend/roofline.json) 的仓库根目录运行下面的代码，可以从逻辑字节和时延重新计算各点。浮点列单位是 TFLOP/s，整数列单位是 TOPS。
 
 ```python
 import json
