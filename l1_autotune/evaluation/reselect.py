@@ -56,7 +56,7 @@ def inherit(reg):
                 continue
             f = state["formal"][key]
             if f.get("backfills"):
-                # A schema 13 source has already adjudicated this exact profile pair.
+                # The source already adjudicated this profile pair.
                 continue
             # Older qualifiers keyed Lt provenance globally. Resolve only identical tokens.
             if lt is not None:

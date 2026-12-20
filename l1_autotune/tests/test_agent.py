@@ -306,7 +306,7 @@ class PolicyTests(unittest.TestCase):
                            schedule_variant=True, compile_swizzle="Identity2", level="P1", library_sha256="lib1")
         impl = dict(backend="cutlass", source="official_template", config=variant_cfg,
                     files=["lib.so"], sha256={"lib.so": "lib1"}, workspace=0)
-        # Archived schema 8 could opt into schedule variants in one phase.
+        # This archived policy enabled schedule variants for one phase.
         cut_opts["decode"]["schedule_extensions"] = True
         reg_audit = dict(config=applied, schema=8,
                          environment={"tools": {"cutlass": {"library_sha256": "lib1",

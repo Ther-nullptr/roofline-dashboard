@@ -132,7 +132,7 @@ def relation(left, right, tie, *, legacy=False):
     return 1 if lo > 0 else -1
 
 
-# Historical decisions below are only used for reading schema 1–8.
+# These historical decisions are only used when reading legacy runs.
 def select_winner(formal, op, policy):
     """Only the formal comparison ranks candidates. A replay cannot promote a loser."""
     trial, base = formal["timing"], formal["baseline"]

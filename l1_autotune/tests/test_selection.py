@@ -448,7 +448,7 @@ class SelectionTests(unittest.TestCase):
             inc.mkdir(parents=True)
             (root / "include").mkdir()
             (root / "tools/util/include").mkdir(parents=True)
-            # Match real CUTLASS 3.5.1 / 4.4.2 header split:
+            # Mirror the CUTLASS header layout used by the catalog.
             # library.h has arguments, descriptions.h has TileDescription, types.h has NumericTypeID::kFE4M3.
             (inc / "library.h").write_text("struct GemmUniversalArguments { int split_k_slices; };\n")
             (inc / "descriptions.h").write_text("struct TileDescription { GemmCoord cluster_shape; };\n")

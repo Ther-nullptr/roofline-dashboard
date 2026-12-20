@@ -1,28 +1,28 @@
 # 从真实前向到 Ada 的 36 个 Roofline 点
 
-[看板数据和逐点结果](https://github.com/Ther-nullptr/roofline-dashboard/pull/9) · [固定版本的 JSON](https://github.com/Yunyi-06/roofline-dashboard/blob/89ec2e544a75ccd573ebdfc2e82b3a8627ce5ec9/backend/roofline.json) · [本分支使用说明](../README.md)
+[看板与逐点结果](https://github.com/Ther-nullptr/roofline-dashboard/pull/9) · [看板数据](https://github.com/Ther-nullptr/roofline-dashboard/blob/refs/pull/9/head/backend/roofline.json) · [使用说明](../README.md)
 
-RTX 6000 Ada 的 36 个点均来自 2026-12-20 同一轮 **Agent-guided Extended / Loose** 实测。Agent 做两次决定，先定范围和预算，再根据工具反馈决定补搜。工具负责找实现，程序用相同输入验数、计时和选优。看板保留了本轮的全部升降。
+RTX 6000 Ada 的 36 个点均来自同一轮 **Agent-guided Extended / Loose** 实测。Agent 做两次决定，先定范围和预算，再根据工具反馈决定补搜。工具负责找实现，程序用相同输入验数、计时和选优。看板保留了本轮的全部升降。
 
-## 先分清两个版本
+## 两种调优流程
 
-| 环节 | 本分支可运行的 schema 13 | 本次分阶段实验 schema 16 |
+| 环节 | 本分支的单次运行 | 本次 Ada 分阶段实验 |
 | --- | --- | --- |
 | 决策时机 | 启动前指定搜索范围，`run` 执行 | `discover` 完成后审查一次，`compete` 执行增量补搜并冻结候选 |
 | 矩阵提名 | 每工具每档按工具排名找首个逐调用合格者 | 所有工具合并短测，各档按全局排名寻找两个逐调用合格者 |
 | 矩阵决赛 | 多候选交错测 21 轮，单候选测 7 次 | 合并去重后统一测 21 轮，单候选相同 |
 
-下面记录 schema 16 的测量方法和复盘。运行本分支请用 [README 中的命令](../README.md)。文末的复算示例只需要看板 JSON。
+下文记录分阶段实验。运行本分支请用 [README 中的命令](../README.md)。复算看板读数只需要公开的 JSON。
 
 ## 1. 确定测量对象
 
-- **环境**　RTX 6000 Ada 有 142 个 SM、96 MiB L2。每个问题的工作区上限为 256 MiB。记录的运行环境为 PyTorch 2.7.1+cu126、CUDA Runtime 12.6、cuBLASLt 120604、nvcc 12.8.93、CUTLASS 3.5.1、Triton 3.3.1。
+- **硬件与预算**　RTX 6000 Ada 有 142 个 SM、96 MiB L2。每个问题的工作区上限为 256 MiB。
 - **输入**　用 Meta-Llama-3-8B 和 WikiText-2，批量为 1，文本偏移参数为 3072。Prefill 处理 2048 个 token，随后沿用 KV 缓存连续 Decode 两步。每步有 32 层 × 7 个线性投影和 1 个输出头，共 225 次 GEMM。输出头只算最后一个 token。
 - **分组**　阶段、形状、布局、数据类型、编码与工作区等条件相同的调用共用一个计算合同。每档精度有 Prefill 和 Decode 各 5 组（Q/O、K/V、Gate/Up、Down、Head），另加 4096³ 和 8192³ 两个标定方阵。四档精度共 48 个矩阵合同。加上编码等其他操作，两档误差标准各覆盖 93/93 个合同。
 
 ## 2. Agent 如何分配搜索预算
 
-`probe` 提供资源和实际工具版本，`inspect` 可以核对合同与工具适用性。Native 使用 CUTLASS Profiler 的已注册实例、cuBLASLt Heuristic 推荐和 Triton 上游配置。本轮显式开启 Extended，允许扩充官方模板实例、按 CustomFind 查询能力并扩展 Autotune 配置。
+`probe` 提供硬件资源与可用工具信息，`inspect` 可以核对合同与工具适用性。Native 使用 CUTLASS Profiler 的已注册实例、cuBLASLt Heuristic 推荐和 Triton 上游配置。本轮显式开启 Extended，允许扩充官方模板实例、按 CustomFind 查询能力并扩展 Autotune 配置。
 
 登记的搜索上限为 18 小时，给后续统一短测和逐调用验数预留 9 小时。单个物理问题的一次工具调用上限为 2 小时。等待审查的时间计入墙钟，单独记录，不占搜索预算。
 
@@ -59,7 +59,7 @@ RTX 6000 Ada 的 36 个点均来自 2026-12-20 同一轮 **Agent-guided Extended
 
 Ada 的 36 个点取自 **Loose**，逐点 Roofline 达成率的算术平均为 **82.14%**。例如 BF16 4096³ 的运算量是 `2 × 4096³`，P50 为 1.096256 ms，换算为 125.37 TFLOP/s。计算峰值按本轮 SM 频率众数 915 MHz 与参考 2505 MHz 的比例折算，得到 133.03 TFLOP/s。该点受算力限制，达成率约 94.2%。带宽保持 960 GB/s，INT4 计算峰值为推导值。
 
-在检出 [看板数据提交](https://github.com/Yunyi-06/roofline-dashboard/commit/89ec2e544a75ccd573ebdfc2e82b3a8627ce5ec9) 的仓库根目录运行下面的代码，可以从逻辑字节和时延重新计算各点。浮点列单位是 TFLOP/s，整数列单位是 TOPS。
+在包含本轮 [看板数据](https://github.com/Ther-nullptr/roofline-dashboard/blob/refs/pull/9/head/backend/roofline.json) 的仓库根目录运行下面的代码，可以从逻辑字节和时延重新计算各点。浮点列单位是 TFLOP/s，整数列单位是 TOPS。
 
 ```python
 import json
@@ -80,7 +80,7 @@ for dtype, points in ada["operators"].items():
 
 ## 5. 剪枝保留了哪些历史优胜配置
 
-候选池冻结后，按合同和实现标识将 12 月 18 日 Extended 的 48 个独立矩阵与本轮短测名单对齐。Strict 和 Loose 两档的 **48 个合同均保留了至少一个历史并列领先者**。
+候选池冻结后，按合同和实现标识将 历史 Extended 的 48 个独立矩阵与本轮短测名单对齐。Strict 和 Loose 两档的 **48 个合同均保留了至少一个历史并列领先者**。
 
 若只看上次最终选定的代表，两档各确认有 2 个被剪掉。FP8、INT4 的 Prefill Head 分别使用串行 Split-K 8、6，超出了本轮常规 Prefill 仅取 1、2 片的范围。输出头实际只有一行，后续可以按有效行数和网格大小分组。Strict 另有 2 项 cuBLASLt 配置标识变化，无法确认是否为同一实现。
 
@@ -88,10 +88,10 @@ for dtype, points in ada["operators"].items():
 
 | 对照 | 点数和口径 | Strict | Loose |
 | --- | --- | ---: | ---: |
-| 12 月 18 日 Extended 固定决赛池重选 | 36 个展示点 | +0.01% | +0.47% |
-| 12 月 18 日 Extended 单算子决赛 | 48 个独立矩阵 | −0.24% | −0.24% |
+| 历史 Extended 固定决赛池重选 | 36 个展示点 | +0.01% | +0.47% |
+| 历史 Extended 单算子决赛 | 48 个独立矩阵 | −0.24% | −0.24% |
 
-[原看板](https://github.com/Ther-nullptr/roofline-dashboard/blob/4602c3bf2a51e939b5285ea84096576243d4548e/backend/roofline.json) 汇集了历轮重放的最高汇总吞吐。换成同一轮 Loose P50 后，32 个点上升、4 个下降，几何平均变化为 **+6.84%**。例如 INT4 Decode-Q 从 1.5344 降到 1.1703 TOPS。统计量、部分输出类型与流量边界都发生过变化，这个数字只描述页面读数的变化。
+[原看板](https://github.com/Ther-nullptr/roofline-dashboard/pull/7) 汇集了历轮重放的最高汇总吞吐。换成同一轮 Loose P50 后，32 个点上升、4 个下降，几何平均变化为 **+6.84%**。例如 INT4 Decode-Q 从 1.5344 降到 1.1703 TOPS。统计量、部分输出类型与流量边界都发生过变化，这个数字只描述页面读数的变化。
 
 要评估 Agent 节省了多少搜索时间，还需在同一硬件、工具链、工作负载、总预算和计时协议下，独立重复固定 Extended 和分阶段 Extended。此次沿用已有历史对照。
 
@@ -100,6 +100,6 @@ for dtype, points in ada["operators"].items():
 | 遇到的问题 | 核对结果 | 对后续实验的影响 |
 | --- | --- | --- |
 | Ada 上 CUTLASS 并行 Split-K 有 18 次请求失败 | 虽有目标 GEMM，构建还缺配套的 FP32 中间输出和归约实例。补齐构建后，6 次 BF16 请求得到 765 个可绑定组合，最终无并行方案入选。 | 搜索前分别核对主算子、归约注册和工作区。可绑定与最终入选分开统计。 |
-| Thor 上 cuBLASLt Algo 67 枚举成本异常 | 33 组问题在 13.1 下做了 412,599,264 次 AlgoCheck，合法数为零。只换头文件仍复现。换到 13.4 运行库后，Tile 和 Stages 列表为空，仅检查 66 次，仍无合法项。 | 记录实际加载的运行库、检查次数、合法数和未完成游标。版本差异通过探测和预算处理，保留其他环境的搜索机会。 |
+| Thor 上 cuBLASLt Algo 67 枚举成本异常 | 同样的 33 组问题，首次做了 412,599,264 次 AlgoCheck，合法数为零。只换头文件仍复现。更换运行库后，Tile 和 Stages 列表为空，仅需检查 66 次，仍无合法项。 | 先核对实际加载的运行库和可枚举参数，再根据检查次数、合法数和剩余游标分配预算。 |
 | 两种 FP8 累加模式重复占用决赛席位 | Thor 运行库明确提示该选项无效，两组配置及工作区一致。两个 FP8 合同的 Lt Extended 短测从 5,138 项减至 2,569 项。Ada 缺少同等证据。 | 只在有实机证据的环境合并等价配置。 |
 | 独立 GEMM 合格，整表回放仍超差 | 早期 Ada FP8 Loose 在第 29 层 Q 投影上相对 L2 为 0.47888%，超过 0.45%。峰值误差 0.877953% 仍在 0.90% 内。 | [早期重选实验](https://github.com/Ther-nullptr/roofline-dashboard/pull/6#issuecomment-7847748972) 仅在原决赛池内补位，再验证完整前向。保留两项误差和真实回放，避免独立验数掩盖传播后的失败。 |

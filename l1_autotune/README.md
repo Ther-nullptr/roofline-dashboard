@@ -2,7 +2,7 @@
 
 `l1_autotune` 从 Meta-Llama-3-8B 的真实前向采集算子，用同一组输入比较候选实现，并在新进程中重放正式场赢家。部署时按所选误差档加载静态表。命令行和 Agent 共用 `python3 -B -m l1_autotune`，标准输出为 JSON，进度写入标准错误。
 
-**测量实例**　[从真实前向到 Ada 的 36 个 Roofline 点](docs/ada-agent-guided.md) 记录了 Agent 两次决策、选核与回放、逐点复算和早期试错。该实验使用分阶段的 schema 16，下面的命令对应本分支的 schema 13。
+**测量实例**　[从真实前向到 Ada 的 36 个 Roofline 点](docs/ada-agent-guided.md) 记录了 Agent 两次决策、选核与回放、逐点复算和早期试错。案例采用分阶段调优，下文命令对应本分支提供的单次运行流程。
 
 ## 两个独立的选择
 
@@ -16,7 +16,7 @@
 | Triton | 上游 GEMM 配置由 Autotune 计时，复用 `configs_timings` 和 JIT 产物 | 单分片扩展 `GROUP_M`，对支持清零和归约的 FP8→FP32、INT8→INT32 配置扩展 Split-K |
 | cuBLASLt | Heuristic 推荐经过 AlgoCheck 后在代表输入上实测 | 保留推荐，参考 NVIDIA [CustomFind](https://github.com/NVIDIA/CUDALibrarySamples/blob/main/cuBLASLt/Common/LtMatmulCustomFind.h) 查询算法能力，枚举 Tile、Stages、Split-K、归约、Swizzle 和 Custom Option，检查、去重后实测 |
 
-Extended 需要显式开启。缺模板、零推荐或预算耗尽都会记入结果。扩展范围受设备资源、工作区、工具版本及构建结果限制，不能据此假定搜全或保证加速。
+Extended 需要显式开启。缺模板、零推荐或预算耗尽都会记入结果。扩展范围受设备资源、工作区、工具能力及构建结果限制，不能据此假定搜全或保证加速。
 
 ### 默认验数上限
 
@@ -69,7 +69,7 @@ export L1_WORK='<仓库外工作目录的绝对路径>'
 mkdir -p "$L1_WORK" && cd "$L1_WORK"
 ```
 
-Triton GEMM 使用 [triton-lang/kernels](https://github.com/triton-lang/kernels/tree/e16236ab73f0d4334d0752f9ee4fbc6b263431a6)，将含 `kernels/` 的目录加入 `PYTHONPATH`。默认 `early_only` 保留上游早期剪枝，跳过性能模型。整数激活编码使用项目模板。可选的 `nvidia-matmul-heuristics` 只安排 Profiler 批次顺序。
+Triton GEMM 使用 [triton-lang/kernels](https://github.com/triton-lang/kernels)，将含 `kernels/` 的目录加入 `PYTHONPATH`。默认 `early_only` 保留上游早期剪枝，跳过性能模型。整数激活编码使用项目模板。可选的 `nvidia-matmul-heuristics` 只安排 Profiler 批次顺序。
 
 ## 先采集，再验证功能
 
@@ -107,7 +107,7 @@ python3 -B -m l1_autotune verify "$RUN" --execute
 - `--config` 指定工作负载、工作区和数值要求。默认 B1、2048 个 Prefill token、两个连续 Decode 步，共用 KV 缓存，Head 只计算末位。标定方阵需单独设置 `calibration_sizes`，例如 `[4096,8192]`。[extended.json](configs/extended.json) 现在只开启扩搜。
 - `--policy` 可收窄工具、精度、阶段、算子族、参数及预算。与 `--config` 一样接收 JSON 文件，只有一项可以从标准输入 `-` 读取。需要禁用某工具的 FP8 快速累加时，在对应工具下设置 `"fast_accum":"off"`。两轮对照保持相同策略。
 - 单次工具调用上限由 `tool_timeout_s` 指定，进程内的 Lt 调用无法按子进程超时机制中断。`search_s` 累计工具发现与验数前向的时间。
-- `run --diagnostic` 保留测量和进程内静态重放，不发布部署表。当前登记格式为 schema 13。用 `python3 -B -m l1_autotune resume "$RUN"` 恢复同一环境下的中断任务。变更代码、环境或配置后另开实验。
+- `run --diagnostic` 保留测量和进程内静态重放，不发布部署表。用 `python3 -B -m l1_autotune resume "$RUN"` 恢复同一环境下的中断任务。变更代码、环境或配置后另开实验。
 
 ## 计时边界
 
@@ -120,7 +120,7 @@ python3 -B -m l1_autotune reselect "$RUN" --name "${ID}_reselect"
 python3 -B -m l1_autotune verify "runs/${ID}_reselect" --dashboard
 ```
 
-`reselect` 从 schema 11–13 的原始双档账本新建诊断目录，按当前 BF16 Strict 阈值重选。需保留原目录及其二进制产物。它复用原决赛池和计时，绑定未变且通过验证时沿用原模型区间，变更时只补测裸 GEMM 看板区间。结果仅反映已有决赛池的覆盖，不发布部署表。
+`reselect` 根据兼容的双档账本新建诊断目录，按当前 BF16 Strict 阈值重选。需保留原目录及其二进制产物。它复用原决赛池和计时，绑定未变且通过验证时沿用原模型区间，变更时只补测裸 GEMM 看板区间。结果仅反映已有决赛池的覆盖，不发布部署表。
 
 ## 读取结果
 
