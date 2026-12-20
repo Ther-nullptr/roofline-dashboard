@@ -2,6 +2,8 @@
 
 `l1_autotune` 从 Meta-Llama-3-8B 的真实前向采集算子，用同一组输入比较候选实现，并在新进程中重放正式场赢家。部署时按所选误差档加载静态表。命令行和 Agent 共用 `python3 -B -m l1_autotune`，标准输出为 JSON，进度写入标准错误。
 
+**测量实例**　[从真实前向到 Ada 的 36 个 Roofline 点](docs/ada-agent-guided.md) 记录了 Agent 两次决策、选核与回放、逐点复算和早期试错。该实验使用分阶段的 schema 16，下面的命令对应本分支的 schema 13。
+
 ## 两个独立的选择
 
 **Native / Extended 决定从哪里找实现。Strict / Loose 决定哪些实现满足误差要求。** 一次搜索同时得到两档结果。比较搜索空间时，保持设备、输入、预算和计时协议一致，分别跑一次 Native 和 Extended，再在同一误差档内比较。
