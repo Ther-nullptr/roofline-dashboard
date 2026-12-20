@@ -107,7 +107,7 @@ python3 -B -m l1_autotune verify "$RUN" --execute
 - `--config` 指定工作负载、工作区和数值要求。默认 B1、2048 个 Prefill token、两个连续 Decode 步，共用 KV 缓存，Head 只计算末位。标定方阵需单独设置 `calibration_sizes`，例如 `[4096,8192]`。[extended.json](configs/extended.json) 现在只开启扩搜。
 - `--policy` 可收窄工具、精度、阶段、算子族、参数及预算。与 `--config` 一样接收 JSON 文件，只有一项可以从标准输入 `-` 读取。需要禁用某工具的 FP8 快速累加时，在对应工具下设置 `"fast_accum":"off"`。两轮对照保持相同策略。
 - 单次工具调用上限由 `tool_timeout_s` 指定，进程内的 Lt 调用无法按子进程超时机制中断。`search_s` 累计工具发现与验数前向的时间。
-- `run --diagnostic` 可用于共享卡诊断，保留测量和进程内静态重放，不发布部署表。当前登记格式为 schema 13。用 `python3 -B -m l1_autotune resume "$RUN"` 恢复同一环境下的中断任务。变更代码、环境或配置后另开实验。
+- `run --diagnostic` 保留测量和进程内静态重放，不发布部署表。当前登记格式为 schema 13。用 `python3 -B -m l1_autotune resume "$RUN"` 恢复同一环境下的中断任务。变更代码、环境或配置后另开实验。
 
 ## 计时边界
 
