@@ -62,7 +62,7 @@ Jetson Thor T5000（sm_110a、20 SM）使用 WikiText-2 真实输入测量 Llama
 
 ### 查询与离线构建
 
-查找表通过 `operator_table` 查询 `id` 或形状和缩放合同。读取 `winner.config` 和 `winner.binding` 定位执行配置，`source.batch` 和 `source.line` 定位公开来源索引。全表含 229 个有效选型（42 个真实 B1 投影、25 个 B64 合同、153 个扩展合同、9 个独立量化与打包）及两个保留的 NVFP4 B64 缺口。
+查找表通过 `operator_table` 查询 `id` 或形状和缩放合同。读取 `winner.config` 和 `winner.binding` 定位执行配置，`source.batch` 和 `source.line` 标识批次和记录行号。全表含 229 个有效选型（42 个真实 B1 投影、25 个 B64 合同、153 个扩展合同、9 个独立量化与打包）及两个保留的 NVFP4 B64 缺口。
 
 ```bash
 python3 - <<'PYQ'
@@ -79,9 +79,23 @@ cmp backend/roofline.json dist/roofline.json
 python3 backend/build_standalone.py --report dist/roofline.json --output dist/index.html
 ```
 
-### 公共 JSON 格式
+## 公共 JSON 格式
 
-每个设备在 `operators` 中按精度提供点数组。常用字段为 `id`、`name`、`phase`、`shape`、适用时的 `m,n,k`、`ai`、`tflops`（Mean）、`max_tflops`、`p50_ms`、`samples`、`backend`、`parameters`、`source`。兼容旧字段 `max_throughput`、`sample_count`、`config`。缺失的 Max 一栏显示空值。精度、带宽和有据可查的理论峰值来自各设备报告，默认只绘制理论屋顶。浮点使用 TFLOP/s 与 FLOP/Byte，INT8、INT4 使用 TOPS 与 OP/Byte。
+查找表中的批次和编译产物用公开代号关联。同一代号对应同一来源，可用来核对选核与计时。设备回放需使用原实验归档中的环境、静态表和编译产物。
+
+每个设备在 `operators` 中按精度提供点数组。常用字段为 `id`、`name`、`phase`、`shape`、适用时的 `m,n,k`、`ai`、`tflops`、`max_tflops`、`p50_ms`、`samples`、`backend`、`parameters`、`source`。图上纵坐标取 `tflops`。Thor 和 AGX Orin 使用平均吞吐，Ada 使用 P50 时延换算的吞吐，并用 `statistic` 标明时延来源。
+
+兼容旧字段 `max_throughput`、`sample_count`、`config`。缺失的 Max 一栏显示空值。精度、带宽和有据可查的理论峰值来自各设备报告，默认只绘制理论屋顶。浮点使用 TFLOP/s 与 FLOP/Byte，INT8、INT4 使用 TOPS 与 OP/Byte。
+
+## RTX 6000 Ada · Agent-guided Extended
+
+[L1 自动调优](https://github.com/Ther-nullptr/roofline-dashboard/pull/6) · [测量流程、选核试错与 36 点复算代码（Markdown）](https://raw.githubusercontent.com/Ther-nullptr/roofline-dashboard/refs/pull/6/head/l1_autotune/docs/ada-agent-guided.md)
+
+Ada 的 36 个点来自同一轮 Loose 选型。Meta-Llama-3-8B 在 WikiText-2 上以 B1 运行，Prefill 2048 个 token，沿用 KV 缓存连续 Decode 两步。工作区为 256 MiB。
+
+每种精度有 9 个点。两个方阵取 21 轮独立决赛时延的中位数。其余 7 点来自冻结选型后的 7 轮模型回放。Prefill 取 Q、O、Gate、Down 各 224 个区间，Decode 取 Q 的 448 个区间。两个 Linear Core 分别累计每步 225 次裸 GEMM 的时间，Decode 在同一轮内先对两步取平均。投影点和汇总点共用样本。
+
+Ada 的 `tflops` 为运算量除以 P50 时延，`statistic` 区分 `final_p50` 和 `replay_p50`。同批样本的逐次吞吐均值与最大值分别为 `mean_tflops`、`max_tflops`。输入已打包，BF16、FP8、INT8 / INT4 分别写出 BF16、FP32、INT32。外部量化、缩放及转换另计。算术强度取 `ops / operand_bytes`，参考上限为 915 / 2505 折算的稠密峰值和 960 GB/s 乘以算术强度中的较小值。INT4 算力上限为推导值。此轮保留诊断选型，未发布部署表。
 
 ## AGX Orin L1 实测吞吐与选核
 

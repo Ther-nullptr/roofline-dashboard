@@ -93,7 +93,7 @@ Thor 两个模板合计 2,376 个。**初始差距主要来自参数范围。** 
 | CUTLASS Profiler | 继承 INT8 的 52 个和 3 组 INT4 各 25 个实例，每个申请 32 档串行 Split-K，共 4,064 条 | K=4096 按对齐规则仅有 11 种分片数，折合 1,397 个“组、实例、分片数”组合。运行时 Swizzle 未生效，缺已注册 Stream-K 和有效并行归约 |
 | cuBLASLt | INT8 Decode K/V 请求 32 个，返回 4 个合法推荐 | 3 个 INT4 组当前接口不支持 |
 | TileLang AutoTuner | 4 组各生成 1,536 个，滤后 525、1,030、408、408 个。尝试 36、60、36、36 个，共 168/2,371，167 个有效 | INT4 Prefill K/V 用完预算，另外三组按收敛规则停止 |
-| TVM | 设备安装的 0.27.0.post1 不含 AutoTVM | 这一轮没有 AutoTVM 调优结果 |
+| TVM | 当前安装不含 AutoTVM | 这一轮没有 AutoTVM 调优结果 |
 
 TileLang 每批 12 个，最多 5 批，连续两批改善不超过 1% 可早停。8 项均完成正式比较与重放。按配对判定，INT4 Prefill K/V 两项稳定领先，其余 6 项持平。专项与全量轮存在重叠，不能相加算覆盖率。
 
@@ -166,17 +166,17 @@ Triton 的 INT8 路径为整个输出申请中间缓冲。TileLang 可以按行�
 3. 更换设备后，哪些模板适配、异常恢复和重放检查仍需要人工介入？
 
 <details>
-<summary>证据索引和复核口径</summary>
+<summary>复核口径</summary>
 
-以下是项目实验归档的索引，供持有原始账本的同学复核。本文仅提交汇总。哈希均为 SHA-256 前 12 位。离线枚举读取已登记形状，未重新启动 GPU 实验。
+以下说明各项汇总的统计方法。离线枚举读取已登记形状，未重新启动 GPU 实验。
 
-| 范围 | 归档或代码 | 核对方式 |
+| 范围 | 复核对象 | 核对方式 |
 | --- | --- | --- |
-| 早期比较 | `thor_l1_gemm`、`thor_l1_gemm_b`、`thor_l1_joint`，`agx_orin_l1`、`agx_m1`、`agx_closeout` | 从各轮 `lookup.json` 核对后端来源和选型。实验名称仅列编号后缀 |
-| AGX | `agx_official_l1_batch`，`agx_integer_focus`，`agx_axis_gap`，`agx_integer_coverage` | 首份看 `formal_fields.json`。后三份按组和配置键取并集。末份 `results.jsonl` 为 `4803c928d820`，按 `triton_wave` 累计耗时与短测最优值，按 `tile_done` 统计预算，按 `official_field` 配对重放 |
-| Thor | `thor_l1_official_final`，`thor_l1_readonly_review` | `lookup.json` 为 `adbdd34d1f22`。逐投影核对 `triton.csv`、`coverage.csv`、`blocks.csv`、`retention.csv` 和实际绑定 |
-| Ada | `ada_public_l1_b1_capture_repair`，`ada_l1_diagnostic` | 诊断记录的 `lookup.json` 为 `91f41a5560fe`，`report.json` 为 `d3bb15633b3f`。按 `official.groups` 统计工具，按正式与重放引用统计投影。未在本次审阅中重新读取远端原始账本 |
-| 当前枚举 | AGX `official_l1.py` · `46f8c6ade50a`，Thor `l1/official.py` · `40426dab93de`、`triton_backend.py` · `3d29a10ba5cc`，Ada 公共 `plan.py` · `1293889e136c`、`backends/tilelang.py` · `0af38c03e115` | AGX 调用 `available_triton_configs`。Thor 按 `coverage_key` 合并，组合 `Tutorials.discover`、`resource_candidate` 和展开后的 GEMV。Ada 按诊断的 30 组形状调用 `triton_space` 和 TileLang `space` |
-| Ada 前期 | `ada_tvm_smoke`、`ada_public_l1_b1_incremental_repair` | 核对模板试运行、公共框架预算和接续前记录 |
+| 早期比较 | Thor 和 AGX 历史选型 | 从各轮静态表核对后端来源和最终配置。 |
+| AGX | 官方工具与整数扩展 | 按组和配置键取并集。按搜索批次累计耗时与短测最优值，按完成的分块统计预算，再按工具字段配对重放。 |
+| Thor | 官方工具计时与回放 | 逐投影核对 Triton 配置、覆盖率、分块、候选保留情况和实际绑定。 |
+| Ada | 诊断测量和回放 | 按计算组统计工具，按正式计时与重放引用统计投影。此次复核沿用已汇总的诊断记录。 |
+| 当前枚举 | 三台设备的候选空间 | AGX 统计可用 Triton 配置。Thor 按覆盖键合并，组合官方教程、资源筛选和展开后的 GEMV。Ada 按诊断的 30 组形状枚举 Triton 和 TileLang 配置。 |
+| Ada 前期 | 模板试运行与中断恢复 | 核对模板试运行、公共框架预算和接续前记录。 |
 
 </details>
