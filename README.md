@@ -42,35 +42,33 @@ Thor 的 BF16 理论计算峰值按 NVFP4 理论峰值的四分之一推导，�
 
 [静态查找表 / Static lookup](backend/thor_l1_lookup.json)
 
-Jetson Thor T5000（sm_110a、20 SM）使用 WikiText-2 真实输入测量 Llama-3-8B 的 BF16、FP8 和 NVFP4。预打包 GEMM 从设备输入就绪计到 BF16 输出可用。Prefill 用热缓存，Decode 用冷缓存。用 Triton Autotuner、CUTLASS Profiler / EVT、cuBLASLt Heuristic 和 TVM TIRx 搜索模板支持的分块、流水线和调度配置，按硬件的 SM 数量、共享内存上限及工具合法性剪枝。
+Jetson Thor T5000 使用 WikiText-2 真实输入测量 Llama-3-8B 的 BF16、FP8 和 NVFP4。图点使用 [Agent-guided Extended 的选核结果](backend/roofline.json)，静态查找表保留此前的合并投影与其他批量选型。Prefill 为 2048 个 token，Decode 连续两步，工作区为 256 MiB。
 
-图上以选定配置的有效样本吞吐算术均值为纵坐标，Max 和 P50 时延使用同批样本。B1 Decode 的图上 P50 来自两步的合并样本，静态选核继续采用两步 P50 等权平均。方阵是独立校准。Linear Core 为模型内各 Linear Core CUDA Event 的累计实测，覆盖 Prefill 1 步或 Decode 32 步，调用内融合计入，独立 pack 和 producer 单列。
+图上以选定配置的有效样本吞吐算术均值为纵坐标，Max 和 P50 时延使用同批样本。B1 Decode-Q 的 P50 来自两步的合并样本。方阵是独立校准。Linear Core 每步累计 225 次裸 GEMM，Decode 每轮取两步的平均时延。独立打包、缩放和转换单列。
 
-每格为 **Mean / Max TFLOP/s**。图点显示实际形状。QKV、GateUp 的计算合同与实现配置见静态查找表。NVFP4 Prefill-O 按指定的 cuBLASLt 实测（S#60291）展示，执行查找仍使用原冻结 `winner`。
+每格为 **Mean / Max TFLOP/s**。图点显示实际形状。
 
 | Operator | BF16 | FP8 | NVFP4 |
 | --- | ---: | ---: | ---: |
-| Square 4096³ | 191.61 / 193.88 | 418.38 / 427.32 | 649.82 / 661.27 |
-| Square 8192³ | 162.09 / 165.26 | 342.71 / 374.84 | 563.57 / 628.29 |
-| Prefill-Q | 196.38 / 211.83 | 374.70 / 378.92 | 347.06 / 356.84 |
-| Prefill-O | 204.39 / 214.58 | 367.42 / 372.57 | 591.40 / 599.35 |
-| Prefill-Gate | 176.99 / 216.89 | 309.91 / 343.54 | 374.70 / 390.17 |
-| Prefill-Down | 106.17 / 108.19 | 317.84 / 327.06 | 673.60 / 683.41 |
-| Decode-Q | 0.1859 / 0.2375 | 0.3476 / 0.4310 | 0.6389 / 0.6578 |
-| Prefill Linear Core | 131.56 / 132.33 | 284.05 / 286.54 | 492.10 / 494.60 |
-| Decode Linear Core | 0.2457 / 0.2459 | 0.4906 / 0.4909 | 0.8444 / 0.8449 |
+| Square 4096³ | 136.38 / 189.84 | 244.48 / 271.75 | 305.27 / 332.17 |
+| Square 8192³ | 106.64 / 132.83 | 203.42 / 251.25 | 410.62 / 424.40 |
+| Prefill-Q | 162.57 / 170.19 | 297.80 / 319.42 | 352.41 / 377.88 |
+| Prefill-O | 161.58 / 169.47 | 297.53 / 315.02 | 351.91 / 374.84 |
+| Prefill-Gate | 180.16 / 219.51 | 306.41 / 318.83 | 367.06 / 381.69 |
+| Prefill-Down | 121.14 / 124.35 | 259.95 / 275.68 | 498.62 / 519.33 |
+| Decode-Q | 0.2482 / 0.2562 | 0.4552 / 0.4977 | 0.6365 / 0.7000 |
+| Prefill Linear Core | 152.75 / 155.12 | 282.11 / 283.04 | 384.38 / 385.60 |
+| Decode Linear Core | 0.2446 / 0.2452 | 0.4638 / 0.4663 | 0.6646 / 0.6662 |
 
 ### 查询与离线构建
-
-查找表通过 `operator_table` 查询 `id` 或形状和缩放合同。读取 `winner.config` 和 `winner.binding` 定位执行配置，`source.batch` 和 `source.line` 标识批次和记录行号。全表含 229 个有效选型（42 个真实 B1 投影、25 个 B64 合同、153 个扩展合同、9 个独立量化与打包）及两个保留的 NVFP4 B64 缺口。
 
 ```bash
 python3 - <<'PYQ'
 import json
-with open("backend/thor_l1_lookup.json", encoding="utf-8") as stream:
-    lookup = json.load(stream)
-point = next(p for p in lookup["operator_table"] if p["id"] == "fp8/prefill/qkv/2048/default")
-print(point["workload"]["contract"], point["winner"]["config"], point["winner"]["timing"]["median_ms"])
+with open("backend/roofline.json", encoding="utf-8") as stream:
+    thor = next(d for d in json.load(stream)["devices"] if d["hardware"]["id"] == "nvidia-thor")
+point = next(p for p in thor["operators"]["FP8"] if p["name"] == "Prefill-Q")
+print(point["shape"], point["backend"], point["parameters"], point["p50_ms"])
 PYQ
 
 mkdir -p dist
@@ -78,6 +76,8 @@ python3 backend/build_roofline_data.py --output dist/roofline.json
 cmp backend/roofline.json dist/roofline.json
 python3 backend/build_standalone.py --report dist/roofline.json --output dist/index.html
 ```
+
+复查旧图时，显式传入 `--base-report backend/roofline.json --l1-lookup backend/thor_l1_lookup.json`。
 
 ## 公共 JSON 格式
 
