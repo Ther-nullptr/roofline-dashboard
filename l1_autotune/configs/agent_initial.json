@@ -1,0 +1,22 @@
+{
+  "reason": "示例策略。保留基础候选，先为 Decode 加入额外分片，为 Prefill 预留补搜预算。",
+  "tools": {
+    "cutlass": {
+      "prefill": {
+        "bf16_split_k": [1, 2],
+        "fp8_split_k": [1, 2],
+        "integer_split_k": [1, 2]
+      },
+      "decode": {
+        "bf16_split_k": [1, 2, 3, 4, 6, 8],
+        "fp8_split_k": [1, 2, 3, 4, 6, 8],
+        "integer_split_k": [1, 2, 3, 4, 6, 8]
+      }
+    },
+    "cublaslt": {
+      "max_checks": 8192,
+      "by_precision": {"FP8": {"max_checks": 4096}}
+    },
+    "triton": {"prefill": {"expand_configs": false}}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "precisions": ["BF16"],
+  "limit_per_family_phase": 1,
+  "tools": {
+    "cutlass": {"schedule_extensions": false, "bf16_split_k": [1], "fp8_split_k": [1], "integer_split_k": [1], "stream_k_splits": [1], "swizzle_size": [1], "raster_order": ["heuristic"]},
+    "cublaslt": {"recommendations": 4},
+    "triton": {}
+  },
+  "budget": {"tool_timeout_s": 300, "search_s": 1200}
+}
